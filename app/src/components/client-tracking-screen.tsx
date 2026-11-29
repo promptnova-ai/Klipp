@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/components/auth-provider';
 import { TrackingMap } from '@/components/tracking-map';
 import { KlippColors } from '@/lib/brand';
+import { KlippMark } from '@/components/klipp-mark';
 import { formatBusinessDate } from '@/lib/format';
 import type { Booking, BookingStatus, ProCard } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
@@ -288,6 +289,10 @@ export function ClientTrackingScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.page}>
+        <View style={styles.brandBar}>
+          <KlippMark size={34} />
+          <Text style={styles.brandName}>klipp</Text>
+        </View>
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
           <Text style={styles.backText}>‹  Volver a mis reservas</Text>
         </Pressable>
@@ -367,6 +372,8 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: KlippColors.canvas },
   page: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: 24, paddingBottom: 44, gap: 20 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: KlippColors.canvas },
+  brandBar: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 2 },
+  brandName: { color: KlippColors.navy, fontSize: 18, fontWeight: '900', letterSpacing: 0.3 },
   backButton: { alignSelf: 'flex-start', paddingVertical: 8 },
   backText: { color: KlippColors.blueDark, fontSize: 14, fontWeight: '700' },
   heading: { gap: 6 },
