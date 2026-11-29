@@ -342,8 +342,11 @@ export function ProRegistrationScreen() {
             <Text style={styles.backText}>‹</Text>
           </Pressable>
           <View style={styles.brandRow}>
-            <KlippMark size={42} />
-            <Text style={styles.brandRole}>PRO</Text>
+            <KlippMark size={38} />
+            <View style={styles.brandCopy}>
+              <Text style={styles.brandWordmark}>Klipp</Text>
+              <Text style={styles.brandRole}>PRO</Text>
+            </View>
           </View>
           <Text style={styles.stepCount}>{String(step + 1).padStart(2, '0')} / {String(steps.length).padStart(2, '0')}</Text>
         </View>
@@ -646,6 +649,8 @@ const styles = StyleSheet.create({
   backButton: { width: 42, height: 42, alignItems: 'flex-start', justifyContent: 'center', borderRadius: 13 },
   backText: { color: KlippColors.navy, fontSize: 34, lineHeight: 38 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandCopy: { gap: 1 },
+  brandWordmark: { color: KlippColors.navy, fontSize: 17, fontWeight: '900', letterSpacing: -0.5 },
   brandRole: { color: RoleThemes.pro.accentStrong, fontSize: 8, fontWeight: '900', letterSpacing: 1.2 },
   stepCount: { color: KlippColors.muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
   progressTrack: { width: '100%', maxWidth: 720, height: 4, alignSelf: 'center', marginHorizontal: 20, overflow: 'hidden', borderRadius: 999, backgroundColor: KlippColors.border },
