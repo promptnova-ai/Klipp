@@ -175,5 +175,5 @@ const styles = StyleSheet.create({
   buttonText: { color: KlippColors.white, fontSize: 15, fontWeight: '700' },
   disabled: { opacity: 0.55 },
   error: { color: KlippColors.danger, fontSize: 14, lineHeight: 20 },
-  success: { color: '#067647', fontSize: 14 },
+  success: { color: KlippColors.success, fontSize: 14 },
 });
