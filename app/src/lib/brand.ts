@@ -18,7 +18,7 @@ export const KlippColors = {
   hint: '#D1D3D4',
   danger: '#B42318',
   success: '#16845B',
-  warning: '#F4BF4B',
+  warning: '#A86B00',
   ink: '#10213B',
   surfaceMuted: '#FCFCFC',
   surfaceBlue: '#EAF4FF',
