@@ -5,9 +5,9 @@ import type { ReactNode } from 'react';
 import { useAuth } from '@/components/auth-provider';
 import { KlippMark } from '@/components/klipp-mark';
 import { KlippColors } from '@/lib/brand';
-import type { ExtractRole } from '@/lib/types';
+import type { UserRole } from '@/lib/types';
 
-export function RoleGuard({ role, children }: { role: ExtractRole; children: ReactNode }) {
+export function RoleGuard({ role, children }: { role: UserRole; children: ReactNode }) {
   const { session, profile, loading, profileError, refreshProfile, signOut } = useAuth();
 
   if (loading) {
