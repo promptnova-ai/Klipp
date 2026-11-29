@@ -130,12 +130,12 @@ export function ClientAddressesScreen() {
       <View style={styles.form}>
         <Text style={styles.sectionTitle}>Añadir dirección</Text>
         <Text style={styles.label}>Nombre para identificarla</Text>
-        <TextInput onChangeText={setLabel} placeholder="Casa, trabajo..." placeholderTextColor="#85918b" style={styles.input} value={label} />
+        <TextInput onChangeText={setLabel} placeholder="Casa, trabajo..." placeholderTextColor=KlippColors.hint style={styles.input} value={label} />
         <Text style={styles.label}>Ubicación del servicio</Text>
         {coordinate ? (
           <>
             <LocationPicker coordinate={coordinate} onChange={setCoordinate} />
-            <TextInput onChangeText={setStreet} placeholder="Dirección aproximada" placeholderTextColor="#85918b" style={styles.input} value={street} />
+            <TextInput onChangeText={setStreet} placeholder="Dirección aproximada" placeholderTextColor=KlippColors.hint style={styles.input} value={street} />
             <Pressable accessibilityRole="button" onPress={() => void locateCurrentPosition()} style={styles.locationButton}>
               <Text style={styles.locationButtonText}>Usar mi ubicación actual</Text>
             </Pressable>
@@ -146,7 +146,7 @@ export function ClientAddressesScreen() {
           </Pressable>
         )}
         <Text style={styles.label}>Indicaciones / Punto de referencia</Text>
-        <TextInput multiline onChangeText={setReferences} placeholder="Puntos de referencia para llegar" placeholderTextColor="#85918b" style={[styles.input, styles.multiline]} value={references} />
+        <TextInput multiline onChangeText={setReferences} placeholder="Puntos de referencia para llegar" placeholderTextColor=KlippColors.hint style={[styles.input, styles.multiline]} value={references} />
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         {notice && <Text accessibilityRole="status" style={styles.success}>{notice}</Text>}
         <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveAddress()} style={[styles.button, saving && styles.disabled]}>
@@ -169,10 +169,10 @@ const styles = StyleSheet.create({
   label: { color: KlippColors.slate, fontSize: 13, fontWeight: '700', marginTop: 3 },
   input: { minHeight: 50, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, paddingHorizontal: 13, color: KlippColors.navy, backgroundColor: KlippColors.white, fontSize: 15 },
   multiline: { minHeight: 78, paddingVertical: 10, textAlignVertical: 'top' },
-  locationButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#EEF4FF' },
+  locationButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10, backgroundColor: KlippColors.surfaceBlue },
   locationButtonText: { color: KlippColors.blueDark, fontSize: 14, fontWeight: '700' },
   button: { minHeight: 52, marginTop: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: KlippColors.blueDark },
-  buttonText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  buttonText: { color: KlippColors.white, fontSize: 15, fontWeight: '700' },
   disabled: { opacity: 0.55 },
   error: { color: KlippColors.danger, fontSize: 14, lineHeight: 20 },
   success: { color: '#067647', fontSize: 14 },
