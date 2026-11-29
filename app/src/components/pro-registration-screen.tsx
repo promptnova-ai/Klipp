@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/components/auth-provider';
 import { CoverageRadiusPicker, type CoverageCoordinate } from '@/components/coverage-radius-picker';
+import { KlippMark } from '@/components/klipp-mark';
 import { KlippColors, RoleThemes } from '@/lib/brand';
 import type { ServiceType } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
@@ -341,11 +342,8 @@ export function ProRegistrationScreen() {
             <Text style={styles.backText}>‹</Text>
           </Pressable>
           <View style={styles.brandRow}>
-            <View style={styles.logoMark}><Text style={styles.logoLetter}>K</Text></View>
-            <View style={styles.brandCopy}>
-              <Text style={styles.brand}>KLIPP</Text>
-              <Text style={styles.brandRole}>PROFESIONAL</Text>
-            </View>
+            <KlippMark size={42} />
+            <Text style={styles.brandRole}>PRO</Text>
           </View>
           <Text style={styles.stepCount}>{String(step + 1).padStart(2, '0')} / {String(steps.length).padStart(2, '0')}</Text>
         </View>
@@ -643,15 +641,11 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  safeArea: { flex: 1, backgroundColor: '#F5F7FB' },
+  safeArea: { flex: 1, backgroundColor: KlippColors.canvas },
   header: { width: '100%', maxWidth: 760, minHeight: 64, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
   backButton: { width: 42, height: 42, alignItems: 'flex-start', justifyContent: 'center', borderRadius: 13 },
   backText: { color: KlippColors.navy, fontSize: 34, lineHeight: 38 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logoMark: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: RoleThemes.pro.accentStrong },
-  logoLetter: { color: KlippColors.white, fontSize: 20, fontWeight: '900' },
-  brandCopy: { gap: 1 },
-  brand: { color: KlippColors.navy, fontSize: 20, fontWeight: '900', letterSpacing: 1 },
   brandRole: { color: RoleThemes.pro.accentStrong, fontSize: 8, fontWeight: '900', letterSpacing: 1.2 },
   stepCount: { color: KlippColors.muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
   progressTrack: { width: '100%', maxWidth: 720, height: 4, alignSelf: 'center', marginHorizontal: 20, overflow: 'hidden', borderRadius: 999, backgroundColor: '#E5EAF0' },
@@ -662,10 +656,10 @@ const styles = StyleSheet.create({
   eyebrow: { color: RoleThemes.pro.accentStrong, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   title: { color: KlippColors.navy, fontSize: 31, lineHeight: 38, fontWeight: '900', letterSpacing: -0.65 },
   subtitle: { color: KlippColors.muted, fontSize: 14, lineHeight: 21, maxWidth: 620 },
-  card: { padding: 24, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 26, backgroundColor: KlippColors.white, gap: 17, shadowColor: '#17243D', shadowOpacity: 0.04, shadowOffset: { width: 0, height: 10 }, shadowRadius: 24, elevation: 2 },
+  card: { padding: 24, borderWidth: 0, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white, gap: 17, shadowColor: '#17243D', shadowOpacity: 0.04, shadowOffset: { width: 0, height: 10 }, shadowRadius: 24, elevation: 2 },
   field: { flex: 1, gap: 8, minWidth: 0 },
   label: { color: '#344054', fontSize: 12, fontWeight: '800' },
-  input: { minHeight: 52, paddingHorizontal: 15, borderWidth: 1, borderColor: '#DCE3EB', borderRadius: 14, backgroundColor: '#FFFFFF', color: KlippColors.navy, fontSize: 15 },
+  input: { minHeight: 52, paddingHorizontal: 15, borderWidth: 0, borderColor: KlippColors.border, borderRadius: 10, backgroundColor: KlippColors.input, color: KlippColors.navy, fontSize: 15 },
   multiline: { minHeight: 112, paddingTop: 13, textAlignVertical: 'top' },
   transportSection: { gap: 10, paddingTop: 3 },
   twoColumns: { flexDirection: 'row', alignItems: 'flex-end', gap: 14 },
