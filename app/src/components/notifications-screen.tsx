@@ -6,6 +6,7 @@ import { SymbolView } from 'expo-symbols';
 
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors, RoleThemes } from '@/lib/brand';
+import { KlippMark } from '@/components/klipp-mark';
 import { supabase } from '../../lib/supabase';
 import {
   isPushDeviceRegisteredAsync,
@@ -346,7 +347,10 @@ export function NotificationsScreen() {
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <View style={styles.headerCopy}>
-            <Text style={[styles.eyebrow, { color: roleTheme.accentStrong }]}>TU ESPACIO · KLIPP</Text>
+            <View style={styles.brandEyebrow}>
+              <KlippMark size={30} />
+              <Text style={[styles.eyebrow, { color: roleTheme.accentStrong }]}>TU ESPACIO · KLIPP</Text>
+            </View>
             <Text style={styles.title}>Notificaciones</Text>
             <Text style={styles.subtitle}>
               {unreadCount > 0 ? unreadCount + (unreadCount === 1 ? ' aviso sin leer' : ' avisos sin leer') : 'Todo está al día'}
@@ -531,6 +535,7 @@ const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 900, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 24, paddingBottom: 48, gap: 20 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, gap: 16 },
   headerCopy: { flex: 1, gap: 5 },
+  brandEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   eyebrow: { fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   title: { color: KlippColors.navy, fontSize: 30, lineHeight: 36, fontWeight: '900', letterSpacing: -0.6 },
   subtitle: { color: KlippColors.muted, fontSize: 13, lineHeight: 19 },
