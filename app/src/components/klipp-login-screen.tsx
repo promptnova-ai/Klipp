@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     height: 25,
     borderRadius: 5,
     backgroundColor: '#00C9B7',
-    transform: [{ rotate: '42deg' }],
+    transform: [{ rotate: '-42deg' }],
   },
   markLower: {
     position: 'absolute',
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
     height: 25,
     borderRadius: 5,
     backgroundColor: '#087EFA',
-    transform: [{ rotate: '-42deg' }],
+    transform: [{ rotate: '42deg' }],
   },
   card: {
     width: '100%',
