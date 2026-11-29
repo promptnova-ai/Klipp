@@ -1009,7 +1009,7 @@ const styles = StyleSheet.create({
   emptyInline: { gap: 6 },
   modeOptions: { flexDirection: 'row', gap: 9 },
   modeOption: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, backgroundColor: KlippColors.white },
-  proCard: { padding: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 18, backgroundColor: KlippColors.white, gap: 12, shadowColor: '#0F172A', shadowOpacity: 0.04, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 2 },
+  proCard: { padding: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 22, backgroundColor: KlippColors.white, gap: 12, shadowColor: '#0F172A', shadowOpacity: 0.04, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 2 },
   proCardSelected: { borderColor: '#B8CBFF', backgroundColor: '#F8FAFF' },
   proSummary: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#EEF4FF' },
