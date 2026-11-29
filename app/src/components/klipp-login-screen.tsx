@@ -86,8 +86,12 @@ export function KlippLoginScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled">
           <View style={styles.container}>
-            <View style={styles.brand}>
-              <Text style={styles.brandName}>klipp</Text>
+            <View style={styles.brand} accessibilityLabel="Klipp">
+              <View style={styles.brandMark}>
+                <View style={styles.markStem} />
+                <View style={styles.markUpper} />
+                <View style={styles.markLower} />
+              </View>
             </View>
 
             <View style={styles.card}>
@@ -219,8 +223,50 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
   },
   container: { width: '100%', maxWidth: 430, alignSelf: 'center', alignItems: 'center', gap: 25 },
-  brand: { alignItems: 'center' },
-  brandName: { color: KlippColors.navy, fontSize: 29, fontWeight: '800', letterSpacing: -1.2 },
+  brand: { alignItems: 'center', justifyContent: 'center' },
+  brandMark: {
+    width: 58,
+    height: 58,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: KlippColors.navy,
+    shadowOpacity: 0.1,
+    shadowOffset: { width: 0, height: 5 },
+    shadowRadius: 12,
+    elevation: 3,
+    overflow: 'hidden',
+  },
+  markStem: {
+    position: 'absolute',
+    left: 16,
+    top: 13,
+    width: 9,
+    height: 32,
+    borderRadius: 5,
+    backgroundColor: '#087EFA',
+  },
+  markUpper: {
+    position: 'absolute',
+    left: 26,
+    top: 13,
+    width: 9,
+    height: 25,
+    borderRadius: 5,
+    backgroundColor: '#00C9B7',
+    transform: [{ rotate: '42deg' }],
+  },
+  markLower: {
+    position: 'absolute',
+    left: 26,
+    top: 26,
+    width: 9,
+    height: 25,
+    borderRadius: 5,
+    backgroundColor: '#087EFA',
+    transform: [{ rotate: '-42deg' }],
+  },
   card: {
     width: '100%',
     paddingHorizontal: 24,
