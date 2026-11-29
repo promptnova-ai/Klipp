@@ -13,7 +13,7 @@ export default function ProLayout() {
           headerShown: false,
           tabBarActiveTintColor: RoleThemes.pro.accent,
           tabBarInactiveTintColor: '#8A94A6',
-          tabBarStyle: { height: 76, paddingTop: 9, paddingBottom: 10, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: KlippColors.border, elevation: 0, shadowColor: KlippColors.navy, shadowOpacity: 0.055, shadowOffset: { width: 0, height: -5 }, shadowRadius: 18 },
+          tabBarStyle: { height: 80, paddingTop: 10, paddingBottom: 12, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: KlippColors.border, elevation: 0, shadowColor: KlippColors.navy, shadowOpacity: 0.06, shadowOffset: { width: 0, height: -6 }, shadowRadius: 20 },
           sceneStyle: { backgroundColor: RoleThemes.pro.canvas },
           animation: 'fade',
           tabBarLabelStyle: { fontSize: 11, fontWeight: '700', letterSpacing: 0.1 },
