@@ -273,7 +273,7 @@ export default function ClientHomeScreen() {
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={styles.topBar}>
         <View style={styles.brandRow}>
-          <View style={styles.logoMark}><Text style={styles.logoLetter}>K</Text></View>
+          <KlippMark size={40} />
           <Text style={styles.brand}>klipp</Text>
         </View>
         <Pressable
@@ -547,8 +547,6 @@ const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 1160, alignSelf: 'center', flexGrow: 1, paddingHorizontal: 24, paddingTop: 22, paddingBottom: 48, gap: 24, backgroundColor: KlippColors.canvas },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  logoMark: { width: 38, height: 38, borderRadius: 13, backgroundColor: KlippColors.navy, alignItems: 'center', justifyContent: 'center' },
-  logoLetter: { color: KlippColors.white, fontSize: 21, fontWeight: '800' },
   brand: { color: KlippColors.navy, fontSize: 23, fontWeight: '800', letterSpacing: -0.5 },
   locationButton: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 6 },
   locationLabel: { color: KlippColors.muted, fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
