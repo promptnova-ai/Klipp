@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
   statusTextActive: { color: KlippColors.blueDark },
   statusTextSuccess: { color: '#047857' },
   statusTextNeutral: { color: KlippColors.muted },
-  statusDotActive: { backgroundColor: KlippColors.blueDarkDark },
+  statusDotActive: { backgroundColor: KlippColors.blueDark },
   statusDotSuccess: { backgroundColor: '#047857' },
   statusDotNeutral: { backgroundColor: KlippColors.muted },
   status: { fontSize: 11, fontWeight: '700' },
