@@ -349,6 +349,7 @@ export function NotificationsScreen() {
           <View style={styles.headerCopy}>
             <View style={styles.brandEyebrow}>
               <KlippMark size={30} />
+              <Text style={styles.wordmark}>Klipp</Text>
               <Text style={[styles.eyebrow, { color: roleTheme.accentStrong }]}>TU ESPACIO · KLIPP</Text>
             </View>
             <Text style={styles.title}>Notificaciones</Text>
@@ -536,6 +537,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, gap: 16 },
   headerCopy: { flex: 1, gap: 5 },
   brandEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wordmark: { color: KlippColors.navy, fontSize: 17, fontWeight: '900', letterSpacing: -0.5 },
   eyebrow: { fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   title: { color: KlippColors.navy, fontSize: 30, lineHeight: 36, fontWeight: '900', letterSpacing: -0.6 },
   subtitle: { color: KlippColors.muted, fontSize: 13, lineHeight: 19 },
