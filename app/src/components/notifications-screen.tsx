@@ -453,7 +453,7 @@ export function NotificationsScreen() {
                   { backgroundColor: roleTheme.accentStrong },
                   (pushBusy || pushStatus === 'checking' || pressed) && styles.pressed,
                 ]}>
-                {pushBusy ? <ActivityIndicator color=KlippColors.white size="small" /> : null}
+                {pushBusy ? <ActivityIndicator color={KlippColors.white} size="small" /> : null}
                 <Text style={styles.pushButtonText}>
                   {pushBusy ? 'Guardando…' : pushStatus === 'registered' ? 'Actualizar registro' : 'Activar notificaciones'}
                 </Text>
