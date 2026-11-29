@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
   hint: { color: KlippColors.muted, fontSize: 11 },
   coordinateFields: { flexDirection: 'row', gap: 8 },
   coordinateInput: { width: 120, minHeight: 38, paddingHorizontal: 8, borderWidth: 1, borderColor: '#D8E0EA', borderRadius: 8, backgroundColor: '#FFFFFF', color: KlippColors.slate, fontSize: 12 },
-  applyButton: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 9, backgroundColor: KlippColors.blue },
+  applyButton: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 9, backgroundColor: KlippColors.blueDark },
   applyText: { color: KlippColors.white, fontSize: 12, fontWeight: '700' },
   pressed: { opacity: 0.86 },
 });
