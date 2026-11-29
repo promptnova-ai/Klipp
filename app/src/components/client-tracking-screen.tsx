@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/components/auth-provider';
 import { TrackingMap } from '@/components/tracking-map';
 import { KlippColors } from '@/lib/brand';
+import { KlippMark } from '@/components/klipp-mark';
 import { formatBusinessDate } from '@/lib/format';
 import type { Booking, BookingStatus, ProCard } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
@@ -288,6 +289,10 @@ export function ClientTrackingScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.page}>
+        <View style={styles.brandBar}>
+          <KlippMark size={34} />
+          <Text style={styles.brandName}>Klipp</Text>
+        </View>
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
           <Text style={styles.backText}>‹  Volver a mis reservas</Text>
         </Pressable>
@@ -364,43 +369,45 @@ export function ClientTrackingScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F8FAFC' },
-  page: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: 20, paddingBottom: 36, gap: 18 },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: '#F8FAFC' },
+  safeArea: { flex: 1, backgroundColor: KlippColors.canvas },
+  page: { width: '100%', maxWidth: 720, alignSelf: 'center', padding: 24, paddingBottom: 44, gap: 20 },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: KlippColors.canvas },
+  brandBar: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 2 },
+  brandName: { color: KlippColors.navy, fontSize: 18, fontWeight: '900', letterSpacing: 0.3 },
   backButton: { alignSelf: 'flex-start', paddingVertical: 8 },
   backText: { color: KlippColors.blueDark, fontSize: 14, fontWeight: '700' },
   heading: { gap: 6 },
-  eyebrow: { color: KlippColors.blue, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  eyebrow: { color: KlippColors.blueDark, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   title: { color: KlippColors.navy, fontSize: 26, lineHeight: 32, fontWeight: '800' },
   body: { color: KlippColors.muted, fontSize: 13, lineHeight: 19 },
-  etaCard: { padding: 18, borderRadius: 18, backgroundColor: KlippColors.navy, gap: 3 },
-  etaLabel: { color: '#B9C9E6', fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  etaCard: { padding: 18, borderRadius: 22, backgroundColor: KlippColors.navy, gap: 3 },
+  etaLabel: { color: KlippColors.border, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   etaValue: { color: KlippColors.white, fontSize: 32, fontWeight: '800' },
-  etaHint: { color: '#D5DFF0', fontSize: 12, lineHeight: 18 },
-  mapPlaceholder: { height: 280, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: '#E8EEF7', gap: 10 },
-  professionalCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 18, backgroundColor: KlippColors.white },
-  avatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: '#EEF4FF' },
+  etaHint: { color: KlippColors.border, fontSize: 12, lineHeight: 18 },
+  mapPlaceholder: { height: 280, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: KlippColors.border, gap: 10 },
+  professionalCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 22, backgroundColor: KlippColors.white },
+  avatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, backgroundColor: KlippColors.surfaceBlue },
   avatarText: { color: KlippColors.blueDark, fontSize: 20, fontWeight: '800' },
   professionalDetails: { flex: 1, gap: 3 },
   professionalName: { color: KlippColors.navy, fontSize: 15, fontWeight: '800' },
   acceptanceRate: { color: KlippColors.blueDark, fontSize: 12, fontWeight: '700' },
-  callButton: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 12, backgroundColor: KlippColors.blue },
+  callButton: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 15, backgroundColor: KlippColors.blueDark },
   callButtonText: { color: KlippColors.white, fontSize: 13, fontWeight: '700' },
-  destinationCard: { padding: 15, borderRadius: 16, backgroundColor: KlippColors.white, gap: 5 },
+  destinationCard: { padding: 18, borderRadius: 20, backgroundColor: KlippColors.white, gap: 5 },
   destinationLabel: { color: KlippColors.muted, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
   destinationText: { color: KlippColors.navy, fontSize: 14, fontWeight: '700' },
-  statusCard: { alignItems: 'center', padding: 22, borderRadius: 18, backgroundColor: KlippColors.white, gap: 10 },
-  statusIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: '#EEF4FF' },
-  statusIconText: { color: KlippColors.blue, fontSize: 20, fontWeight: '800' },
+  statusCard: { alignItems: 'center', padding: 22, borderRadius: 22, backgroundColor: KlippColors.white, gap: 10 },
+  statusIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: KlippColors.surfaceBlue },
+  statusIconText: { color: KlippColors.blueDark, fontSize: 20, fontWeight: '800' },
   statusMessage: { color: KlippColors.navy, fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  stepsCard: { padding: 17, borderRadius: 18, backgroundColor: KlippColors.white, gap: 13 },
+  stepsCard: { padding: 20, borderRadius: 24, backgroundColor: KlippColors.white, gap: 13 },
   stepsTitle: { color: KlippColors.navy, fontSize: 15, fontWeight: '800', marginBottom: 2 },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  stepDone: { width: 24, height: 24, textAlign: 'center', textAlignVertical: 'center', overflow: 'hidden', borderRadius: 12, backgroundColor: '#DCFCE7', color: '#047857', fontSize: 13, fontWeight: '800' },
-  stepPending: { width: 24, height: 24, textAlign: 'center', textAlignVertical: 'center', overflow: 'hidden', borderRadius: 12, backgroundColor: '#F1F5F9', color: KlippColors.slate, fontSize: 12, fontWeight: '700' },
+  stepDone: { width: 24, height: 24, textAlign: 'center', textAlignVertical: 'center', overflow: 'hidden', borderRadius: 12, backgroundColor: KlippColors.surfaceTeal, color: KlippColors.tealDark, fontSize: 13, fontWeight: '800' },
+  stepPending: { width: 24, height: 24, textAlign: 'center', textAlignVertical: 'center', overflow: 'hidden', borderRadius: 12, backgroundColor: KlippColors.surfaceMuted, color: KlippColors.slate, fontSize: 12, fontWeight: '700' },
   stepText: { color: KlippColors.slate, fontSize: 13, fontWeight: '600' },
   eventDetails: { flex: 1, gap: 2 },
   eventTime: { color: KlippColors.muted, fontSize: 11 },
-  error: { padding: 12, borderRadius: 12, backgroundColor: '#FEF3F2', color: KlippColors.danger, fontSize: 13 },
+  error: { padding: 12, borderRadius: 12, backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger, fontSize: 13 },
   pressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
 });

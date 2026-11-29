@@ -1,5 +1,5 @@
-import { AuthScreen } from '@/components/auth-screen';
+import { KlippLoginScreen } from '@/components/klipp-login-screen';
 
 export default function LoginScreen() {
-  return <AuthScreen mode="login" />;
+  return <KlippLoginScreen />;
 }

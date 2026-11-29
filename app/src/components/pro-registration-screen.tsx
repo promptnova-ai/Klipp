@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/components/auth-provider';
 import { CoverageRadiusPicker, type CoverageCoordinate } from '@/components/coverage-radius-picker';
+import { KlippMark } from '@/components/klipp-mark';
 import { KlippColors, RoleThemes } from '@/lib/brand';
 import type { ServiceType } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
@@ -341,10 +342,10 @@ export function ProRegistrationScreen() {
             <Text style={styles.backText}>‹</Text>
           </Pressable>
           <View style={styles.brandRow}>
-            <View style={styles.logoMark}><Text style={styles.logoLetter}>K</Text></View>
+            <KlippMark size={38} />
             <View style={styles.brandCopy}>
-              <Text style={styles.brand}>KLIPP</Text>
-              <Text style={styles.brandRole}>PROFESIONAL</Text>
+              <Text style={styles.brandWordmark}>Klipp</Text>
+              <Text style={styles.brandRole}>PRO</Text>
             </View>
           </View>
           <Text style={styles.stepCount}>{String(step + 1).padStart(2, '0')} / {String(steps.length).padStart(2, '0')}</Text>
@@ -643,29 +644,27 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  safeArea: { flex: 1, backgroundColor: '#F5F7FB' },
+  safeArea: { flex: 1, backgroundColor: KlippColors.canvas },
   header: { width: '100%', maxWidth: 760, minHeight: 64, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
   backButton: { width: 42, height: 42, alignItems: 'flex-start', justifyContent: 'center', borderRadius: 13 },
   backText: { color: KlippColors.navy, fontSize: 34, lineHeight: 38 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logoMark: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: RoleThemes.pro.accentStrong },
-  logoLetter: { color: KlippColors.white, fontSize: 20, fontWeight: '900' },
   brandCopy: { gap: 1 },
-  brand: { color: KlippColors.navy, fontSize: 20, fontWeight: '900', letterSpacing: 1 },
+  brandWordmark: { color: KlippColors.navy, fontSize: 17, fontWeight: '900', letterSpacing: -0.5 },
   brandRole: { color: RoleThemes.pro.accentStrong, fontSize: 8, fontWeight: '900', letterSpacing: 1.2 },
   stepCount: { color: KlippColors.muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
-  progressTrack: { width: '100%', maxWidth: 720, height: 4, alignSelf: 'center', marginHorizontal: 20, overflow: 'hidden', borderRadius: 999, backgroundColor: '#E5EAF0' },
+  progressTrack: { width: '100%', maxWidth: 720, height: 4, alignSelf: 'center', marginHorizontal: 20, overflow: 'hidden', borderRadius: 999, backgroundColor: KlippColors.border },
   progressFill: { height: 4, borderRadius: 999, backgroundColor: RoleThemes.pro.accent },
-  scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 28, paddingBottom: 28 },
+  scrollContent: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 30, paddingBottom: 32 },
   stepContent: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 22 },
   heading: { gap: 8, marginBottom: 2 },
   eyebrow: { color: RoleThemes.pro.accentStrong, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   title: { color: KlippColors.navy, fontSize: 31, lineHeight: 38, fontWeight: '900', letterSpacing: -0.65 },
   subtitle: { color: KlippColors.muted, fontSize: 14, lineHeight: 21, maxWidth: 620 },
-  card: { padding: 22, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 24, backgroundColor: KlippColors.white, gap: 17, shadowColor: '#17243D', shadowOpacity: 0.04, shadowOffset: { width: 0, height: 10 }, shadowRadius: 24, elevation: 2 },
+  card: { padding: 24, borderWidth: 0, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white, gap: 17, shadowColor: KlippColors.navy, shadowOpacity: 0.04, shadowOffset: { width: 0, height: 10 }, shadowRadius: 24, elevation: 2 },
   field: { flex: 1, gap: 8, minWidth: 0 },
-  label: { color: '#344054', fontSize: 12, fontWeight: '800' },
-  input: { minHeight: 52, paddingHorizontal: 15, borderWidth: 1, borderColor: '#DCE3EB', borderRadius: 14, backgroundColor: '#FFFFFF', color: KlippColors.navy, fontSize: 15 },
+  label: { color: KlippColors.slate, fontSize: 12, fontWeight: '800' },
+  input: { minHeight: 52, paddingHorizontal: 15, borderWidth: 0, borderColor: KlippColors.border, borderRadius: 10, backgroundColor: KlippColors.input, color: KlippColors.navy, fontSize: 15 },
   multiline: { minHeight: 112, paddingTop: 13, textAlignVertical: 'top' },
   transportSection: { gap: 10, paddingTop: 3 },
   twoColumns: { flexDirection: 'row', alignItems: 'flex-end', gap: 14 },
@@ -673,19 +672,19 @@ const styles = StyleSheet.create({
   experienceHint: { flex: 1, minHeight: 52, justifyContent: 'center', paddingHorizontal: 8 },
   serviceList: { gap: 16 },
   loading: { minHeight: 160, alignItems: 'center', justifyContent: 'center', gap: 10 },
-  catalogErrorCard: { padding: 18, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 18, backgroundColor: KlippColors.white, gap: 11 },
+  catalogErrorCard: { padding: 18, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 24, backgroundColor: KlippColors.white, gap: 11 },
   catalogErrorTitle: { color: KlippColors.navy, fontSize: 15, fontWeight: '800' },
   retryButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: KlippColors.surfaceTeal },
   retryButtonText: { color: RoleThemes.pro.accentStrong, fontSize: 13, fontWeight: '800' },
-  serviceCard: { padding: 17, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 18, backgroundColor: KlippColors.white, gap: 14, shadowColor: '#17243D', shadowOpacity: 0.025, shadowOffset: { width: 0, height: 6 }, shadowRadius: 14, elevation: 2 },
-  serviceCardSelected: { borderColor: '#A7D9CB', backgroundColor: '#F9FCFB' },
-  professionOption: { minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 13, padding: 15, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 17, backgroundColor: KlippColors.white },
-  professionOptionSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: '#F3FAF7' },
+  serviceCard: { padding: 17, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 22, backgroundColor: KlippColors.white, gap: 14, shadowColor: KlippColors.navy, shadowOpacity: 0.025, shadowOffset: { width: 0, height: 6 }, shadowRadius: 14, elevation: 2 },
+  serviceCardSelected: { borderColor: KlippColors.surfaceTeal, backgroundColor: KlippColors.canvas },
+  professionOption: { minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 13, padding: 15, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white },
+  professionOptionSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: KlippColors.surfaceTeal },
   radioOuter: { width: 21, height: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#CBD5E1', borderRadius: 99 },
   radioOuterSelected: { borderColor: RoleThemes.pro.accent },
   radioInner: { width: 10, height: 10, borderRadius: 99, backgroundColor: RoleThemes.pro.accent },
   tierCard: { gap: 11, paddingTop: 13, borderTopWidth: 1, borderTopColor: '#E8EDF2' },
-  equipmentConsent: { flexDirection: 'row', alignItems: 'flex-start', gap: 13, padding: 17, borderWidth: 1, borderColor: '#B7DCCF', borderRadius: 18, backgroundColor: '#F3FAF7' },
+  equipmentConsent: { flexDirection: 'row', alignItems: 'flex-start', gap: 13, padding: 17, borderWidth: 1, borderColor: '#B7DCCF', borderRadius: 18, backgroundColor: KlippColors.surfaceTeal },
   equipmentItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, paddingVertical: 8 },
   emptyState: { color: KlippColors.muted, fontSize: 13, lineHeight: 20, paddingVertical: 10 },
   equipmentBullet: { color: RoleThemes.pro.accentStrong, fontSize: 15, fontWeight: '900' },
@@ -711,18 +710,18 @@ const styles = StyleSheet.create({
   noLocation: { minHeight: 122, alignItems: 'center', justifyContent: 'center', padding: 16, borderRadius: 16, backgroundColor: '#F8FAFC', gap: 6 },
   noLocationTitle: { color: KlippColors.navy, fontSize: 14, fontWeight: '800' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 39, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: '#DCE3EB', borderRadius: 999, backgroundColor: KlippColors.white },
+  chip: { minHeight: 39, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 999, backgroundColor: KlippColors.white },
   chipSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: KlippColors.surfaceTeal },
   chipText: { color: KlippColors.slate, fontSize: 12, fontWeight: '700' },
   chipTextSelected: { color: RoleThemes.pro.accentStrong, fontWeight: '800' },
   divider: { height: 1, backgroundColor: '#E8EDF2' },
   timeRow: { flexDirection: 'row', gap: 14 },
-  summaryCard: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 17, borderWidth: 1, borderColor: '#B7DCCF', borderRadius: 18, backgroundColor: '#F3FAF7' },
-  summaryIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: '#D9F0E7' },
+  summaryCard: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 17, borderWidth: 1, borderColor: '#B7DCCF', borderRadius: 18, backgroundColor: KlippColors.surfaceTeal },
+  summaryIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: KlippColors.surfaceTeal },
   summaryIconText: { color: RoleThemes.pro.accentStrong, fontSize: 17, fontWeight: '900' },
   summaryCopy: { flex: 1, gap: 4 },
   privacyNote: { color: KlippColors.muted, fontSize: 11, lineHeight: 17 },
-  footer: { width: '100%', alignItems: 'center', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 12, borderTopWidth: 1, borderTopColor: '#E5EAF1', backgroundColor: '#FFFFFF' },
+  footer: { width: '100%', alignItems: 'center', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 12, borderTopWidth: 1, borderTopColor: KlippColors.border, backgroundColor: KlippColors.white },
   primaryButton: { width: '100%', maxWidth: 720, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 16, backgroundColor: RoleThemes.pro.accentStrong },
   primaryPressed: { opacity: 0.92, transform: [{ scale: 0.99 }] },
   buttonDisabled: { opacity: 0.55 },
@@ -731,10 +730,10 @@ const styles = StyleSheet.create({
   footerText: { marginTop: 12, color: KlippColors.muted, fontSize: 12, textAlign: 'center' },
   footerLink: { color: RoleThemes.pro.accentStrong, fontWeight: '900' },
   pressed: { opacity: 0.88 },
-  error: { padding: 13, borderWidth: 1, borderColor: '#FECACA', borderRadius: 14, backgroundColor: '#FEF2F2', color: KlippColors.danger, fontSize: 13, lineHeight: 19 },
-  noticeCard: { alignItems: 'center', padding: 20, borderWidth: 1, borderColor: '#B7E4D1', borderRadius: 18, backgroundColor: '#ECFDF5', gap: 10 },
-  noticeIcon: { color: '#047857', fontSize: 22 },
-  noticeText: { color: '#065F46', fontSize: 13, lineHeight: 20, textAlign: 'center' },
-  loginButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 19, borderRadius: 13, backgroundColor: '#D1FAE5' },
-  loginButtonText: { color: '#047857', fontSize: 13, fontWeight: '800' },
+  error: { padding: 13, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger, fontSize: 13, lineHeight: 19 },
+  noticeCard: { alignItems: 'center', padding: 20, borderWidth: 1, borderColor: KlippColors.surfaceTeal, borderRadius: 18, backgroundColor: KlippColors.surfaceTeal, gap: 10 },
+  noticeIcon: { color: KlippColors.tealDark, fontSize: 22 },
+  noticeText: { color: KlippColors.tealDark, fontSize: 13, lineHeight: 20, textAlign: 'center' },
+  loginButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 19, borderRadius: 13, backgroundColor: KlippColors.surfaceTeal },
+  loginButtonText: { color: KlippColors.tealDark, fontSize: 13, fontWeight: '800' },
 });

@@ -374,7 +374,7 @@ export function ProAgendaScreen() {
     }
   }
 
-  if (loading) return <View style={styles.centered}><ActivityIndicator color="#16766c" /><Text style={styles.body}>Cargando agenda...</Text></View>;
+  if (loading) return <View style={styles.centered}><ActivityIndicator color={KlippColors.blueDark} /><Text style={styles.body}>Cargando agenda...</Text></View>;
 
   return (
     <>
@@ -398,7 +398,7 @@ export function ProAgendaScreen() {
           </View>
         </View>
       </Modal>
-      <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor="#16766c" />}>
+      <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor={KlippColors.blueDark} />}>
       <BrandScreenHeader role="pro" eyebrow="ESPACIO PROFESIONAL" title="Mi agenda" subtitle="Servicios confirmados y en curso." />
       <View style={styles.presenceCard}>
         <View style={styles.presenceCopy}>
@@ -470,9 +470,9 @@ export function ProAgendaScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { width: '100%', maxWidth: 1080, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 44, gap: 18, backgroundColor: KlippColors.canvas, flexGrow: 1 },
+  page: { width: '100%', maxWidth: 1080, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 48, gap: 20, backgroundColor: KlippColors.canvas, flexGrow: 1 },
   modalBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 22, backgroundColor: 'rgba(15, 23, 42, 0.55)' },
-  equipmentModal: { width: '100%', maxWidth: 440, padding: 22, borderRadius: 18, backgroundColor: KlippColors.white, gap: 14 },
+  equipmentModal: { width: '100%', maxWidth: 440, padding: 22, borderRadius: 22, backgroundColor: KlippColors.white, gap: 14 },
   modalTitle: { color: KlippColors.navy, fontSize: 20, fontWeight: '800' },
   modalMessage: { color: KlippColors.slate, fontSize: 15, lineHeight: 23 },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 },
@@ -484,32 +484,32 @@ const styles = StyleSheet.create({
   presenceCopy: { gap: 7 },
   presenceStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   presenceDot: { width: 11, height: 11, borderRadius: 6 },
-  presenceDotOnline: { backgroundColor: '#15966f' },
-  presenceDotOffline: { backgroundColor: '#b42318' },
+  presenceDotOnline: { backgroundColor: KlippColors.tealDark },
+  presenceDotOffline: { backgroundColor: KlippColors.danger },
   presenceTitle: { color: KlippColors.navy, fontSize: 16, fontWeight: '900' },
-  presenceButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: KlippColors.blue },
-  presenceButtonOnline: { backgroundColor: '#475569' },
-  presenceButtonText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  presenceButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: KlippColors.teal },
+  presenceButtonOnline: { backgroundColor: KlippColors.slate },
+  presenceButtonText: { color: KlippColors.white, fontSize: 14, fontWeight: '800' },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: KlippColors.canvas },
-  title: { color: '#18332d', fontSize: 28, fontWeight: '700' },
-  subtitle: { color: '#52615b', fontSize: 15, marginTop: -8 },
-  card: { padding: 17, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 18, backgroundColor: KlippColors.white, gap: 10 },
+  title: { color: KlippColors.navy, fontSize: 28, fontWeight: '700' },
+  subtitle: { color: KlippColors.muted, fontSize: 15, marginTop: -8 },
+  card: { padding: 19, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 24, backgroundColor: KlippColors.white, gap: 10 },
   empty: { marginTop: 20, padding: 18, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 8, backgroundColor: KlippColors.white, gap: 7 },
   cardTitle: { color: KlippColors.navy, fontSize: 17, fontWeight: '700' },
   body: { color: KlippColors.muted, fontSize: 14, lineHeight: 21 },
   payout: { color: KlippColors.tealDark, fontSize: 15, fontWeight: '800', marginTop: 3 },
-  reassignmentNotice: { color: '#8A5B00', backgroundColor: '#FFF4D6', borderRadius: 8, padding: 10, fontSize: 12, lineHeight: 18, fontWeight: '700' },
+  reassignmentNotice: { color: KlippColors.warning, backgroundColor: KlippColors.surfaceAmber, borderRadius: 8, padding: 10, fontSize: 12, lineHeight: 18, fontWeight: '700' },
   paymentNotice: { color: KlippColors.warning, backgroundColor: KlippColors.goldLight, borderRadius: 10, padding: 10, fontSize: 13, lineHeight: 19, fontWeight: '600' },
-  locationNotice: { color: '#047857', fontSize: 13, fontWeight: '700' },
+  locationNotice: { color: KlippColors.tealDark, fontSize: 13, fontWeight: '700' },
   chatButton: { minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: KlippColors.navy },
   chatButtonText: { color: KlippColors.white, fontSize: 13, fontWeight: '700' },
-  chatPanel: { padding: 12, borderRadius: 14, backgroundColor: '#F8FAFC', gap: 8 },
+  chatPanel: { padding: 12, borderRadius: 16, backgroundColor: KlippColors.surfaceMuted, gap: 8 },
   chatMessage: { alignSelf: 'flex-start', maxWidth: '85%', padding: 9, borderRadius: 12, backgroundColor: KlippColors.white },
-  chatMessageOwn: { alignSelf: 'flex-end', backgroundColor: '#EAF2FF' },
+  chatMessageOwn: { alignSelf: 'flex-end', backgroundColor: KlippColors.surfaceBlue },
   chatMessageText: { color: KlippColors.slate, fontSize: 13, lineHeight: 18 },
   messageInput: { minHeight: 42, paddingHorizontal: 11, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 10, backgroundColor: KlippColors.white, color: KlippColors.navy, fontSize: 13 },
-  button: { minHeight: 46, marginTop: 7, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: KlippColors.teal },
-  buttonText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  button: { minHeight: 50, marginTop: 7, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: KlippColors.teal },
+  buttonText: { color: KlippColors.white, fontWeight: '700', fontSize: 14 },
   disabled: { opacity: 0.5 },
   error: { color: KlippColors.danger, fontSize: 14, lineHeight: 20 },
 });

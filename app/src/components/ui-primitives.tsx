@@ -130,11 +130,11 @@ type StatusPillProps = {
 };
 
 const toneStyles = {
-  info: { backgroundColor: '#EEF2FF', color: KlippColors.blueDark },
-  success: { backgroundColor: '#E8F6F1', color: KlippColors.tealDark },
-  warning: { backgroundColor: '#FFF5D9', color: '#946200' },
-  danger: { backgroundColor: '#FEF0F0', color: KlippColors.danger },
-  neutral: { backgroundColor: '#F1F5F9', color: KlippColors.slate },
+  info: { backgroundColor: KlippColors.surfaceBlue, color: KlippColors.blueDark },
+  success: { backgroundColor: KlippColors.surfaceTeal, color: KlippColors.tealDark },
+  warning: { backgroundColor: KlippColors.surfaceAmber, color: KlippColors.warning },
+  danger: { backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger },
+  neutral: { backgroundColor: KlippColors.surfaceMuted, color: KlippColors.slate },
 } as const;
 
 export function StatusPill({ label, tone = 'neutral' }: StatusPillProps) {
@@ -199,9 +199,9 @@ const styles = StyleSheet.create({
     borderRadius: KlippLayout.radiusCard,
     backgroundColor: KlippColors.white,
     shadowColor: KlippColors.navy,
-    shadowOpacity: 0.035,
-    shadowOffset: { width: 0, height: 7 },
-    shadowRadius: 20,
+    shadowOpacity: 0.045,
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 18,
     elevation: 2,
   },
   sectionHeading: {
@@ -217,13 +217,14 @@ const styles = StyleSheet.create({
   statusPill: { alignSelf: 'flex-start', paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999 },
   statusPillText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.25 },
   button: {
-    minHeight: 50,
-    paddingHorizontal: 20,
-    borderRadius: 14,
+    minHeight: 52,
+    paddingHorizontal: 22,
+    borderRadius: KlippLayout.radiusControl,
+    minWidth: 112,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonPrimary: { backgroundColor: KlippColors.blue },
+  buttonPrimary: { backgroundColor: KlippColors.blueDark, shadowColor: KlippColors.blueDark, shadowOpacity: 0.18, shadowOffset: { width: 0, height: 5 }, shadowRadius: 12, elevation: 3 },
   buttonSecondary: { backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border },
   buttonQuiet: { backgroundColor: KlippColors.surfaceMuted },
   buttonDanger: { backgroundColor: KlippColors.danger },

@@ -684,7 +684,7 @@ export function NewBookingScreen() {
     }
   }
 
-  if (loading) return <View style={styles.centered}><ActivityIndicator color="#16766c" /><Text style={styles.body}>Cargando opciones...</Text></View>;
+  if (loading) return <View style={styles.centered}><ActivityIndicator color={KlippColors.blueDark} /><Text style={styles.body}>Cargando opciones...</Text></View>;
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
@@ -833,7 +833,7 @@ export function NewBookingScreen() {
         {selectedOffer && <Text style={styles.body}>Has seleccionado a {selectedOffer.pro_name ?? 'un profesional'} para este servicio.</Text>}
         {!coordinate && <Text style={styles.body}>Comparte tu ubicación para validar la cobertura.</Text>}
         {!selectedOffer && timing === 'scheduled' && mode === 'manual' && coordinate && (!scheduledTime || !selectedDuration) && <Text style={styles.body}>Elige fecha y horario para descubrir profesionales cercanos, revisar sus perfiles y seleccionar a quién contratar.</Text>}
-        {!selectedOffer && mode === 'manual' && coordinate && loadingPros && <ActivityIndicator color="#16766c" />}
+        {!selectedOffer && mode === 'manual' && coordinate && loadingPros && <ActivityIndicator color={KlippColors.blueDark} />}
         {!selectedOffer && timing === 'scheduled' && mode === 'manual' && coordinate && scheduledTime && !loadingPros && pros.length === 0 && <Text style={styles.body}>No hay profesionales verificados disponibles en esta zona y horario.</Text>}
         {!selectedOffer && timing === 'scheduled' && mode === 'manual' && pros.map((pro) => (
           <View key={pro.pro_id} style={[styles.proCard, selectedProId === pro.pro_id && styles.proCardSelected]}>
@@ -849,7 +849,7 @@ export function NewBookingScreen() {
             </Pressable>
             {expandedProId === pro.pro_id && (
               <View style={styles.profileDetails}>
-                {loadingProDetails ? <ActivityIndicator color="#16766c" /> : <>
+                {loadingProDetails ? <ActivityIndicator color={KlippColors.blueDark} /> : <>
                   <Text style={styles.body}>{pro.bio || 'Este profesional aún no ha añadido una biografía.'}</Text>
                   <View style={styles.proStats}>
                     <View style={styles.proStat}><Text style={styles.proStatValue}>{pro.jobs_completed}</Text><Text style={styles.proStatLabel}>Trabajos</Text></View>
@@ -891,7 +891,7 @@ export function NewBookingScreen() {
               <Text style={styles.summaryTitle}>{services.find((service) => service.id === selectedServiceId)?.name ?? 'Servicio'}</Text>
             </View>
             <View style={styles.summaryIcon}>
-              <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor="#047857" size={18} />
+              <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor={KlippColors.tealDark} size={18} />
             </View>
           </View>
           {selectedTier && <View style={styles.summaryRow}><Text style={styles.summaryLabel}>Modalidad</Text><Text style={styles.summaryValue}>{selectedTier.label}</Text></View>}
@@ -926,7 +926,7 @@ export function NewBookingScreen() {
         </Pressable>
       ) : !success && (
         <Pressable accessibilityRole="button" disabled={saving || !coordinate || locationLoading} onPress={() => void createBooking()} style={({ pressed }) => [styles.submit, (saving || !coordinate || locationLoading) && styles.disabled, pressed && !saving && styles.buttonPressed]}>
-          {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>{timing === 'now' ? 'Solicitar ahora' : 'Solicitar servicio'}</Text>}
+          {saving ? <ActivityIndicator color={KlippColors.white} /> : <Text style={styles.submitText}>{timing === 'now' ? 'Solicitar ahora' : 'Solicitar servicio'}</Text>}
         </Pressable>
       )}
     </ScrollView>
@@ -954,26 +954,26 @@ function ModeOption({ label, selected, onPress }: { label: string; selected: boo
 }
 
 const styles = StyleSheet.create({
-  equipmentNotice: { color: KlippColors.slate, fontSize: 13, lineHeight: 19, padding: 12, borderRadius: 10, backgroundColor: '#F1F7FD', borderWidth: 1, borderColor: '#C9DDF2' },
+  equipmentNotice: { color: KlippColors.slate, fontSize: 13, lineHeight: 19, padding: 12, borderRadius: 10, backgroundColor: KlippColors.surfaceBlue, borderWidth: 1, borderColor: KlippColors.border },
   equipmentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 3 },
-  equipmentBullet: { color: '#047857', fontSize: 14, fontWeight: '800' },
+  equipmentBullet: { color: KlippColors.tealDark, fontSize: 14, fontWeight: '800' },
   equipmentCopy: { flex: 1, gap: 2 },
   equipmentName: { color: KlippColors.navy, fontSize: 12, fontWeight: '700' },
   equipmentDetails: { color: KlippColors.muted, fontSize: 11, lineHeight: 16 },
-  page: { width: '100%', maxWidth: 1000, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 48, gap: 22, backgroundColor: KlippColors.canvas },
+  page: { width: '100%', maxWidth: 1000, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 52, gap: 24, backgroundColor: KlippColors.canvas },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: KlippColors.canvas },
   back: { alignSelf: 'flex-start', paddingVertical: 8, marginHorizontal: 20, marginTop: 8 },
   pressed: { opacity: 0.88 },
   backText: { color: KlippColors.blueDark, fontSize: 15, fontWeight: '700' },
   title: { color: KlippColors.navy, fontSize: 28, fontWeight: '700' },
-  section: { marginHorizontal: 20, padding: 18, borderRadius: 22, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, gap: 12, shadowColor: '#0F172A', shadowOpacity: 0.04, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 3 },
+  section: { marginHorizontal: 20, padding: 20, borderRadius: 24, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, gap: 12, shadowColor: KlippColors.navy, shadowOpacity: 0.04, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 3 },
   sectionTitle: { color: KlippColors.navy, fontSize: 17, fontWeight: '700', marginBottom: 2 },
   body: { color: KlippColors.muted, fontSize: 14, lineHeight: 21 },
-  addressInput: { minHeight: 48, paddingHorizontal: 13, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 13, color: KlippColors.navy, fontSize: 14, backgroundColor: KlippColors.white },
+  addressInput: { minHeight: 50, paddingHorizontal: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, color: KlippColors.navy, fontSize: 14, backgroundColor: KlippColors.white },
   notesInput: { minHeight: 84, paddingHorizontal: 13, paddingVertical: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12, color: KlippColors.navy, fontSize: 14, textAlignVertical: 'top', backgroundColor: KlippColors.white },
   locationPermissionPrompt: { gap: 12 },
   adjustLocation: { alignSelf: 'flex-start', paddingVertical: 7 },
-  retryLocation: { minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12, backgroundColor: '#F8FAFC' },
+  retryLocation: { minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12, backgroundColor: KlippColors.surfaceMuted },
   adjustLocationText: { color: KlippColors.blueDark, fontSize: 13, fontWeight: '700' },
   label: { color: KlippColors.slate, fontSize: 13, fontWeight: '700', marginTop: 5 },
   dateList: { gap: 8, paddingVertical: 2 },
@@ -984,43 +984,43 @@ const styles = StyleSheet.create({
   dateMonth: { color: KlippColors.muted, fontSize: 10, textTransform: 'capitalize' },
   dateTextSelected: { color: KlippColors.white },
   slotHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 3 },
-  slotCount: { color: '#047857', fontSize: 12, fontWeight: '700' },
+  slotCount: { color: KlippColors.tealDark, fontSize: 12, fontWeight: '700' },
   slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   slotOption: { width: '31%', minHeight: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12, backgroundColor: KlippColors.white },
-  slotOptionSelected: { borderColor: KlippColors.blue, backgroundColor: '#EEF4FF' },
-  slotUnavailable: { borderColor: '#F1F5F9', backgroundColor: '#F8FAFC' },
+  slotOptionSelected: { borderColor: KlippColors.blue, backgroundColor: KlippColors.surfaceBlue },
+  slotUnavailable: { borderColor: KlippColors.surfaceMuted, backgroundColor: KlippColors.surfaceMuted },
   slotText: { color: KlippColors.slate, fontSize: 12, fontWeight: '600' },
   slotTextSelected: { color: KlippColors.blueDark },
-  slotTextUnavailable: { color: '#A8B2C0' },
+  slotTextUnavailable: { color: KlippColors.hint },
   slotsLoading: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  noSlots: { padding: 14, borderRadius: 14, backgroundColor: '#F8FAFC', gap: 4 },
+  noSlots: { padding: 14, borderRadius: 14, backgroundColor: KlippColors.surfaceMuted, gap: 4 },
   noSlotsTitle: { color: KlippColors.navy, fontSize: 13, fontWeight: '700' },
   choice: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, backgroundColor: KlippColors.white },
-  choiceSelected: { borderColor: '#B8CBFF', backgroundColor: '#F4F7FF' },
+  choiceSelected: { borderColor: KlippColors.surfaceBlue, backgroundColor: KlippColors.surfaceBlue },
   choicePressed: { opacity: 0.9 },
   choiceCopy: { flex: 1, gap: 3 },
   choiceText: { color: KlippColors.slate, fontSize: 14, fontWeight: '600' },
   choiceTextSelected: { color: KlippColors.blueDark },
   choiceSecondary: { color: KlippColors.blueDark, fontSize: 14, fontWeight: '700' },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: '#CBD5E1', alignItems: 'center', justifyContent: 'center' },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: KlippColors.border, alignItems: 'center', justifyContent: 'center' },
   radioSelected: { borderColor: KlippColors.blue },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: KlippColors.blue },
   empty: { color: KlippColors.muted, fontSize: 14, padding: 16, marginHorizontal: 20, borderRadius: 16, backgroundColor: KlippColors.white },
   emptyInline: { gap: 6 },
   modeOptions: { flexDirection: 'row', gap: 9 },
   modeOption: { flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, backgroundColor: KlippColors.white },
-  proCard: { padding: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 18, backgroundColor: KlippColors.white, gap: 12, shadowColor: '#0F172A', shadowOpacity: 0.04, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 2 },
-  proCardSelected: { borderColor: '#B8CBFF', backgroundColor: '#F8FAFF' },
+  proCard: { padding: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 22, backgroundColor: KlippColors.white, gap: 12, shadowColor: KlippColors.navy, shadowOpacity: 0.04, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 2 },
+  proCardSelected: { borderColor: KlippColors.surfaceBlue, backgroundColor: KlippColors.surfaceBlue },
   proSummary: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: '#EEF4FF' },
-  avatarFallback: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: '#EEF4FF' },
+  avatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: KlippColors.surfaceBlue },
+  avatarFallback: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: KlippColors.surfaceBlue },
   avatarInitial: { color: KlippColors.blueDark, fontSize: 20, fontWeight: '700' },
   proMain: { flex: 1, gap: 2 },
   proName: { color: KlippColors.navy, fontSize: 15, fontWeight: '700' },
-  rating: { color: '#946200', fontSize: 13, fontWeight: '700' },
+  rating: { color: KlippColors.warning, fontSize: 13, fontWeight: '700' },
   profileLink: { color: KlippColors.blueDark, fontSize: 12, fontWeight: '700' },
   proStats: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginVertical: 8 },
-  proStat: { flex: 1, padding: 9, borderRadius: 10, backgroundColor: '#F1F5F9', alignItems: 'center', gap: 3 },
+  proStat: { flex: 1, padding: 9, borderRadius: 10, backgroundColor: KlippColors.surfaceMuted, alignItems: 'center', gap: 3 },
   proStatValue: { color: KlippColors.navy, fontSize: 15, fontWeight: '800' },
   proStatLabel: { color: KlippColors.muted, fontSize: 11 },
   publicServiceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: KlippColors.border },
@@ -1032,29 +1032,29 @@ const styles = StyleSheet.create({
   profileDetails: { paddingTop: 12, borderTopWidth: 1, borderTopColor: KlippColors.border, gap: 9 },
   reviewHeading: { color: KlippColors.navy, fontSize: 13, fontWeight: '700', marginTop: 4 },
   reviewText: { color: KlippColors.muted, fontSize: 13, lineHeight: 19 },
-  selectPro: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#EEF4FF' },
+  selectPro: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: KlippColors.surfaceBlue },
   selectProText: { color: KlippColors.blueDark, fontSize: 14, fontWeight: '700' },
-  totalCard: { marginHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 16, borderRadius: 18, backgroundColor: '#EEF4FF' },
+  totalCard: { marginHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 16, borderRadius: 18, backgroundColor: KlippColors.surfaceBlue },
   totalLabel: { color: KlippColors.blueDark, fontSize: 10, fontWeight: '800', letterSpacing: 0.8 },
   totalHint: { color: KlippColors.muted, fontSize: 12, marginTop: 4 },
   priceLine: { color: KlippColors.blueDark, fontSize: 17, fontWeight: '800' },
-  summaryCard: { marginHorizontal: 20, padding: 17, borderRadius: 20, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white, gap: 13, shadowColor: '#0F172A', shadowOpacity: 0.04, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 3 },
+  summaryCard: { marginHorizontal: 20, padding: 17, borderRadius: 20, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white, gap: 13, shadowColor: KlippColors.navy, shadowOpacity: 0.04, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 3 },
   summaryHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   summaryTitle: { color: KlippColors.navy, fontSize: 16, fontWeight: '700', marginTop: 4 },
-  summaryIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ECFDF5' },
+  summaryIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: KlippColors.surfaceTeal },
   summaryRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   summaryLabel: { color: KlippColors.muted, fontSize: 12 },
   summaryValue: { flex: 1, color: KlippColors.slate, fontSize: 12, fontWeight: '600', textAlign: 'right' },
   summaryDivider: { height: 1, backgroundColor: KlippColors.border },
   priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   priceLabel: { color: KlippColors.navy, fontSize: 13, fontWeight: '700' },
-  submit: { minHeight: 54, marginHorizontal: 20, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: KlippColors.blue, shadowColor: KlippColors.blue, shadowOpacity: 0.18, shadowOffset: { width: 0, height: 7 }, shadowRadius: 14, elevation: 3 },
-  submitText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  submit: { minHeight: 54, marginHorizontal: 20, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: KlippColors.blueDark, shadowColor: KlippColors.blueDark, shadowOpacity: 0.18, shadowOffset: { width: 0, height: 7 }, shadowRadius: 14, elevation: 3 },
+  submitText: { color: KlippColors.white, fontSize: 16, fontWeight: '700' },
   disabled: { opacity: 0.55 },
   buttonPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   horizontalMargin: { marginHorizontal: 20 },
   error: { color: KlippColors.danger, fontSize: 14, lineHeight: 20 },
-  successBanner: { padding: 16, marginHorizontal: 20, borderRadius: 16, backgroundColor: '#ECFDF5', gap: 7 },
-  successTitle: { color: '#067647', fontSize: 14, lineHeight: 20, fontWeight: '700' },
+  successBanner: { padding: 16, marginHorizontal: 20, borderRadius: 16, backgroundColor: KlippColors.surfaceTeal, gap: 7 },
+  successTitle: { color: KlippColors.success, fontSize: 14, lineHeight: 20, fontWeight: '700' },
   successLink: { color: KlippColors.blueDark, fontSize: 14, fontWeight: '700' },
 });

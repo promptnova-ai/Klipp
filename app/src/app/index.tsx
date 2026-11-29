@@ -3,6 +3,8 @@ import { useRouter } from 'expo-router';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/components/auth-provider';
+import { KlippMark } from '@/components/klipp-mark';
+import { KlippColors } from '@/lib/brand';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -23,7 +25,8 @@ export default function HomeScreen() {
   if (loading || (session && !profileError && !profile)) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color="#16766c" />
+        <KlippMark size={54} />
+        <ActivityIndicator color={KlippColors.blueDark} />
         <Text style={styles.message}>Cargando tu cuenta...</Text>
       </View>
     );
@@ -32,6 +35,7 @@ export default function HomeScreen() {
   if (profileError || !profile) {
     return (
       <View style={styles.centered}>
+        <KlippMark size={48} />
         <Text style={styles.title}>No pudimos cargar tu perfil</Text>
         <Text style={styles.message}>{profileError ?? 'Intenta de nuevo en unos segundos.'}</Text>
         <Text accessibilityRole="button" onPress={() => void refreshProfile()} style={styles.retry}>
@@ -56,9 +60,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 12,
     padding: 28,
-    backgroundColor: '#f4f7f5',
+    backgroundColor: KlippColors.canvas,
   },
-  message: { color: '#52615b', fontSize: 15, textAlign: 'center' },
-  title: { color: '#18332d', fontSize: 22, fontWeight: '700', textAlign: 'center' },
-  retry: { color: '#126e64', fontSize: 16, fontWeight: '700', padding: 12 },
+  message: { color: KlippColors.muted, fontSize: 15, textAlign: 'center' },
+  title: { color: KlippColors.navy, fontSize: 22, fontWeight: '700', textAlign: 'center' },
+  retry: { color: KlippColors.blueDark, fontSize: 16, fontWeight: '700', padding: 12 },
 });

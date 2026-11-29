@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { KlippColors, KlippLayout, RoleThemes, type KlippRole } from '@/lib/brand';
+import { KlippMark } from '@/components/klipp-mark';
 
 type BrandScreenHeaderProps = {
   eyebrow: string;
@@ -24,24 +25,20 @@ export function BrandScreenHeader({
   return (
     <View style={styles.header}>
       <View style={styles.brandRow}>
-        <View style={[styles.logoMark, { backgroundColor: theme.accent }]}>
-          <Text style={styles.logoLetter}>K</Text>
-        </View>
+        <KlippMark size={38} />
         <View style={styles.brandCopy}>
-          <View style={styles.brandLine}>
-            <Text style={styles.brand}>klipp</Text>
-            <View style={[styles.badge, { backgroundColor: theme.accentSoft }]}>
-              <Text style={[styles.badgeText, { color: theme.accentStrong }]}>{roleLabel}</Text>
-            </View>
-          </View>
+          <Text accessibilityLabel="Klipp" style={styles.wordmark}>Klipp</Text>
           <Text style={styles.location}>REPÚBLICA DOMINICANA</Text>
+        </View>
+        <View style={[styles.badge, { backgroundColor: theme.accentSoft }]}>
+          <Text style={[styles.badgeText, { color: theme.accentStrong }]}>{roleLabel}</Text>
         </View>
         {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       </View>
 
       <View style={styles.heading}>
         <Text style={[styles.eyebrow, { color: theme.accentStrong }]}>{eyebrow}</Text>
-        <Text style={styles.title}>{title}</Text>
+        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
     </View>
@@ -54,22 +51,19 @@ const styles = StyleSheet.create({
     maxWidth: KlippLayout.contentMaxWidth,
     alignSelf: 'center',
     paddingHorizontal: KlippLayout.pageGutter,
-    paddingTop: 28,
+    paddingTop: 22,
     paddingBottom: 10,
     gap: 18,
   },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 42 },
-  logoMark: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  logoLetter: { color: KlippColors.white, fontSize: 22, fontWeight: '900' },
-  brandCopy: { gap: 2 },
-  brandLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  brand: { color: KlippColors.navy, fontSize: 21, fontWeight: '900', letterSpacing: -0.5 },
-  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
-  badgeText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.5 },
+  brandCopy: { gap: 1 },
+  wordmark: { color: KlippColors.navy, fontSize: 19, lineHeight: 22, fontWeight: '900', letterSpacing: -0.65 },
   location: { color: KlippColors.muted, fontSize: 8, fontWeight: '800', letterSpacing: 0.8 },
-  trailing: { marginLeft: 'auto' },
-  heading: { gap: 6, marginTop: 2 },
+  badge: { marginLeft: 'auto', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  badgeText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.6 },
+  trailing: { marginLeft: 2 },
+  heading: { gap: 6, marginTop: 1 },
   eyebrow: { fontSize: 10, fontWeight: '900', letterSpacing: 1.15 },
-  title: { color: KlippColors.navy, fontSize: 30, lineHeight: 36, fontWeight: '800', letterSpacing: -0.75 },
+  title: { color: KlippColors.navy, fontSize: 30, lineHeight: 36, fontWeight: '900', letterSpacing: -0.9 },
   subtitle: { maxWidth: 720, color: KlippColors.muted, fontSize: 14, lineHeight: 21 },
 });
