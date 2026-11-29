@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   multiline: { minHeight: 78, paddingVertical: 10, textAlignVertical: 'top' },
   locationButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#EEF4FF' },
   locationButtonText: { color: KlippColors.blueDark, fontSize: 14, fontWeight: '700' },
-  button: { minHeight: 52, marginTop: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: KlippColors.blue },
+  button: { minHeight: 52, marginTop: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: KlippColors.blueDark },
   buttonText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   disabled: { opacity: 0.55 },
   error: { color: KlippColors.danger, fontSize: 14, lineHeight: 20 },
