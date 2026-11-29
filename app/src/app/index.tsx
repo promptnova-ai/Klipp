@@ -35,6 +35,7 @@ export default function HomeScreen() {
   if (profileError || !profile) {
     return (
       <View style={styles.centered}>
+        <KlippMark size={48} />
         <Text style={styles.title}>No pudimos cargar tu perfil</Text>
         <Text style={styles.message}>{profileError ?? 'Intenta de nuevo en unos segundos.'}</Text>
         <Text accessibilityRole="button" onPress={() => void refreshProfile()} style={styles.retry}>
