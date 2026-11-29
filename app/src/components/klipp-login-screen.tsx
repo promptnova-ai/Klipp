@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors } from '@/lib/brand';
+import { KlippMark } from '@/components/klipp-mark';
 import { supabase } from '../../lib/supabase';
 
 export function KlippLoginScreen() {
@@ -87,11 +88,7 @@ export function KlippLoginScreen() {
           keyboardShouldPersistTaps="handled">
           <View style={styles.container}>
             <View style={styles.brand} accessibilityLabel="Klipp">
-              <View style={styles.brandMark}>
-                <View style={styles.markStem} />
-                <View style={styles.markUpper} />
-                <View style={styles.markLower} />
-              </View>
+              <KlippMark size={62} />
             </View>
 
             <View style={styles.card}>
@@ -224,49 +221,6 @@ const styles = StyleSheet.create({
   },
   container: { width: '100%', maxWidth: 430, alignSelf: 'center', alignItems: 'center', gap: 25 },
   brand: { alignItems: 'center', justifyContent: 'center' },
-  brandMark: {
-    width: 58,
-    height: 58,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: KlippColors.navy,
-    shadowOpacity: 0.1,
-    shadowOffset: { width: 0, height: 5 },
-    shadowRadius: 12,
-    elevation: 3,
-    overflow: 'hidden',
-  },
-  markStem: {
-    position: 'absolute',
-    left: 16,
-    top: 13,
-    width: 9,
-    height: 32,
-    borderRadius: 5,
-    backgroundColor: '#087EFA',
-  },
-  markUpper: {
-    position: 'absolute',
-    left: 26,
-    top: 13,
-    width: 9,
-    height: 25,
-    borderRadius: 5,
-    backgroundColor: '#00C9B7',
-    transform: [{ rotate: '-42deg' }],
-  },
-  markLower: {
-    position: 'absolute',
-    left: 26,
-    top: 26,
-    width: 9,
-    height: 25,
-    borderRadius: 5,
-    backgroundColor: '#087EFA',
-    transform: [{ rotate: '42deg' }],
-  },
   card: {
     width: '100%',
     paddingHorizontal: 24,
