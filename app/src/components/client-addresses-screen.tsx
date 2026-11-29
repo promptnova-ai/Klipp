@@ -113,10 +113,10 @@ export function ClientAddressesScreen() {
     setSaving(false);
   }
 
-  if (loading) return <View style={styles.centered}><ActivityIndicator color=KlippColors.blueDark /><Text style={styles.body}>Cargando direcciones...</Text></View>;
+  if (loading) return <View style={styles.centered}><ActivityIndicator color={KlippColors.blueDark} /><Text style={styles.body}>Cargando direcciones...</Text></View>;
 
   return (
-    <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor=KlippColors.blueDark />} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor={KlippColors.blueDark} />} keyboardShouldPersistTaps="handled">
       <BrandScreenHeader eyebrow="TU CUENTA" title="Mis direcciones" subtitle="Guarda ubicaciones con GPS para tus próximos servicios." />
       {addresses.length === 0 && <Text style={styles.body}>Todavía no has guardado una dirección.</Text>}
       {addresses.map((address) => (
