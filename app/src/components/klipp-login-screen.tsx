@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
   passwordInput: { paddingRight: 45 },
   visibilityButton: { position: 'absolute', right: 13, height: 44, justifyContent: 'center' },
   forgotRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: -7 },
-   forgotText: { color: KlippColors.blue, fontSize: 11, fontWeight: '700' },
+   forgotText: { color: KlippColors.blueDark, fontSize: 11, fontWeight: '700' },
   error: {
     padding: 11,
     borderWidth: 1,
@@ -301,5 +301,5 @@ const styles = StyleSheet.create({
   submitText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
   signupRow: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 6 },
   signupText: { color: '#707888', fontSize: 11 },
-  signupLink: { color: KlippColors.blue, fontSize: 11, fontWeight: '800' },
+  signupLink: { color: KlippColors.blueDark, fontSize: 11, fontWeight: '800' },
  });
