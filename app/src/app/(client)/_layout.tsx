@@ -13,10 +13,10 @@ export default function ClientLayout() {
           headerShown: false,
           tabBarActiveTintColor: RoleThemes.client.accent,
           tabBarInactiveTintColor: '#8A94A6',
-          tabBarStyle: { height: 80, paddingTop: 10, paddingBottom: 12, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: KlippColors.border, elevation: 0, shadowColor: KlippColors.navy, shadowOpacity: 0.06, shadowOffset: { width: 0, height: -6 }, shadowRadius: 20 },
+          tabBarStyle: { height: 82, paddingTop: 10, paddingBottom: 13, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: KlippColors.border, elevation: 0, shadowColor: KlippColors.navy, shadowOpacity: 0.06, shadowOffset: { width: 0, height: -6 }, shadowRadius: 20 },
           sceneStyle: { backgroundColor: RoleThemes.client.canvas },
           animation: 'fade',
-          tabBarLabelStyle: { fontSize: 11, fontWeight: '700', letterSpacing: 0.1 },
+          tabBarLabelStyle: { fontSize: 11, fontWeight: '800', letterSpacing: 0.15 },
           tabBarItemStyle: { paddingVertical: 3 },
         }}>
         <Tabs.Screen name="index" options={{ title: 'Inicio', tabBarIcon: ({ color }) => <SymbolView name={{ ios: 'house.fill', android: 'home', web: 'home' }} tintColor={String(color)} size={20} /> }} />
