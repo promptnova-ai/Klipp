@@ -207,7 +207,7 @@ export function KlippLoginScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: '#F9F9F9' },
-  background: { ...StyleSheet.absoluteFillObject, backgroundColor: '#F9F9F9' },
+  background: { ...StyleSheet.absoluteFill, backgroundColor: '#F9F9F9' },
   blueGlow: { display: 'none' },
   lilacGlow: { display: 'none' },
   bottomFade: { display: 'none' },
