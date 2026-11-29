@@ -110,7 +110,7 @@ export function KlippLoginScreen() {
                     onChangeText={setEmail}
                     onSubmitEditing={() => undefined}
                     placeholder="nombre@correo.com"
-                    placeholderTextColor="#8A91A3"
+                    placeholderTextColor=KlippColors.hint
                     returnKeyType="next"
                     style={styles.input}
                     value={email}
@@ -126,7 +126,7 @@ export function KlippLoginScreen() {
                       onChangeText={setPassword}
                       onSubmitEditing={() => void handleSignIn()}
                       placeholder="Introduce tu contraseña"
-                      placeholderTextColor="#8A91A3"
+                      placeholderTextColor=KlippColors.hint
                       returnKeyType="go"
                       secureTextEntry={!showPassword}
                       style={[styles.input, styles.passwordInput]}
@@ -142,7 +142,7 @@ export function KlippLoginScreen() {
                         name={showPassword
                           ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
                           : { ios: 'eye', android: 'visibility', web: 'visibility' }}
-                        tintColor="#8993A5"
+                        tintColor=KlippColors.hint
                         size={19}
                       />
                     </Pressable>
@@ -178,13 +178,13 @@ export function KlippLoginScreen() {
                   pressed && !busy && styles.submitPressed,
                 ]}>
                 {busy
-                  ? <ActivityIndicator color="#FFFFFF" />
+                  ? <ActivityIndicator color=KlippColors.white />
                   : (
                     <>
                       <Text style={styles.submitText}>Iniciar sesión</Text>
                       <SymbolView
                         name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
-                        tintColor="#FFFFFF"
+                        tintColor=KlippColors.white
                         size={18}
                       />
                     </>
@@ -209,7 +209,7 @@ export function KlippLoginScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   safeArea: { flex: 1, backgroundColor: KlippColors.canvas },
-  background: { ...StyleSheet.absoluteFill, backgroundColor: '#F9F9F9' },
+  background: { ...StyleSheet.absoluteFill, backgroundColor: KlippColors.canvas },
   blueGlow: { display: 'none' },
   lilacGlow: { display: 'none' },
   bottomFade: { display: 'none' },
@@ -241,20 +241,20 @@ const styles = StyleSheet.create({
   },
   heading: { alignItems: 'center', gap: 8 },
   title: { color: KlippColors.navy, fontSize: 27, lineHeight: 34, fontWeight: '900', letterSpacing: -0.8 },
-  subtitle: { color: '#6E7483', fontSize: 12, lineHeight: 18, textAlign: 'center' },
+  subtitle: { color: KlippColors.muted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
   fields: { gap: 18 },
   field: { gap: 7 },
-  label: { color: '#626B7C', fontSize: 12, fontWeight: '600' },
+  label: { color: KlippColors.muted, fontSize: 12, fontWeight: '600' },
   input: {
     height: 47,
     paddingHorizontal: 13,
     borderWidth: 1,
     borderColor: 'transparent',
     borderRadius: 10,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: KlippColors.input,
     color: KlippColors.navy,
     fontSize: 14,
-    shadowColor: '#17213A',
+    shadowColor: KlippColors.navy,
     shadowOpacity: 0.025,
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 5,
@@ -267,9 +267,9 @@ const styles = StyleSheet.create({
   error: {
     padding: 11,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: KlippColors.border,
     borderRadius: 10,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: KlippColors.surfaceRose,
     color: KlippColors.danger,
     fontSize: 12,
     lineHeight: 17,
@@ -277,10 +277,10 @@ const styles = StyleSheet.create({
   notice: {
     padding: 11,
     borderWidth: 1,
-    borderColor: '#B7E4D1',
+    borderColor: KlippColors.surfaceTeal,
     borderRadius: 10,
-    backgroundColor: '#ECFDF5',
-    color: '#067647',
+    backgroundColor: KlippColors.surfaceTeal,
+    color: KlippColors.success,
     fontSize: 12,
     lineHeight: 17,
   },
@@ -302,6 +302,6 @@ const styles = StyleSheet.create({
   submitPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   submitText: { color: KlippColors.white, fontSize: 14, fontWeight: '800' },
   signupRow: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 6 },
-  signupText: { color: '#707888', fontSize: 11 },
+  signupText: { color: KlippColors.muted, fontSize: 11 },
   signupLink: { color: KlippColors.blueDark, fontSize: 11, fontWeight: '800' },
  });
