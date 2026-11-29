@@ -291,7 +291,7 @@ export function ClientTrackingScreen() {
       <ScrollView contentContainerStyle={styles.page}>
         <View style={styles.brandBar}>
           <KlippMark size={34} />
-          <Text style={styles.brandName}>klipp</Text>
+          <Text style={styles.brandName}>Klipp</Text>
         </View>
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
           <Text style={styles.backText}>‹  Volver a mis reservas</Text>
