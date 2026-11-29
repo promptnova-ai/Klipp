@@ -267,9 +267,9 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                     pressed && !busy && styles.submitPressed,
                   ]}>
                   {busy
-                    ? <ActivityIndicator color="#FFFFFF" />
+                    ? <ActivityIndicator color=KlippColors.white />
                     : <Text style={styles.submitText}>{isRegister ? 'Crear cuenta' : 'Entrar'}</Text>}
-                  {!busy && <SymbolView name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }} tintColor="#FFFFFF" size={17} />}
+                  {!busy && <SymbolView name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }} tintColor=KlippColors.white size={17} />}
                 </Pressable>
 
                 <View style={styles.switchRow}>
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   main: { gap: 18 },
   mainWide: { flexDirection: 'row', alignItems: 'stretch', gap: 24 },
-  showcase: { width: '100%', flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'stretch', gap: 20, padding: 28, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 20, backgroundColor: '#FFFFFF', shadowColor: '#17243D', shadowOpacity: 0.035, shadowOffset: { width: 0, height: 10 }, shadowRadius: 24, elevation: 2 },
+  showcase: { width: '100%', flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'stretch', gap: 20, padding: 28, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white, shadowColor: KlippColors.navy, shadowOpacity: 0.035, shadowOffset: { width: 0, height: 10 }, shadowRadius: 24, elevation: 2 },
   showcaseCompact: { flexDirection: 'column', padding: 22 },
   showcaseCopy: { flex: 1, minWidth: 0, gap: 13, justifyContent: 'center' },
   showcaseBrandLine: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 4 },
@@ -306,14 +306,14 @@ const styles = StyleSheet.create({
   showcaseRegion: { color: KlippColors.muted, fontSize: 8, fontWeight: '800', letterSpacing: 0.7, marginLeft: 'auto' },
   showcaseKicker: { color: KlippColors.tealDark, fontSize: 10, fontWeight: '900', letterSpacing: 1.3 },
   showcaseTitle: { color: KlippColors.navy, fontSize: 30, lineHeight: 37, fontWeight: '900', maxWidth: 470, letterSpacing: -0.7 },
-  showcaseDescription: { color: '#627086', fontSize: 14, lineHeight: 22, maxWidth: 470 },
+  showcaseDescription: { color: KlippColors.muted, fontSize: 14, lineHeight: 22, maxWidth: 470 },
   showcaseHighlights: { gap: 12, marginTop: 8 },
   showcaseHighlight: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   showcaseHighlightIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#EAF5F1' },
   showcaseHighlightCopy: { flex: 1, gap: 2 },
   showcaseHighlightTitle: { color: KlippColors.navy, fontSize: 12, fontWeight: '800' },
   showcaseHighlightDetail: { color: KlippColors.muted, fontSize: 11, lineHeight: 15 },
-  bookingPreview: { width: 230, alignSelf: 'center', padding: 17, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 20, backgroundColor: '#F8FAFC' },
+  bookingPreview: { width: 230, alignSelf: 'center', padding: 17, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: '#F8FAFC' },
   previewHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 15 },
   previewEyebrow: { color: KlippColors.muted, fontSize: 8, fontWeight: '900', letterSpacing: 1 },
   previewLive: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 5, borderRadius: 20, backgroundColor: '#EAF5F1' },
@@ -335,19 +335,19 @@ const styles = StyleSheet.create({
   previewTimelineTitle: { color: KlippColors.navy, fontSize: 9, fontWeight: '800' },
   previewTimelineDetail: { color: KlippColors.muted, fontSize: 8, lineHeight: 12, marginBottom: 7 },
   previewFooter: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, paddingTop: 11, borderTopWidth: 1, borderTopColor: '#E3E8EF' },
-  previewFooterText: { color: '#627086', fontSize: 8, fontWeight: '700' },
-  formCard: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: 13, padding: 28, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 20, backgroundColor: '#FFFFFF', shadowColor: '#17243D', shadowOpacity: 0.045, shadowOffset: { width: 0, height: 12 }, shadowRadius: 26, elevation: 3 },
+  previewFooterText: { color: KlippColors.muted, fontSize: 8, fontWeight: '700' },
+  formCard: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: 13, padding: 28, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white, shadowColor: KlippColors.navy, shadowOpacity: 0.045, shadowOffset: { width: 0, height: 12 }, shadowRadius: 26, elevation: 3 },
   formCardWide: { width: 430, alignSelf: 'auto', padding: 28 },
   eyebrow: { color: KlippColors.blueDark, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   title: { color: KlippColors.navy, fontSize: 30, lineHeight: 36, fontWeight: '900', letterSpacing: -0.6 },
   subtitle: { color: KlippColors.muted, fontSize: 14, lineHeight: 21, marginBottom: 5 },
   field: { gap: 7 },
-  label: { color: '#344054', fontSize: 12, fontWeight: '800' },
+  label: { color: KlippColors.slate, fontSize: 12, fontWeight: '800' },
   input: { minHeight: 54, paddingHorizontal: 16, borderWidth: 0, borderColor: KlippColors.border, borderRadius: 10, backgroundColor: KlippColors.input, color: KlippColors.navy, fontSize: 15 },
   roleOptions: { gap: 9 },
   roleOption: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 0, borderColor: '#E1E7EF', borderRadius: 10, backgroundColor: KlippColors.input },
   roleOptionSelected: { borderColor: '#91A9FF', backgroundColor: '#F7F9FF' },
-  roleIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: '#F1F5F9' },
+  roleIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: KlippColors.surfaceMuted },
   roleIconSelected: { backgroundColor: '#EAF0FF' },
   roleCopy: { flex: 1, gap: 3 },
   roleTitle: { color: KlippColors.navy, fontSize: 13, fontWeight: '800' },
@@ -356,12 +356,12 @@ const styles = StyleSheet.create({
   radio: { width: 19, height: 19, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#CBD5E1', borderRadius: 99 },
   radioSelected: { borderColor: KlippColors.blue },
   radioDot: { width: 9, height: 9, borderRadius: 99, backgroundColor: KlippColors.blue },
-  error: { padding: 12, borderWidth: 1, borderColor: '#FECACA', borderRadius: 13, backgroundColor: '#FEF2F2', color: KlippColors.danger, fontSize: 13, lineHeight: 19 },
-  notice: { padding: 12, borderWidth: 1, borderColor: '#B7E4D1', borderRadius: 13, backgroundColor: '#ECFDF5', color: '#067647', fontSize: 13, lineHeight: 19 },
+  error: { padding: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 13, backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger, fontSize: 13, lineHeight: 19 },
+  notice: { padding: 12, borderWidth: 1, borderColor: KlippColors.surfaceTeal, borderRadius: 13, backgroundColor: KlippColors.surfaceTeal, color: KlippColors.success, fontSize: 13, lineHeight: 19 },
   submit: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, marginTop: 5, borderRadius: 10, backgroundColor: KlippColors.blueDark },
   submitDisabled: { opacity: 0.5 },
   submitPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
-  submitText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
+  submitText: { color: KlippColors.white, fontSize: 14, fontWeight: '900' },
   switchRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' },
   switchText: { color: KlippColors.muted, fontSize: 12 },
   link: { color: KlippColors.blueDark, fontSize: 12, fontWeight: '900' },
