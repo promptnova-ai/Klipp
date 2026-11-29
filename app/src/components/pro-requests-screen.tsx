@@ -536,7 +536,7 @@ const styles = StyleSheet.create({
   expiration: { color: KlippColors.muted, fontSize: 12, marginTop: 4 },
   warning: { color: '#8A5B00', fontSize: 13, lineHeight: 19, padding: 11, borderRadius: 6, backgroundColor: KlippColors.goldLight },
   actions: { flexDirection: 'row', gap: 10, marginTop: 8 },
-  button: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: KlippColors.teal },
+  button: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: KlippColors.teal },
   secondaryButton: { backgroundColor: KlippColors.white, borderWidth: 1, borderColor: '#CBD5E1' },
   buttonText: { color: '#fff', fontWeight: '700' },
   secondaryText: { color: KlippColors.muted },
