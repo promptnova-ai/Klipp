@@ -26,3 +26,24 @@ html, body {
   color: var(--klipp-navy);
   font-family: var(--font-display);
 }
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+input, textarea, select {
+  border: 0;
+  border-radius: var(--app-radius-control);
+  background: var(--app-input);
+  color: var(--klipp-navy);
+  font: inherit;
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--app-hint);
+}
+
+button {
+  font: inherit;
+  border-radius: var(--app-radius-control);
+}
