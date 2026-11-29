@@ -88,7 +88,8 @@ export function KlippLoginScreen() {
           keyboardShouldPersistTaps="handled">
           <View style={styles.container}>
             <View style={styles.brand} accessibilityLabel="Klipp">
-              <KlippMark size={62} />
+              <KlippMark size={52} />
+              <Text style={styles.wordmark}>Klipp</Text>
             </View>
 
             <View style={styles.card}>
@@ -207,7 +208,7 @@ export function KlippLoginScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  safeArea: { flex: 1, backgroundColor: '#F9F9F9' },
+  safeArea: { flex: 1, backgroundColor: KlippColors.canvas },
   background: { ...StyleSheet.absoluteFill, backgroundColor: '#F9F9F9' },
   blueGlow: { display: 'none' },
   lilacGlow: { display: 'none' },
@@ -220,17 +221,18 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
   },
   container: { width: '100%', maxWidth: 430, alignSelf: 'center', alignItems: 'center', gap: 25 },
-  brand: { alignItems: 'center', justifyContent: 'center' },
+  brand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
+  wordmark: { color: KlippColors.navy, fontSize: 28, fontWeight: '900', letterSpacing: -1 },
   card: {
     width: '100%',
     paddingHorizontal: 24,
     paddingTop: 26,
     paddingBottom: 25,
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: KlippColors.white,
     borderWidth: 1,
-    borderColor: '#EFEFEF',
-    shadowColor: '#34466F',
+    borderColor: KlippColors.border,
+    shadowColor: KlippColors.navy,
     shadowOpacity: 0.08,
     shadowOffset: { width: 0, height: 12 },
     shadowRadius: 28,
@@ -238,7 +240,7 @@ const styles = StyleSheet.create({
     gap: 23,
   },
   heading: { alignItems: 'center', gap: 8 },
-  title: { color: '#18213B', fontSize: 27, lineHeight: 34, fontWeight: '900', letterSpacing: -0.8 },
+  title: { color: KlippColors.navy, fontSize: 27, lineHeight: 34, fontWeight: '900', letterSpacing: -0.8 },
   subtitle: { color: '#6E7483', fontSize: 12, lineHeight: 18, textAlign: 'center' },
   fields: { gap: 18 },
   field: { gap: 7 },
@@ -250,7 +252,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
     borderRadius: 10,
     backgroundColor: '#F5F5F5',
-    color: '#18213B',
+    color: KlippColors.navy,
     fontSize: 14,
     shadowColor: '#17213A',
     shadowOpacity: 0.025,
@@ -298,7 +300,7 @@ const styles = StyleSheet.create({
   },
   submitDisabled: { opacity: 0.65 },
   submitPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
-  submitText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  submitText: { color: KlippColors.white, fontSize: 14, fontWeight: '800' },
   signupRow: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 6 },
   signupText: { color: '#707888', fontSize: 11 },
   signupLink: { color: KlippColors.blueDark, fontSize: 11, fontWeight: '800' },
