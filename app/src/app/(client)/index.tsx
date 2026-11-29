@@ -275,7 +275,7 @@ export default function ClientHomeScreen() {
       <View style={styles.topBar}>
         <View style={styles.brandRow}>
           <KlippMark size={40} />
-          <Text style={styles.brand}>klipp</Text>
+          <Text style={styles.brand}>Klipp</Text>
         </View>
         <Pressable
           accessibilityRole="button"
