@@ -21,6 +21,9 @@ export const KlippColors = {
   surfaceBlue: '#EEF2FF',
   surfaceTeal: '#E8F6F1',
   surfaceViolet: '#F1EDFA',
+  surfaceAmber: '#FFF8E8',
+  surfaceRose: '#FFF1F0',
+  overlay: 'rgba(16, 26, 48, 0.58)',
 } as const;
 
 export const RoleThemes = {
@@ -64,6 +67,8 @@ export const KlippLayout = {
   controlHeight: 50,
   sectionGap: 24,
   cardGap: 14,
+  radiusInput: 14,
+  minTouchTarget: 48,
 } as const;
 
 export const KlippMotion = {
@@ -73,4 +78,5 @@ export const KlippMotion = {
   slow: 360,
   pressScale: 0.985,
   screenOffset: 12,
+  reduceMotionDuration: 0,
 } as const;
