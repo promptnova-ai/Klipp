@@ -113,10 +113,10 @@ export function ClientAddressesScreen() {
     setSaving(false);
   }
 
-  if (loading) return <View style={styles.centered}><ActivityIndicator color="#16766c" /><Text style={styles.body}>Cargando direcciones...</Text></View>;
+  if (loading) return <View style={styles.centered}><ActivityIndicator color=KlippColors.blueDark /><Text style={styles.body}>Cargando direcciones...</Text></View>;
 
   return (
-    <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor="#16766c" />} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor=KlippColors.blueDark />} keyboardShouldPersistTaps="handled">
       <BrandScreenHeader eyebrow="TU CUENTA" title="Mis direcciones" subtitle="Guarda ubicaciones con GPS para tus próximos servicios." />
       {addresses.length === 0 && <Text style={styles.body}>Todavía no has guardado una dirección.</Text>}
       {addresses.map((address) => (
@@ -160,8 +160,8 @@ export function ClientAddressesScreen() {
 const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 980, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 48, gap: 20, backgroundColor: KlippColors.canvas, flexGrow: 1 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, padding: 24, backgroundColor: KlippColors.canvas },
-  title: { color: '#18332d', fontSize: 28, fontWeight: '700' },
-  body: { color: '#52615b', fontSize: 14, lineHeight: 21 },
+  title: { color: KlippColors.navy, fontSize: 28, fontWeight: '700' },
+  body: { color: KlippColors.muted, fontSize: 14, lineHeight: 21 },
   addressCard: { padding: 18, borderRadius: 22, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white, gap: 7 },
   cardTitle: { color: KlippColors.navy, fontSize: 16, fontWeight: '700' },
   form: { marginTop: 8, padding: 20, borderRadius: 24, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white, gap: 12 },
