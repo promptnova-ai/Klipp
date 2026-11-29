@@ -6,7 +6,7 @@ export const KlippColors = {
   blue: '#087EFA',
   blueDark: '#0668D5',
   teal: '#00C9B7',
-  tealDark: '#008F83',
+  tealDark: '#00796B',
   coral: '#FF6B57',
   gold: '#D49700',
   goldLight: '#FFF5D9',
