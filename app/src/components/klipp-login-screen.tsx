@@ -110,7 +110,7 @@ export function KlippLoginScreen() {
                     onChangeText={setEmail}
                     onSubmitEditing={() => undefined}
                     placeholder="nombre@correo.com"
-                    placeholderTextColor=KlippColors.hint
+                    placeholderTextColor={KlippColors.hint}
                     returnKeyType="next"
                     style={styles.input}
                     value={email}
@@ -126,7 +126,7 @@ export function KlippLoginScreen() {
                       onChangeText={setPassword}
                       onSubmitEditing={() => void handleSignIn()}
                       placeholder="Introduce tu contraseña"
-                      placeholderTextColor=KlippColors.hint
+                      placeholderTextColor={KlippColors.hint}
                       returnKeyType="go"
                       secureTextEntry={!showPassword}
                       style={[styles.input, styles.passwordInput]}
@@ -142,7 +142,7 @@ export function KlippLoginScreen() {
                         name={showPassword
                           ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
                           : { ios: 'eye', android: 'visibility', web: 'visibility' }}
-                        tintColor=KlippColors.hint
+                        tintColor={KlippColors.hint}
                         size={19}
                       />
                     </Pressable>
@@ -178,13 +178,13 @@ export function KlippLoginScreen() {
                   pressed && !busy && styles.submitPressed,
                 ]}>
                 {busy
-                  ? <ActivityIndicator color=KlippColors.white />
+                  ? <ActivityIndicator color={KlippColors.white} />
                   : (
                     <>
                       <Text style={styles.submitText}>Iniciar sesión</Text>
                       <SymbolView
                         name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
-                        tintColor=KlippColors.white
+                        tintColor={KlippColors.white}
                         size={18}
                       />
                     </>
