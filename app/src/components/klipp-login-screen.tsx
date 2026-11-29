@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    borderRadius: 13,
+    borderRadius: 10,
     backgroundColor: KlippColors.blue,
     shadowColor: KlippColors.blue,
     shadowOpacity: 0.2,
