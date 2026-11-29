@@ -891,7 +891,7 @@ export function NewBookingScreen() {
               <Text style={styles.summaryTitle}>{services.find((service) => service.id === selectedServiceId)?.name ?? 'Servicio'}</Text>
             </View>
             <View style={styles.summaryIcon}>
-              <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor=KlippColors.tealDark size={18} />
+              <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor={KlippColors.tealDark} size={18} />
             </View>
           </View>
           {selectedTier && <View style={styles.summaryRow}><Text style={styles.summaryLabel}>Modalidad</Text><Text style={styles.summaryValue}>{selectedTier.label}</Text></View>}
@@ -926,7 +926,7 @@ export function NewBookingScreen() {
         </Pressable>
       ) : !success && (
         <Pressable accessibilityRole="button" disabled={saving || !coordinate || locationLoading} onPress={() => void createBooking()} style={({ pressed }) => [styles.submit, (saving || !coordinate || locationLoading) && styles.disabled, pressed && !saving && styles.buttonPressed]}>
-          {saving ? <ActivityIndicator color=KlippColors.white /> : <Text style={styles.submitText}>{timing === 'now' ? 'Solicitar ahora' : 'Solicitar servicio'}</Text>}
+          {saving ? <ActivityIndicator color={KlippColors.white} /> : <Text style={styles.submitText}>{timing === 'now' ? 'Solicitar ahora' : 'Solicitar servicio'}</Text>}
         </Pressable>
       )}
     </ScrollView>
