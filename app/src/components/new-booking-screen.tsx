@@ -684,7 +684,7 @@ export function NewBookingScreen() {
     }
   }
 
-  if (loading) return <View style={styles.centered}><ActivityIndicator color="#16766c" /><Text style={styles.body}>Cargando opciones...</Text></View>;
+  if (loading) return <View style={styles.centered}><ActivityIndicator color=KlippColors.blueDark /><Text style={styles.body}>Cargando opciones...</Text></View>;
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
@@ -833,7 +833,7 @@ export function NewBookingScreen() {
         {selectedOffer && <Text style={styles.body}>Has seleccionado a {selectedOffer.pro_name ?? 'un profesional'} para este servicio.</Text>}
         {!coordinate && <Text style={styles.body}>Comparte tu ubicación para validar la cobertura.</Text>}
         {!selectedOffer && timing === 'scheduled' && mode === 'manual' && coordinate && (!scheduledTime || !selectedDuration) && <Text style={styles.body}>Elige fecha y horario para descubrir profesionales cercanos, revisar sus perfiles y seleccionar a quién contratar.</Text>}
-        {!selectedOffer && mode === 'manual' && coordinate && loadingPros && <ActivityIndicator color="#16766c" />}
+        {!selectedOffer && mode === 'manual' && coordinate && loadingPros && <ActivityIndicator color=KlippColors.blueDark />}
         {!selectedOffer && timing === 'scheduled' && mode === 'manual' && coordinate && scheduledTime && !loadingPros && pros.length === 0 && <Text style={styles.body}>No hay profesionales verificados disponibles en esta zona y horario.</Text>}
         {!selectedOffer && timing === 'scheduled' && mode === 'manual' && pros.map((pro) => (
           <View key={pro.pro_id} style={[styles.proCard, selectedProId === pro.pro_id && styles.proCardSelected]}>
@@ -849,7 +849,7 @@ export function NewBookingScreen() {
             </Pressable>
             {expandedProId === pro.pro_id && (
               <View style={styles.profileDetails}>
-                {loadingProDetails ? <ActivityIndicator color="#16766c" /> : <>
+                {loadingProDetails ? <ActivityIndicator color=KlippColors.blueDark /> : <>
                   <Text style={styles.body}>{pro.bio || 'Este profesional aún no ha añadido una biografía.'}</Text>
                   <View style={styles.proStats}>
                     <View style={styles.proStat}><Text style={styles.proStatValue}>{pro.jobs_completed}</Text><Text style={styles.proStatLabel}>Trabajos</Text></View>
