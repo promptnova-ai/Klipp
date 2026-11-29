@@ -78,7 +78,7 @@ jobs:
         run: npx eslint src/components/ui-primitives.tsx src/components/brand-screen-header.tsx
 
       - name: Lint shared brand and login components
-        run: npx eslint src/components/klipp-login-screen.tsx src/components/klipp-mark.tsx src/components/app-tabs.web.tsx src/lib/brand.ts
+        run: npx eslint src/components/klipp-login-screen.tsx src/components/klipp-mark.tsx src/components/app-tabs.web.tsx src/components/role-guard.tsx src/app/index.tsx src/lib/brand.ts
 
       - name: Run TypeScript
         run: npx tsc --noEmit
