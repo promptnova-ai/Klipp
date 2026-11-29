@@ -1,6 +1,4 @@
-import { StyleSheet, View, type ViewStyle, type StyleProp } from 'react-native';
-
-import { KlippColors } from '@/lib/brand';
+import { Image, StyleSheet, View, type ViewStyle, type StyleProp } from 'react-native';
 
 type KlippMarkProps = {
   size?: number;
@@ -8,41 +6,32 @@ type KlippMarkProps = {
   accessibilityLabel?: string;
 };
 
-/** The standalone Klipp K symbol. Reuse this component anywhere the brand appears. */
+/** Official Klipp brand asset. Keep all app surfaces aligned to this single source. */
 export function KlippMark({ size = 40, style, accessibilityLabel = 'Klipp' }: KlippMarkProps) {
   return (
     <View
       accessible
       accessibilityRole="image"
       accessibilityLabel={accessibilityLabel}
-      style={[styles.frame, { width: size, height: size, borderRadius: size * 0.28 }, style]}>
-      <View style={[styles.stem, {
-        left: size * 0.27, top: size * 0.22, width: size * 0.16, height: size * 0.56,
-        borderRadius: size * 0.09,
-      }]} />
-      <View style={[styles.upper, {
-        left: size * 0.43, top: size * 0.22, width: size * 0.16, height: size * 0.48,
-        borderRadius: size * 0.09,
-        transform: [{ rotate: '43deg' }],
-      }]} />
-      <View style={[styles.lower, {
-        left: size * 0.43, top: size * 0.43, width: size * 0.16, height: size * 0.48,
-        borderRadius: size * 0.09,
-        transform: [{ rotate: '-43deg' }],
-      }]} />
+      style={[styles.frame, { width: size, height: size }, style]}>
+      <Image
+        accessible={false}
+        source={require('../../assets/images/klipp-icon.png')}
+        resizeMode="contain"
+        style={styles.image}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   frame: {
-    position: 'relative',
-    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: KlippColors.white,
+    backgroundColor: 'transparent',
   },
-  stem: { position: 'absolute', backgroundColor: KlippColors.blue },
-  upper: { position: 'absolute', backgroundColor: KlippColors.teal },
-  lower: { position: 'absolute', backgroundColor: KlippColors.blue },
+  image: {
+    width: '100%',
+    height: '100%',
+  },
 });
