@@ -87,9 +87,6 @@ export function KlippLoginScreen() {
           keyboardShouldPersistTaps="handled">
           <View style={styles.container}>
             <View style={styles.brand}>
-              <View style={styles.brandMark}>
-                <Text style={styles.brandMarkText}>K</Text>
-              </View>
               <Text style={styles.brandName}>klipp</Text>
             </View>
 
@@ -152,14 +149,6 @@ export function KlippLoginScreen() {
               </View>
 
               <View style={styles.forgotRow}>
-                <View style={styles.keepSession}>
-                  <SymbolView
-                    name={{ ios: 'lock.fill', android: 'lock', web: 'lock' }}
-                    tintColor={KlippColors.teal}
-                    size={13}
-                  />
-                  <Text style={styles.keepSessionText}>Acceso seguro</Text>
-                </View>
                 <Pressable
                   accessibilityRole="button"
                   disabled={resetBusy}
@@ -208,15 +197,7 @@ export function KlippLoginScreen() {
               </View>
             </View>
 
-            <View style={styles.footer}>
-              <SymbolView
-                name={{ ios: 'shield.lefthalf.filled', android: 'verified_user', web: 'verified_user' }}
-                tintColor="#64748B"
-                size={14}
-              />
-              <Text style={styles.footerText}>Tus datos están protegidos por Klipp</Text>
-            </View>
-          </View>
+           </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -225,36 +206,11 @@ export function KlippLoginScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  safeArea: { flex: 1, backgroundColor: '#F8FAFF' },
-  background: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
-  blueGlow: {
-    position: 'absolute',
-    width: 430,
-    height: 430,
-    borderRadius: 215,
-    top: -225,
-    left: -155,
-    backgroundColor: '#B9D7FF',
-    opacity: 0.9,
-  },
-  lilacGlow: {
-    position: 'absolute',
-    width: 410,
-    height: 410,
-    borderRadius: 205,
-    top: -170,
-    right: -210,
-    backgroundColor: '#D8C8FF',
-    opacity: 0.75,
-  },
-  bottomFade: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: '48%',
-    backgroundColor: '#FFFFFF',
-  },
+  safeArea: { flex: 1, backgroundColor: '#F9F9F9' },
+  background: { ...StyleSheet.absoluteFillObject, backgroundColor: '#F9F9F9' },
+  blueGlow: { display: 'none' },
+  lilacGlow: { display: 'none' },
+  bottomFade: { display: 'none' },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -263,26 +219,17 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
   },
   container: { width: '100%', maxWidth: 430, alignSelf: 'center', alignItems: 'center', gap: 25 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  brandMark: {
-    width: 27,
-    height: 27,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: KlippColors.blue,
-  },
-  brandMarkText: { color: '#FFFFFF', fontSize: 17, fontWeight: '900' },
-  brandName: { color: '#17213B', fontSize: 21, fontWeight: '900', letterSpacing: -0.8 },
+  brand: { alignItems: 'center' },
+  brandName: { color: KlippColors.navy, fontSize: 29, fontWeight: '800', letterSpacing: -1.2 },
   card: {
     width: '100%',
     paddingHorizontal: 24,
     paddingTop: 26,
     paddingBottom: 25,
-    borderRadius: 25,
+    borderRadius: 20,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: 'rgba(230,235,246,0.9)',
+    borderColor: '#EFEFEF',
     shadowColor: '#34466F',
     shadowOpacity: 0.08,
     shadowOffset: { width: 0, height: 12 },
@@ -300,9 +247,9 @@ const styles = StyleSheet.create({
     height: 47,
     paddingHorizontal: 13,
     borderWidth: 1,
-    borderColor: '#E8ECF4',
-    borderRadius: 11,
-    backgroundColor: '#FFFFFF',
+    borderColor: 'transparent',
+    borderRadius: 10,
+    backgroundColor: '#F5F5F5',
     color: '#18213B',
     fontSize: 14,
     shadowColor: '#17213A',
@@ -314,9 +261,7 @@ const styles = StyleSheet.create({
   passwordInput: { paddingRight: 45 },
   visibilityButton: { position: 'absolute', right: 13, height: 44, justifyContent: 'center' },
   forgotRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: -7 },
-  keepSession: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  keepSessionText: { color: '#737B8A', fontSize: 11 },
-  forgotText: { color: KlippColors.blue, fontSize: 11, fontWeight: '700' },
+   forgotText: { color: KlippColors.blue, fontSize: 11, fontWeight: '700' },
   error: {
     padding: 11,
     borderWidth: 1,
@@ -357,6 +302,4 @@ const styles = StyleSheet.create({
   signupRow: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 6 },
   signupText: { color: '#707888', fontSize: 11 },
   signupLink: { color: KlippColors.blue, fontSize: 11, fontWeight: '800' },
-  footer: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  footerText: { color: '#737D8D', fontSize: 10 },
-});
+ });
