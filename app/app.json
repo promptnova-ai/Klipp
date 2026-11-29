@@ -8,7 +8,7 @@
     "scheme": "klipp",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/klipp-icon.png"
     },
     "android": {
       "adaptiveIcon": {
