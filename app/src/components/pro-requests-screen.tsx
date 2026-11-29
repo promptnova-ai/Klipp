@@ -249,7 +249,7 @@ export function ProRequestsScreen() {
                       coordinate={{ latitude: activeRequest.client_lat, longitude: activeRequest.client_lng }}
                       title="Lugar del servicio"
                       description={activeRequest.address_text || 'Punto indicado por el cliente'}
-                      pinColor=KlippColors.tealDark
+                      pinColor={KlippColors.tealDark}
                     />
                   </MapView>
                 ) : (
