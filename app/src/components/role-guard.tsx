@@ -28,6 +28,7 @@ export function RoleGuard({ role, children }: { role: ExtractRole; children: Rea
   if (!profile) {
     return (
       <View style={styles.centered}>
+        <KlippMark size={48} />
         <Text style={styles.title}>No pudimos cargar tu perfil</Text>
         <Text style={styles.message}>{profileError ?? 'Intenta de nuevo en unos segundos.'}</Text>
         <Pressable onPress={() => void refreshProfile()} style={styles.button}>
