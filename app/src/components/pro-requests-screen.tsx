@@ -5,6 +5,7 @@ import { useFocusEffect } from 'expo-router';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
+import { KlippMark } from '@/components/klipp-mark';
 import { KlippColors } from '@/lib/brand';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
@@ -182,7 +183,10 @@ export function ProRequestsScreen() {
         {activeRequest && (
           <View style={styles.offerScreen}>
             <View style={styles.offerHeader}>
-              <Text style={styles.offerBrand}>KLIPP PRO</Text>
+              <View style={styles.offerBrandRow}>
+                <KlippMark size={30} />
+                <Text style={styles.offerBrand}>KLIPP PRO</Text>
+              </View>
               <Text style={styles.offerEyebrow}>NUEVA SOLICITUD DE SERVICIO</Text>
               <View style={styles.countdownPill}>
                 <Text style={styles.countdownText}>{secondsLeft > 0 ? `${secondsLeft}s` : 'EXPIRADA'}</Text>
@@ -465,6 +469,7 @@ function ResponseButton({ label, onPress, disabled, secondary = false }: { label
 const styles = StyleSheet.create({
   offerScreen: { flex: 1, backgroundColor: KlippColors.canvas },
   offerHeader: { width: '100%', paddingTop: 36, paddingHorizontal: 24, paddingBottom: 22, backgroundColor: KlippColors.navy, alignItems: 'center', gap: 9 },
+  offerBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   offerBrand: { color: '#B9C9FF', fontSize: 12, fontWeight: '900', letterSpacing: 2.2 },
   offerEyebrow: { color: KlippColors.white, fontSize: 11, fontWeight: '800', letterSpacing: 1.15 },
   countdownPill: { marginTop: 3, minWidth: 82, paddingHorizontal: 17, paddingVertical: 9, borderRadius: 999, backgroundColor: KlippColors.tealDark },
