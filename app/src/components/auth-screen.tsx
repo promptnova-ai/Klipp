@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/components/auth-provider';
 import { ScreenEntrance } from '@/components/ui-primitives';
+import { KlippMark } from '@/components/klipp-mark';
 import { KlippColors } from '@/lib/brand';
 import type { ExtractRole } from '@/lib/types';
 
@@ -45,8 +46,7 @@ function AuthShowcase({ compact }: { compact: boolean }) {
     <View style={[styles.showcase, compact && styles.showcaseCompact]}>
       <View style={styles.showcaseCopy}>
         <View style={styles.showcaseBrandLine}>
-          <View style={styles.showcaseMark}><Text style={styles.showcaseMarkLetter}>K</Text></View>
-          <Text style={styles.showcaseBrand}>KLIPP</Text>
+          <KlippMark size={34} />
           <Text style={styles.showcaseRegion}>SANTO DOMINGO · RD</Text>
         </View>
         <Text style={styles.showcaseKicker}>SERVICIOS A DOMICILIO</Text>
@@ -157,11 +157,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
           <View style={styles.authShell}>
             <View style={styles.topBar}>
               <View style={styles.brandRow}>
-                <View style={styles.logoMark}><Text style={styles.logoLetter}>K</Text></View>
-                <View style={styles.brandCopy}>
-                  <Text style={styles.brand}>KLIPP</Text>
-                  <Text style={styles.location}>SANTO DOMINGO, RD</Text>
-                </View>
+                <KlippMark size={44} />
               </View>
               <View style={styles.trustNote}>
                 <SymbolView name={{ ios: 'lock.shield.fill', android: 'verified_user', web: 'verified_user' }} tintColor={KlippColors.tealDark} size={15} />
@@ -303,11 +299,6 @@ const styles = StyleSheet.create({
   authShell: { width: '100%', maxWidth: 1200, alignSelf: 'center', gap: 22 },
   topBar: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logoMark: { width: 42, height: 42, borderRadius: 13, backgroundColor: KlippColors.navy, alignItems: 'center', justifyContent: 'center' },
-  logoLetter: { color: '#FFFFFF', fontSize: 23, fontWeight: '900' },
-  brandCopy: { gap: 1 },
-  brand: { color: KlippColors.navy, fontSize: 22, fontWeight: '900', letterSpacing: 1.1 },
-  location: { color: KlippColors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 1 },
   trustNote: { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: '#EAF5F1' },
   trustNoteText: { color: KlippColors.tealDark, fontSize: 11, fontWeight: '700' },
   main: { gap: 18 },
@@ -316,9 +307,6 @@ const styles = StyleSheet.create({
   showcaseCompact: { flexDirection: 'column', padding: 22 },
   showcaseCopy: { flex: 1, minWidth: 0, gap: 13, justifyContent: 'center' },
   showcaseBrandLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  showcaseMark: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: KlippColors.blue },
-  showcaseMarkLetter: { color: '#FFFFFF', fontSize: 17, fontWeight: '900' },
-  showcaseBrand: { color: KlippColors.navy, fontSize: 14, fontWeight: '900', letterSpacing: 1.5 },
   showcaseRegion: { color: KlippColors.muted, fontSize: 8, fontWeight: '800', letterSpacing: 0.7, marginLeft: 'auto' },
   showcaseKicker: { color: KlippColors.tealDark, fontSize: 10, fontWeight: '900', letterSpacing: 1.3 },
   showcaseTitle: { color: KlippColors.navy, fontSize: 30, lineHeight: 37, fontWeight: '900', maxWidth: 470, letterSpacing: -0.7 },
