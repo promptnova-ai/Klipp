@@ -159,10 +159,6 @@ export function AuthScreen({ mode }: AuthScreenProps) {
               <View style={styles.brandRow}>
                 <KlippMark size={44} />
               </View>
-              <View style={styles.trustNote}>
-                <SymbolView name={{ ios: 'lock.shield.fill', android: 'verified_user', web: 'verified_user' }} tintColor={KlippColors.tealDark} size={15} />
-                <Text style={styles.trustNoteText}>Acceso seguro</Text>
-              </View>
             </View>
 
             <ScreenEntrance delay={30}>
@@ -299,8 +295,6 @@ const styles = StyleSheet.create({
   authShell: { width: '100%', maxWidth: 1200, alignSelf: 'center', gap: 22 },
   topBar: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  trustNote: { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: '#EAF5F1' },
-  trustNoteText: { color: KlippColors.tealDark, fontSize: 11, fontWeight: '700' },
   main: { gap: 18 },
   mainWide: { flexDirection: 'row', alignItems: 'stretch', gap: 24 },
   showcase: { width: '100%', flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'stretch', gap: 20, padding: 28, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 20, backgroundColor: '#FFFFFF', shadowColor: '#17243D', shadowOpacity: 0.035, shadowOffset: { width: 0, height: 10 }, shadowRadius: 24, elevation: 2 },
