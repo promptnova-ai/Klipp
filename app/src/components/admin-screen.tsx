@@ -685,9 +685,9 @@ function ActionButton({ label, onPress, disabled = false, secondary = false }: {
 }
 
 const styles = StyleSheet.create({
-  page: { width: '100%', maxWidth: 1200, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 8, paddingBottom: 52, gap: 20, backgroundColor: KlippColors.canvas },
+  page: { width: '100%', maxWidth: 1200, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 52, gap: 22, backgroundColor: KlippColors.canvas },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: KlippColors.canvas },
-  section: { padding: 17, gap: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white },
+  section: { padding: 20, gap: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 24, backgroundColor: KlippColors.white },
   sectionTitle: { color: KlippColors.navy, fontSize: 18, fontWeight: '700' },
   issueSummary: { flexDirection: 'row', gap: 8 },
   issueCount: { flex: 1, padding: 12, borderRadius: 10, backgroundColor: '#F3F6FA', gap: 3 },
@@ -698,7 +698,7 @@ const styles = StyleSheet.create({
   issueStatusDone: { backgroundColor: '#E8F7EE' },
   issueStatusText: { color: KlippColors.slate, fontSize: 10, fontWeight: '800' },
   resolutionBox: { padding: 12, gap: 8, borderRadius: 10, backgroundColor: '#F0F8F3' },
-  heroCard: { padding: 22, gap: 14, borderRadius: 22, backgroundColor: '#27213F' },
+  heroCard: { padding: 24, gap: 16, borderRadius: 26, backgroundColor: '#27213F' },
   eyebrow: { color: '#B8D2FF', fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
   heroTitle: { color: KlippColors.white, fontSize: 23, fontWeight: '800' },
   summaryGrid: { flexDirection: 'row', gap: 8, marginTop: 5 },
@@ -727,7 +727,7 @@ const styles = StyleSheet.create({
   cardTitle: { color: KlippColors.navy, fontSize: 15, fontWeight: '700' },
   body: { color: KlippColors.muted, fontSize: 13, lineHeight: 19 },
   label: { color: KlippColors.slate, fontSize: 13, fontWeight: '700' },
-  input: { minHeight: 44, paddingHorizontal: 11, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, backgroundColor: KlippColors.white, color: KlippColors.navy, fontSize: 14 },
+  input: { minHeight: 48, paddingHorizontal: 13, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, backgroundColor: KlippColors.white, color: KlippColors.navy, fontSize: 14 },
   multiline: { minHeight: 70, paddingVertical: 9, textAlignVertical: 'top' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   flex: { flex: 1, minWidth: 100 },
