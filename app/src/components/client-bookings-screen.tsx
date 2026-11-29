@@ -537,6 +537,6 @@ const styles = StyleSheet.create({
   commentInput: { minHeight: 74, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12, padding: 12, color: KlippColors.navy, textAlignVertical: 'top' },
   reviewButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: KlippColors.blueDark },
   reviewDone: { color: KlippColors.muted, fontSize: 13, lineHeight: 20, marginTop: 4 },
-  notice: { color: '#067647', fontSize: 14 },
+  notice: { color: KlippColors.success, fontSize: 14 },
   error: { color: KlippColors.danger, fontSize: 14, lineHeight: 20 },
 });
