@@ -169,7 +169,7 @@ export function ProRequestsScreen() {
     setBusyId(null);
   }
 
-  if (loading) return <View style={styles.centered}><ActivityIndicator color="#16766c" /><Text style={styles.body}>Cargando solicitudes...</Text></View>;
+  if (loading) return <View style={styles.centered}><ActivityIndicator color=KlippColors.blueDark /><Text style={styles.body}>Cargando solicitudes...</Text></View>;
 
   return (
     <>
@@ -308,7 +308,7 @@ export function ProRequestsScreen() {
       </Modal>
     <ScrollView
       contentContainerStyle={styles.page}
-      refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor="#16766c" />}>
+      refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor=KlippColors.blueDark />}>
       <BrandScreenHeader role="pro" eyebrow="ESPACIO PROFESIONAL" title="Solicitudes" subtitle="Solicitudes nuevas y sustituciones de reservas confirmadas." />
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {!error && requests.length === 0 && reassignments.length === 0 && (
@@ -525,7 +525,7 @@ const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 1080, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 48, gap: 20, backgroundColor: KlippColors.canvas, flexGrow: 1 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: KlippColors.canvas },
   title: { color: KlippColors.navy, fontSize: 28, fontWeight: '800' },
-  subtitle: { color: '#52615b', fontSize: 15, marginTop: -8 },
+  subtitle: { color: KlippColors.muted, fontSize: 15, marginTop: -8 },
   body: { color: KlippColors.muted, fontSize: 14, lineHeight: 21 },
   empty: { width: '100%', maxWidth: 760, alignSelf: 'center', marginTop: 12, padding: 22, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white, gap: 8 },
   emptyTitle: { color: KlippColors.navy, fontSize: 16, fontWeight: '700' },
