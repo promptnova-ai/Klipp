@@ -47,6 +47,7 @@ function AuthShowcase({ compact }: { compact: boolean }) {
       <View style={styles.showcaseCopy}>
         <View style={styles.showcaseBrandLine}>
           <KlippMark size={34} />
+          <Text style={styles.showcaseWordmark}>Klipp</Text>
           <Text style={styles.showcaseRegion}>SANTO DOMINGO · RD</Text>
         </View>
         <Text style={styles.showcaseKicker}>SERVICIOS A DOMICILIO</Text>
@@ -300,7 +301,8 @@ const styles = StyleSheet.create({
   showcase: { width: '100%', flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'stretch', gap: 20, padding: 28, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 20, backgroundColor: '#FFFFFF', shadowColor: '#17243D', shadowOpacity: 0.035, shadowOffset: { width: 0, height: 10 }, shadowRadius: 24, elevation: 2 },
   showcaseCompact: { flexDirection: 'column', padding: 22 },
   showcaseCopy: { flex: 1, minWidth: 0, gap: 13, justifyContent: 'center' },
-  showcaseBrandLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  showcaseBrandLine: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 4 },
+  showcaseWordmark: { color: KlippColors.navy, fontSize: 21, fontWeight: '900', letterSpacing: -0.7 },
   showcaseRegion: { color: KlippColors.muted, fontSize: 8, fontWeight: '800', letterSpacing: 0.7, marginLeft: 'auto' },
   showcaseKicker: { color: KlippColors.tealDark, fontSize: 10, fontWeight: '900', letterSpacing: 1.3 },
   showcaseTitle: { color: KlippColors.navy, fontSize: 30, lineHeight: 37, fontWeight: '900', maxWidth: 470, letterSpacing: -0.7 },
