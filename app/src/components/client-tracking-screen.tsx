@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   professionalDetails: { flex: 1, gap: 3 },
   professionalName: { color: KlippColors.navy, fontSize: 15, fontWeight: '800' },
   acceptanceRate: { color: KlippColors.blueDark, fontSize: 12, fontWeight: '700' },
-  callButton: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 15, backgroundColor: KlippColors.blue },
+  callButton: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 15, backgroundColor: KlippColors.blueDark },
   callButtonText: { color: KlippColors.white, fontSize: 13, fontWeight: '700' },
   destinationCard: { padding: 18, borderRadius: 20, backgroundColor: KlippColors.white, gap: 5 },
   destinationLabel: { color: KlippColors.muted, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
