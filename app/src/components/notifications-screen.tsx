@@ -453,7 +453,7 @@ export function NotificationsScreen() {
                   { backgroundColor: roleTheme.accentStrong },
                   (pushBusy || pushStatus === 'checking' || pressed) && styles.pressed,
                 ]}>
-                {pushBusy ? <ActivityIndicator color="#FFFFFF" size="small" /> : null}
+                {pushBusy ? <ActivityIndicator color=KlippColors.white size="small" /> : null}
                 <Text style={styles.pushButtonText}>
                   {pushBusy ? 'Guardando…' : pushStatus === 'registered' ? 'Actualizar registro' : 'Activar notificaciones'}
                 </Text>
@@ -544,7 +544,7 @@ const styles = StyleSheet.create({
   headerIcon: { width: 54, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   markAllButton: { minHeight: 38, alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 13, borderRadius: 12 },
   markAllText: { fontSize: 12, fontWeight: '800' },
-  preferencesCard: { padding: 21, borderRadius: 24, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: KlippColors.border, gap: 15, shadowColor: KlippColors.navy, shadowOpacity: 0.045, shadowOffset: { width: 0, height: 9 }, shadowRadius: 22, elevation: 2 },
+  preferencesCard: { padding: 21, borderRadius: 24, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, gap: 15, shadowColor: KlippColors.navy, shadowOpacity: 0.045, shadowOffset: { width: 0, height: 9 }, shadowRadius: 22, elevation: 2 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 3 },
   sectionCopy: { flex: 1, gap: 5 },
   sectionTitle: { color: KlippColors.navy, fontSize: 18, lineHeight: 24, fontWeight: '900', letterSpacing: -0.25 },
@@ -560,7 +560,7 @@ const styles = StyleSheet.create({
   preferenceChannelCopy: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 5 },
   preferenceChannelLabel: { color: KlippColors.slate, fontSize: 11, fontWeight: '700' },
   webPushHint: { color: KlippColors.muted, fontSize: 11, lineHeight: 17, paddingTop: 10 },
-  pushCard: { padding: 20, borderRadius: 24, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: KlippColors.border, gap: 15, shadowColor: KlippColors.navy, shadowOpacity: 0.045, shadowOffset: { width: 0, height: 9 }, shadowRadius: 22, elevation: 2 },
+  pushCard: { padding: 20, borderRadius: 24, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, gap: 15, shadowColor: KlippColors.navy, shadowOpacity: 0.045, shadowOffset: { width: 0, height: 9 }, shadowRadius: 22, elevation: 2 },
   pushHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pushIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   pushCopy: { flex: 1, gap: 4 },
@@ -568,16 +568,16 @@ const styles = StyleSheet.create({
   deviceStatusText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.7 },
   pushActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
   pushButton: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16, borderRadius: 14 },
-  pushButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
+  pushButtonText: { color: KlippColors.white, fontSize: 12, fontWeight: '900' },
   removePushButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 13, backgroundColor: '#F8FAFC' },
   removePushText: { color: KlippColors.muted, fontSize: 11, fontWeight: '800' },
-  notice: { padding: 12, borderWidth: 1, borderColor: '#B7E4D1', borderRadius: 13, backgroundColor: '#ECFDF5', color: '#067647', fontSize: 12, lineHeight: 18 },
-  error: { padding: 12, borderWidth: 1, borderColor: '#FECACA', borderRadius: 13, backgroundColor: '#FEF2F2', color: KlippColors.danger, fontSize: 12, lineHeight: 18 },
+  notice: { padding: 12, borderWidth: 1, borderColor: KlippColors.surfaceTeal, borderRadius: 13, backgroundColor: KlippColors.surfaceTeal, color: KlippColors.success, fontSize: 12, lineHeight: 18 },
+  error: { padding: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 13, backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger, fontSize: 12, lineHeight: 18 },
   listHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, paddingTop: 3 },
   listHeadingCopy: { flex: 1, gap: 4 },
   itemCount: { color: KlippColors.muted, fontSize: 10, fontWeight: '800' },
   list: { gap: 10 },
-  notification: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: KlippColors.border, shadowColor: KlippColors.navy, shadowOpacity: 0.025, shadowOffset: { width: 0, height: 5 }, shadowRadius: 14, elevation: 1 },
+  notification: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 18, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, shadowColor: KlippColors.navy, shadowOpacity: 0.025, shadowOffset: { width: 0, height: 5 }, shadowRadius: 14, elevation: 1 },
   unreadNotification: { borderWidth: 1.2 },
   itemIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   itemCopy: { flex: 1, gap: 4 },
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
   unreadDot: { width: 8, height: 8, borderRadius: 4 },
   itemBody: { color: KlippColors.slate, fontSize: 12, lineHeight: 18 },
   itemDate: { color: KlippColors.muted, fontSize: 10, fontWeight: '700', marginTop: 2 },
-  empty: { minHeight: 210, alignItems: 'center', justifyContent: 'center', paddingVertical: 38, paddingHorizontal: 24, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 24, backgroundColor: '#FFFFFF', gap: 10 },
+  empty: { minHeight: 210, alignItems: 'center', justifyContent: 'center', paddingVertical: 38, paddingHorizontal: 24, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 24, backgroundColor: KlippColors.white, gap: 10 },
   emptyIcon: { width: 60, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { color: KlippColors.navy, fontSize: 16, fontWeight: '900' },
   emptyText: { maxWidth: 390, color: KlippColors.muted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
