@@ -267,9 +267,9 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                     pressed && !busy && styles.submitPressed,
                   ]}>
                   {busy
-                    ? <ActivityIndicator color=KlippColors.white />
+                    ? <ActivityIndicator color={KlippColors.white} />
                     : <Text style={styles.submitText}>{isRegister ? 'Crear cuenta' : 'Entrar'}</Text>}
-                  {!busy && <SymbolView name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }} tintColor=KlippColors.white size={17} />}
+                  {!busy && <SymbolView name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }} tintColor={KlippColors.white} size={17} />}
                 </Pressable>
 
                 <View style={styles.switchRow}>
