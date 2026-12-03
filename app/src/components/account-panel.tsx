@@ -10,7 +10,7 @@ export function AccountPanel({ roleLabel }: { roleLabel: string }) {
 
   return (
     <View style={styles.screen}>
-      <BrandScreenHeader role={role} eyebrow="TU CUENTA" title="Mi cuenta" />
+      <BrandScreenHeader role={role} eyebrow="TU CUENTA" title="Mi cuenta" inset />
       <View style={styles.details}>
         <Text style={styles.label}>Nombre</Text>
         <Text style={styles.value}>{profile?.full_name || 'Sin nombre'}</Text>
