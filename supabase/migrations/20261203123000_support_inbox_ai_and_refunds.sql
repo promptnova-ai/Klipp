@@ -123,37 +123,6 @@ ALTER TABLE public.support_knowledge_articles
   ADD COLUMN IF NOT EXISTS locale text NOT NULL DEFAULT 'es-DO',
   ADD COLUMN IF NOT EXISTS keywords text[] NOT NULL DEFAULT ARRAY[]::text[];
 
-CREATE OR REPLACE FUNCTION public.refresh_support_knowledge_search_vector()
-RETURNS trigger
-LANGUAGE plpgsql
-SET search_path = public
-AS $$
-BEGIN
-  NEW.search_vector :=
-    setweight(to_tsvector('spanish', coalesce(NEW.title, '')), 'A') ||
-    setweight(to_tsvector('spanish', coalesce(NEW.content, '')), 'B') ||
-    setweight(to_tsvector('spanish', coalesce(array_to_string(NEW.keywords, ' '), '')), 'C');
-  NEW.updated_at := now();
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS support_knowledge_search_vector_update ON public.support_knowledge_articles;
-CREATE TRIGGER support_knowledge_search_vector_update
-  BEFORE INSERT OR UPDATE OF title, content, keywords
-  ON public.support_knowledge_articles
-  FOR EACH ROW EXECUTE FUNCTION public.refresh_support_knowledge_search_vector();
-
-UPDATE public.support_knowledge_articles
-SET search_vector =
-  setweight(to_tsvector('spanish', coalesce(title, '')), 'A') ||
-  setweight(to_tsvector('spanish', coalesce(content, '')), 'B') ||
-  setweight(to_tsvector('spanish', coalesce(array_to_string(keywords, ' '), '')), 'C')
-WHERE search_vector IS NULL;
-
-CREATE INDEX IF NOT EXISTS support_knowledge_search_idx
-  ON public.support_knowledge_articles USING gin(search_vector);
-
 -- Existing Stripe Connect refund tables are reused. The support module must never maintain
 -- a second refund ledger or bypass the Stripe transfer-reversal reconciliation workflow.
 ALTER TABLE public.payments
@@ -840,4 +809,3 @@ BEGIN
   END IF;
 END $$;
 
-REVOKE ALL ON FUNCTION public.refresh_support_knowledge_search_vector() FROM PUBLIC, anon, authenticated;
