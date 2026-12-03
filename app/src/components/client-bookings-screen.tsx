@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SymbolView } from 'expo-symbols';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useAuth } from '@/components/auth-provider';
@@ -321,21 +321,6 @@ export function ClientBookingsScreen() {
           : null;
         const startedAt = booking.started_at ? new Date(booking.started_at).getTime() : null;
         const elapsedMinutes = startedAt ? Math.max(0, Math.floor((currentTime - startedAt) / 60_000)) : 0;
-        const statusPillTone = ['completed', 'confirmed'].includes(booking.status)
-          ? styles.statusPillSuccess
-          : ['cancelled', 'disputed', 'expired'].includes(booking.status)
-            ? styles.statusPillNeutral
-            : styles.statusPillActive;
-        const statusTextTone = ['completed', 'confirmed'].includes(booking.status)
-          ? styles.statusTextSuccess
-          : ['cancelled', 'disputed', 'expired'].includes(booking.status)
-            ? styles.statusTextNeutral
-            : styles.statusTextActive;
-        const statusDotTone = ['completed', 'confirmed'].includes(booking.status)
-          ? styles.statusDotSuccess
-          : ['cancelled', 'disputed', 'expired'].includes(booking.status)
-            ? styles.statusDotNeutral
-            : styles.statusDotActive;
         return (
           <SurfaceCard key={booking.id} style={styles.card}>
             <View style={styles.cardHeader}>
