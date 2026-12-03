@@ -111,9 +111,8 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
   const loading = updatedAt === null && error === null;
 
   useEffect(() => {
-    // Start the remote subscription fetch; loadBookings awaits Supabase before any state update.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void loadBookings();
+    // Defer the initial RPC until after the effect has committed.
+    void Promise.resolve().then(() => loadBookings());
     const interval = setInterval(() => { void loadBookings(); }, 15000);
     return () => clearInterval(interval);
   }, [loadBookings]);
