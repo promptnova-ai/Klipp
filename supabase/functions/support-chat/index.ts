@@ -43,7 +43,7 @@ function extractResponseText(payload: Record<string, unknown>): string {
 
 function requiresHuman(category: string, message: string): boolean {
   if (category === "safety") return true;
-  return /reembolso|devoluci[oó]n|devolver dinero|revers(?:o|ar)|contracargo|chargeback|cobro duplicado|cargo no reconocido|pago no autorizado|fraude|estafa|acoso|amenaza|agresi[oó]n|accidente|lesi[oó]n|dañ[oó]|reclamaci[oó]n|disputa|compensaci[oó]n|hablar con (una )?persona|agente humano|administrador/i.test(message);
+  return /reembolso|devoluci[oó]n|devolver dinero|revers(?:o|ar)|reversi[oó]n|anular pago|anulaci[oó]n|cancelar (?:el )?pago|contracargo|chargeback|cobro duplicado|cargo no reconocido|pago no autorizado|fraude|estafa|acoso|amenaza|agresi[oó]n|accidente|lesi[oó]n|dañ[oó]|reclamaci[oó]n|disputa|compensaci[oó]n|hablar con (una )?persona|agente humano|administrador/i.test(message);
 }
 
 Deno.serve(async (req: Request) => {
