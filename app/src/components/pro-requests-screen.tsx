@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { ActivityIndicator, Animated, Image, Modal, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, Vibration, Platform } from 'react-native';
+import { ActivityIndicator, Animated, Modal, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, Vibration, Platform } from 'react-native';
+import { Image } from 'expo-image';
 import MapView, { Marker } from 'react-native-maps';
 import { useFocusEffect } from 'expo-router';
 
@@ -7,6 +8,7 @@ import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { KlippMark } from '@/components/klipp-mark';
 import { KlippColors } from '@/lib/brand';
+import { serviceArt } from '@/lib/service-art';
 import { EmptyState, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
@@ -351,7 +353,10 @@ export function ProRequestsScreen() {
       {reassignments.map((request) => (
         <SurfaceCard key={request.request_id} style={styles.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <Text style={styles.cardTitle}>Solicitud de sustitución</Text>
+            <View style={styles.requestServiceHeading}>
+              <Image cachePolicy="memory-disk" source={serviceArt(request.service_name ?? '')} contentFit="cover" style={styles.requestServiceArt} />
+              <Text style={styles.cardTitle}>Solicitud de sustitución</Text>
+            </View>
             <StatusPill label="SUSTITUCIÓN" tone="warning" />
           </View>
           <Text style={styles.body}>Klipp te propone asumir una reserva confirmada que actualmente tiene otro profesional.</Text>
@@ -372,7 +377,10 @@ export function ProRequestsScreen() {
       {requests.map((request) => (
         <SurfaceCard key={request.id} style={styles.card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <Text style={styles.cardTitle}>{request.service_name}</Text>
+            <View style={styles.requestServiceHeading}>
+              <Image cachePolicy="memory-disk" source={serviceArt(request.service_name)} contentFit="cover" style={styles.requestServiceArt} />
+              <Text style={styles.cardTitle}>{request.service_name}</Text>
+            </View>
             <StatusPill label="PENDIENTE" tone="info" />
           </View>
           {!!request.pricing_tier_label && <Text style={styles.body}>{request.pricing_tier_label}</Text>}
@@ -505,6 +513,9 @@ function ResponseButton({ label, onPress, disabled, secondary = false }: { label
 }
 
 const styles = StyleSheet.create({
+  requestServiceHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
+  requestServiceArt: { width: 52, height: 52, borderRadius: 14, backgroundColor: KlippColors.surfaceMuted },
+
   offerScreen: { flex: 1, backgroundColor: KlippColors.canvas },
   offerHeader: { width: '100%', paddingTop: 36, paddingHorizontal: 24, paddingBottom: 22, backgroundColor: KlippColors.navy, alignItems: 'center', gap: 9 },
   offerBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
