@@ -92,6 +92,15 @@ function timeText(value: string) {
   return new Date(value).toLocaleString('es-DO', { dateStyle: 'short', timeStyle: 'short' });
 }
 
+function stableIntentHash(value: string) {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+
 export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean; canRefund: boolean }) {
   const { profile } = useAuth();
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
@@ -347,7 +356,15 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
     const target = refundTarget;
     let operationStatus: string | null = null;
     await run(`refund:${target.payment_id}`, async () => {
-      const idempotencyKey = `klipp-support-${target.payment_id}-${selected.conversation_id}-${profile.id}-${Date.now()}`;
+      const intent = [
+        target.payment_id,
+        selected.conversation_id,
+        profile.id,
+        String(Math.round(amount * 100)),
+        refundReasonCode,
+        refundNote.trim().replace(/\\s+/g, ' ').toLowerCase(),
+      ].join(':');
+      const idempotencyKey = `klipp-support:${target.payment_id.slice(0, 8)}:${selected.conversation_id.slice(0, 8)}:${profile.id.slice(0, 8)}:${Math.round(amount * 100)}:${stableIntentHash(intent)}`;
       const { data: refundRequestId, error: prepareError } = await supabase.rpc('admin_create_support_refund', {
         p_conversation_id: selected.conversation_id,
         p_payment_id: target.payment_id,
