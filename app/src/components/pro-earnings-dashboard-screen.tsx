@@ -48,10 +48,6 @@ function shortDay(value: Date) {
   }).format(value).replace('.', '');
 }
 
-function startOfBusinessDay(date: Date) {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-}
-
 function getPeriodStart(period: Period) {
   const now = new Date();
   const start = new Date(now.getTime() - (period === '7d' ? 6 : period === '30d' ? 29 : 89) * DAY_MS);
