@@ -230,7 +230,7 @@ export function ProRegistrationScreen() {
           price: '',
           minutes: String(tier.est_minutes || 60),
         }])));
-      }).catch((cause: unknown) => {
+      }, (cause: unknown) => {
         if (requestId !== tierRequestId.current) return;
         setError(cause instanceof Error ? cause.message : 'No pudimos cargar las modalidades de esta profesión.');
         setTiersLoading(false);
@@ -249,7 +249,7 @@ export function ProRegistrationScreen() {
         }
         setEquipmentRequirements((data ?? []) as EquipmentRequirement[]);
         setEquipmentLoading(false);
-      }).catch((cause: unknown) => {
+      }, (cause: unknown) => {
         if (requestId !== tierRequestId.current) return;
         setError(cause instanceof Error ? cause.message : 'No pudimos cargar el equipamiento de esta profesión.');
         setEquipmentLoading(false);
