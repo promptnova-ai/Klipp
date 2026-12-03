@@ -662,8 +662,9 @@ tokens de sesión, enlaces de confirmación ni coordenadas privadas.
 4. Como cliente, intentar confirmar una reserva completada sin un pago capturado y verificado.
 5. Intentar actualizar directamente `bookings.status` e insertar eventos en `booking_status_events` desde el cliente.
 6. Intentar insertar un `earning_credit` directamente con un importe arbitrario o un `payment_id` ajeno.
+7. Intentar reservar el servicio propio como cliente y manipular el porcentaje o reparto de comisión.
 
-**Resultado esperado:** Se rechazan los saltos de estado, la finalización prematura, la confirmación sin pago, las escrituras directas y los asientos contables falsificados. Solo el profesional asignado puede completar y solo el cliente propietario puede confirmar.
+**Resultado esperado:** Se rechazan los saltos de estado, la finalización prematura, la confirmación sin pago, las escrituras directas, las reservas propias y los repartos financieros inconsistentes. Solo el profesional asignado puede completar y solo el cliente propietario puede confirmar.
 
 ### QA-WAL-05 — Prueba positiva de servicio confirmado y cobro verificado
 
