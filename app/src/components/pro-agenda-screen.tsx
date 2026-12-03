@@ -36,6 +36,8 @@ export function ProAgendaScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const sendingMessageLock = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [chatBookingId, setChatBookingId] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<AgendaMessage[]>([]);
@@ -49,20 +51,30 @@ export function ProAgendaScreen() {
     .join(',');
 
   const loadBookings = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) {
+      setBookings([]);
+      setReassignmentLockedIds([]);
+      setLoading(false);
+      return;
+    }
     setError(null);
-    const { data, error: queryError } = await supabase
-      .from('bookings')
-      .select('id, client_id, pro_id, service_type_id, pricing_tier_id, pro_service_id, address_id, client_lat, client_lng, address_text, landmark_notes, assignment_mode, status, scheduled_start, est_minutes, price_dop, commission_pct, commission_dop, pro_payout_dop, notes, created_at, accepted_at, en_route_at, arrived_at, started_at, completed_at, confirmed_at, cancelled_at, cancelled_by, cancel_reason, service_types(name), pricing_tiers(label), addresses(label, street, references_text)')
-      .eq('pro_id', userId)
-      .in('status', ['awaiting_payment', 'scheduled', 'en_route', 'arrived', 'in_progress'])
-      .order('scheduled_start');
-    if (queryError) setError(queryError.message);
-    else setBookings((data ?? []) as unknown as AgendaBooking[]);
-    const { data: lockedData, error: lockedError } = await supabase.rpc('pro_list_pending_reassignment_locks');
-    if (lockedError) setError(lockedError.message);
-    else setReassignmentLockedIds((lockedData ?? []).map((row: { booking_id: string }) => row.booking_id));
-    setLoading(false);
+    try {
+      const { data, error: queryError } = await supabase
+        .from('bookings')
+        .select('id, client_id, pro_id, service_type_id, pricing_tier_id, pro_service_id, address_id, client_lat, client_lng, address_text, landmark_notes, assignment_mode, status, scheduled_start, est_minutes, price_dop, commission_pct, commission_dop, pro_payout_dop, notes, created_at, accepted_at, en_route_at, arrived_at, started_at, completed_at, confirmed_at, cancelled_at, cancelled_by, cancel_reason, service_types(name), pricing_tiers(label), addresses(label, street, references_text)')
+        .eq('pro_id', userId)
+        .in('status', ['awaiting_payment', 'scheduled', 'en_route', 'arrived', 'in_progress'])
+        .order('scheduled_start');
+      if (queryError) throw queryError;
+      setBookings((data ?? []) as unknown as AgendaBooking[]);
+      const { data: lockedData, error: lockedError } = await supabase.rpc('pro_list_pending_reassignment_locks');
+      if (lockedError) throw lockedError;
+      setReassignmentLockedIds((lockedData ?? []).map((row: { booking_id: string }) => row.booking_id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos actualizar tu agenda. Comprueba tu conexión.');
+    } finally {
+      setLoading(false);
+    }
   }, [userId]);
 
   useFocusEffect(useCallback(() => {
@@ -296,8 +308,11 @@ export function ProAgendaScreen() {
 
   async function refresh() {
     setRefreshing(true);
-    await loadBookings();
-    setRefreshing(false);
+    try {
+      await loadBookings();
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   async function advance(booking: AgendaBooking) {
@@ -311,36 +326,48 @@ export function ProAgendaScreen() {
       setEquipmentConfirmationBooking(booking);
       return;
     }
+    if (busyId) return;
     setBusyId(booking.id);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('advance_booking', {
-      p_booking_id: booking.id,
-      p_new_status: step.status,
-    });
-    if (rpcError) setError(rpcError.message);
-    else {
-      setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, status: step.status } : item));
-      await loadBookings();
+    try {
+      const { error: rpcError } = await supabase.rpc('advance_booking', {
+        p_booking_id: booking.id,
+        p_new_status: step.status,
+      });
+      if (rpcError) setError(rpcError.message);
+      else {
+        setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, status: step.status } : item));
+        await loadBookings();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos actualizar el estado del servicio. Actualiza la agenda antes de volver a intentarlo.');
+    } finally {
+      setBusyId(null);
     }
-    setBusyId(null);
   }
 
   async function confirmEquipmentAndStart() {
     const booking = equipmentConfirmationBooking;
     if (!booking) return;
+    if (busyId) return;
     setBusyId(booking.id);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('confirm_booking_equipment_and_start', {
-      p_booking_id: booking.id,
-    });
-    if (rpcError) {
-      setError(rpcError.message);
-    } else {
-      setEquipmentConfirmationBooking(null);
-      setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, status: 'in_progress' } : item));
-      await loadBookings();
+    try {
+      const { error: rpcError } = await supabase.rpc('confirm_booking_equipment_and_start', {
+        p_booking_id: booking.id,
+      });
+      if (rpcError) {
+        setError(rpcError.message);
+      } else {
+        setEquipmentConfirmationBooking(null);
+        setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, status: 'in_progress' } : item));
+        await loadBookings();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos iniciar el servicio. Actualiza la agenda antes de volver a intentarlo.');
+    } finally {
+      setBusyId(null);
     }
-    setBusyId(null);
   }
 
   async function toggleChat(bookingId: string) {
@@ -349,29 +376,44 @@ export function ProAgendaScreen() {
       return;
     }
     setChatBookingId(bookingId);
-    const { data, error: messagesError } = await supabase
-      .from('messages')
-      .select('id, booking_id, sender_id, body, created_at')
-      .eq('booking_id', bookingId)
-      .order('created_at', { ascending: true })
-      .limit(20);
-    if (messagesError) setError(messagesError.message);
-    else setChatMessages((data ?? []) as AgendaMessage[]);
+    setError(null);
+    try {
+      const { data, error: messagesError } = await supabase
+        .from('messages')
+        .select('id, booking_id, sender_id, body, created_at')
+        .eq('booking_id', bookingId)
+        .order('created_at', { ascending: true })
+        .limit(20);
+      if (messagesError) setError(messagesError.message);
+      else setChatMessages((data ?? []) as AgendaMessage[]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar la conversación.');
+    }
   }
 
   async function sendMessage(bookingId: string) {
-    if (!session?.user.id) return;
+    if (!session?.user.id || sendingMessageLock.current) return;
     const body = messageDraft.trim();
     if (!body) return;
-    const { data, error: sendError } = await supabase
-      .from('messages')
-      .insert({ booking_id: bookingId, sender_id: userId, body })
-      .select('id, booking_id, sender_id, body, created_at')
-      .single();
-    if (sendError) setError(sendError.message);
-    else {
-      setMessageDraft('');
-      setChatMessages((current) => current.some((item) => item.id === data.id) ? current : [...current, data as AgendaMessage].slice(-20));
+    sendingMessageLock.current = true;
+    setSendingMessage(true);
+    setError(null);
+    try {
+      const { data, error: sendError } = await supabase
+        .from('messages')
+        .insert({ booking_id: bookingId, sender_id: userId, body })
+        .select('id, booking_id, sender_id, body, created_at')
+        .single();
+      if (sendError) setError(sendError.message);
+      else if (data) {
+        setMessageDraft('');
+        setChatMessages((current) => current.some((item) => item.id === data.id) ? current : [...current, data as AgendaMessage].slice(-20));
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos enviar el mensaje. Comprueba la conversación antes de repetirlo.');
+    } finally {
+      sendingMessageLock.current = false;
+      setSendingMessage(false);
     }
   }
 
@@ -494,8 +536,9 @@ export function ProAgendaScreen() {
           )}
           {chatBookingId && (
             <PrimaryButton
-              title="Enviar mensaje"
-              disabled={!messageDraft.trim()}
+              title={sendingMessage ? 'Enviando…' : 'Enviar mensaje'}
+              loading={sendingMessage}
+              disabled={!messageDraft.trim() || sendingMessage}
               onPress={() => void sendMessage(chatBookingId)}
             />
           )}
