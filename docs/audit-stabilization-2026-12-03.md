@@ -108,3 +108,10 @@ Se comparó el inventario real de objetos de `public` en ambos proyectos, no só
 - El diff de inventario no compara todavía todos los índices, constraints, grants, buckets de Storage, secretos ni cron jobs; por tanto, no es un diff de despliegue completo.
 
 **Conclusión técnica:** no existe una ruta segura de promoción automática de QA a producción. Antes de activar pagos o soporte nuevo, hace falta un plan de convergencia con migraciones pequeñas, pruebas de regresión y restauración probada.
+
+
+### Estado de la PR visual #40
+- PR #40 sigue abierta y en Draft, con 31 archivos modificados (805 adiciones y 426 eliminaciones en la consulta realizada).
+- Su workflow 46282634909 terminó correctamente: lint dirigido, TypeScript, Expo Web export y Edge Function checks.
+- La validación automatizada confirma compilación y controles CI definidos, pero no demuestra que los flujos autenticados Cliente/PRO/Admin sean correctos ni que el render nativo iOS/Android esté aceptado.
+- Se mantiene sin fusionar hasta completar esas pruebas con cuentas de prueba y dispositivos reales.
