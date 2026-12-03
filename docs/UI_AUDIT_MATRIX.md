@@ -2,27 +2,29 @@
 
 This matrix is the review checklist for the RootNative-inspired visual pass. "Updated" means the shared visual system or a route-specific interaction has been applied; it does not mean that final iOS/Android screenshot QA has passed.
 
+The second interaction pass also standardizes the client/professional chat surfaces, account sign-out confirmation, notification preferences, saved-address controls, authentication fields, PRO request cards and admin order detail disclosure. Functional data and booking transitions were kept in their existing handlers.
+
 ## Application routes
 
 | Area | Route / screen | UI treatment in this pass | Status / next validation |
 |---|---|---|---|
-| Auth | /(auth)/login | Existing auth composition tokenized; shared field/button colours aligned | Review social auth separately; no social controls until provider actions exist |
-| Auth | /(auth)/register | Same auth shell and semantic role selection | Validate keyboard, errors and narrow widths |
+| Auth | /(auth)/login | Shared Klipp fields and submit action; password visibility control; role-aware auth shell | Apple/Google remain separate provider integration; validate keyboard and recovery flow |
+| Auth | /(auth)/register | Shared fields and submit action; client/professional role choice retained | Validate keyboard, errors, confirmation email and narrow widths |
 | Auth / PRO | /(auth)/pro-register | Existing 4-step wizard retained; animated step transition and tokenized states; transport choice now uses KlippSelect | Validate picker, keyboard and all step branches |
 | Session | / | Existing role-aware session redirect retained | Test signed-out, client, PRO and admin destinations |
 | Client | /(client) | Search/category discovery retained; service detail uses shared bottom sheet | Validate sheet sizing, safe area and booking selection |
 | Client | /(client)/new-booking | Booking sections use shared animated accordion | Test every service type, tier, time mode, address and professional selection |
-| Client | /(client)/addresses | Add-address form uses shared accordion; GPS and location picker preserved | Test location denied, GPS available, saved addresses and validation |
-| Client | /(client)/bookings | Existing booking cards, states, chat and review logic retained under semantic theme | Test pending, active, completed, cancelled and review states |
-| Client | /(client)/tracking | Real-time map, ETA and status timeline retained | Validate map, missing/stale location and live updates on device |
-| Client | /(client)/notifications | Existing role-themed notification center, preferences and unread states retained | Test push permissions and web/mobile behavior |
-| Client | /(client)/account | Shared role header and semantic account/sign-out surfaces | Validate header inset and sign-out |
-| PRO | /(pro) | Incoming request full-screen interaction retained: expiry, swipe-to-accept and hold-to-reject | Preserve gesture semantics; test expiry and accessibility |
-| PRO | /(pro)/agenda | Equipment confirmation uses shared KlippConfirmDialog | Test confirm, cancel and busy states |
+| Client | /(client)/addresses | Shared accordion, labelled fields, primary actions, address surfaces and empty state; GPS/location picker unchanged | Test permission denied, GPS available, reverse-geocoding and validation |
+| Client | /(client)/bookings | Chat moved to shared bottom sheet; booking, payment, review, status and realtime data logic retained | Test deep-linked chat, long conversations, keyboard and booking lifecycle states |
+| Client | /(client)/tracking | Shared role header and collapsible order history; ETA/map/professional/destination remain contextual | Validate map, missing/stale GPS, live ETA and history on device |
+| Client | /(client)/notifications | Preference switches collapsed into shared accordion; device registration, unread state and notification actions unchanged | Test push permissions and web/mobile behavior |
+| Client | /(client)/account | Account overview rebuilt with role badge, reusable cards and confirmation before signing out | Test sign-out and role-specific styling |
+| PRO | /(pro) | Request cards use shared surfaces/status badges/actions; full-screen offer keeps expiry, swipe-to-accept and hold-to-reject | Preserve gestures; test expiry and accessibility |
+| PRO | /(pro)/agenda | Booking cards/status pills standardized; client chat uses shared bottom sheet; equipment confirmation uses shared dialog | Test chat deep link, presence, confirm/cancel and busy states |
 | PRO | /(pro)/profile | Portfolio, profession/pricing and availability sections use shared accordion | Validate one-profession rule, price fields, media picker and coverage map |
 | PRO | /(pro)/notifications | Same role-aware notification center | Test unread badge/preferences |
 | Admin | /admin | Admin section navigation uses shared segmented control; violet is role-token driven | Test permissions and long section labels |
-| Admin | Operations | Existing operations dashboard and order details retained, shared semantic surfaces | Test staff permissions and destructive confirmations |
+| Admin | Operations | Filters use shared segmented control; selected order details are collapsible; intervention actions and safeguards retained | Test permissions, candidate lists, destructive confirmations and map |
 
 ## Navigation and shared shell
 
