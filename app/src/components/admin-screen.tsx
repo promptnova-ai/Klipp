@@ -102,6 +102,7 @@ export function AdminScreen() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -219,6 +220,20 @@ export function AdminScreen() {
       ? accounts.filter((account) => `${account.full_name ?? ''} ${account.email ?? ''} ${account.phone ?? ''}`.toLocaleLowerCase().includes(normalized))
       : accounts;
   }, [accounts, search]);
+
+  async function confirmAdminSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setError(null);
+    try {
+      await signOut();
+      setConfirmSignOut(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cerrar tu sesión de administración.');
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   async function runAction(key: string, action: () => Promise<void>, successMessage: string) {
     setBusyKey(key);
@@ -401,9 +416,10 @@ export function AdminScreen() {
       title="¿Cerrar sesión de administración?"
       description="Tendrás que volver a iniciar sesión para acceder al panel y a las herramientas operativas."
       cancelLabel="Seguir en el panel"
-      confirmLabel="Cerrar sesión"
-      onCancel={() => setConfirmSignOut(false)}
-      onConfirm={() => { setConfirmSignOut(false); void signOut(); }}
+      confirmLabel={signingOut ? 'Cerrando sesión…' : 'Cerrar sesión'}
+      busy={signingOut}
+      onCancel={() => { if (!signingOut) setConfirmSignOut(false); }}
+      onConfirm={() => void confirmAdminSignOut()}
     />
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <BrandScreenHeader role="admin" eyebrow={isSuperAdmin ? 'ADMINISTRACIÓN · PROPIETARIO' : 'ESPACIO DE TRABAJO'} title={isSuperAdmin ? 'Panel de control' : 'Centro de operaciones'} subtitle={isSuperAdmin ? 'Gestiona el equipo, las cuentas y la operación de Klipp.' : 'Accede a las herramientas disponibles para tu puesto. Las opciones visibles dependen de tus permisos.'} />
