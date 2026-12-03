@@ -112,14 +112,23 @@ export function ProEarningsDashboardScreen() {
     const pending = inPeriod.filter((booking) => booking.status === 'completed');
     const earnings = confirmed.reduce((sum, booking) => sum + Number(booking.pro_payout_dop || 0), 0);
     const pendingAmount = pending.reduce((sum, booking) => sum + Number(booking.pro_payout_dop || 0), 0);
-    const chartDays = period === '7d' ? 7 : 7;
-    const days = Array.from({ length: chartDays }, (_, index) => {
-      const date = new Date(Date.now() - (chartDays - 1 - index) * DAY_MS);
-      const key = businessDayKey(date);
+    const rangeDays = period === '7d' ? 7 : period === '30d' ? 30 : 90;
+    const bucketDays = rangeDays / 7;
+    const rangeStart = Date.now() - (rangeDays - 1) * DAY_MS;
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const bucketStart = rangeStart + index * bucketDays * DAY_MS;
+      const bucketEnd = index === 6 ? Date.now() + DAY_MS : rangeStart + (index + 1) * bucketDays * DAY_MS;
       const amount = confirmed
-        .filter((booking) => businessDayKey(booking.confirmed_at ?? booking.created_at) === key)
+        .filter((booking) => {
+          const earnedAt = new Date(booking.confirmed_at ?? booking.created_at).getTime();
+          return earnedAt >= bucketStart && earnedAt < bucketEnd;
+        })
         .reduce((sum, booking) => sum + Number(booking.pro_payout_dop || 0), 0);
-      return { key, label: shortDay(date), amount };
+      const date = new Date(bucketStart);
+      const label = period === '7d'
+        ? shortDay(date)
+        : new Intl.DateTimeFormat('es-DO', { timeZone: TIME_ZONE, day: 'numeric', month: 'short' }).format(date);
+      return { key: `${period}-${index}`, label, amount };
     });
     const maxAmount = Math.max(...days.map((day) => day.amount), 1);
     const average = confirmed.length ? earnings / confirmed.length : 0;
@@ -222,7 +231,7 @@ export function ProEarningsDashboardScreen() {
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.sectionTitle}>Tu actividad</Text>
-            <Text style={styles.sectionSubtitle}>Ganancias confirmadas · últimos 7 días</Text>
+            <Text style={styles.sectionSubtitle}>Ganancias confirmadas · ${periodLabels[period]}</Text>
           </View>
           <View style={styles.chartLegend}><View style={styles.legendDot} /><Text style={styles.legendText}>Ganancias</Text></View>
         </View>
