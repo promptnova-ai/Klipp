@@ -231,7 +231,7 @@ export function ProEarningsDashboardScreen() {
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.sectionTitle}>Tu actividad</Text>
-            <Text style={styles.sectionSubtitle}>Ganancias confirmadas · ${periodLabels[period]}</Text>
+            <Text style={styles.sectionSubtitle}>{`Ganancias confirmadas · ${periodLabels[period]}`}</Text>
           </View>
           <View style={styles.chartLegend}><View style={styles.legendDot} /><Text style={styles.legendText}>Ganancias</Text></View>
         </View>
