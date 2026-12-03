@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/components/auth-provider';
 import { CoverageRadiusPicker, type CoverageCoordinate } from '@/components/coverage-radius-picker';
 import { KlippMark } from '@/components/klipp-mark';
+import { KlippSelect } from '@/components/ui-primitives';
 import { KlippColors, RoleThemes } from '@/lib/brand';
 import type { ServiceType } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
@@ -385,18 +386,14 @@ export function ProRegistrationScreen() {
                   <TextInput multiline onChangeText={setBio} placeholder="Cuéntales a tus futuros clientes qué te hace especial..." placeholderTextColor={KlippColors.muted} style={[styles.input, styles.multiline]} value={bio} />
                 </Field>
                 <View style={styles.transportSection}>
-                  <Text style={styles.label}>¿Cómo te trasladas al domicilio?</Text>
-                  <Text style={styles.helper}>Ayuda a tus clientes a saber cómo llegarás a su servicio.</Text>
-                  <View style={styles.chips}>
-                    {transportOptions.map((option) => (
-                      <Chip
-                        key={option}
-                        label={option}
-                        selected={transportType === option}
-                        onPress={() => setTransportType(option)}
-                      />
-                    ))}
-                  </View>
+                  <KlippSelect
+                    label="¿Cómo te trasladas al domicilio?"
+                    value={transportType}
+                    placeholder="Selecciona tu medio de transporte"
+                    options={transportOptions.map((option) => ({ label: option, value: option }))}
+                    onChange={setTransportType}
+                    helperText="Ayuda a tus clientes a saber cómo llegarás a su servicio."
+                  />
                   {transportType === 'Otro' && (
                     <TextInput
                       accessibilityLabel="Especifica tu medio de transporte"
