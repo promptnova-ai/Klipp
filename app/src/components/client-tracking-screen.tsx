@@ -250,20 +250,29 @@ export function ClientTrackingScreen() {
 
     let active = true;
     const refreshRouteEta = async () => {
-      const { data, error: routeError } = await supabase.functions.invoke('booking-route-eta', {
-        body: { bookingId: booking.id },
-      });
-      if (!active) return;
-      if (routeError || !data || typeof data.etaMinutes !== 'number') {
+      try {
+        const { data, error: routeError } = await supabase.functions.invoke('booking-route-eta', {
+          body: { bookingId: booking.id },
+        });
+        if (!active) return;
+        if (routeError || !data || typeof data.etaMinutes !== 'number') {
+          setRouteEtaMinutes(null);
+          setRouteDistanceMeters(null);
+          setRoutePolyline(null);
+          setRouteEtaUpdatedAt(null);
+          return;
+        }
+        setRouteEtaMinutes(data.etaMinutes);
+        setRouteDistanceMeters(typeof data.distanceMeters === 'number' ? data.distanceMeters : null);
+        setRoutePolyline(typeof data.encodedPolyline === 'string' ? data.encodedPolyline : null);
+        setRouteEtaUpdatedAt(typeof data.calculatedAt === 'string' ? data.calculatedAt : null);
+      } catch {
+        if (!active) return;
         setRouteEtaMinutes(null);
         setRouteDistanceMeters(null);
         setRoutePolyline(null);
-        return;
+        setRouteEtaUpdatedAt(null);
       }
-      setRouteEtaMinutes(data.etaMinutes);
-      setRouteDistanceMeters(typeof data.distanceMeters === 'number' ? data.distanceMeters : null);
-      setRoutePolyline(typeof data.encodedPolyline === 'string' ? data.encodedPolyline : null);
-      setRouteEtaUpdatedAt(typeof data.calculatedAt === 'string' ? data.calculatedAt : null);
     };
 
     void refreshRouteEta();
