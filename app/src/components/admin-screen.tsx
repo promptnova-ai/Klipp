@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { AdminOperationsPanel } from '@/components/admin-operations-panel';
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors, RoleThemes } from '@/lib/brand';
-import { KlippSegmentedControl } from '@/components/ui-primitives';
+import { KlippChoiceCard, KlippChip, KlippConfirmDialog, KlippSegmentedControl, KlippTextField, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import type { VerificationStatus } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
 
@@ -81,6 +81,7 @@ function permissionLabel(code: string) {
 export function AdminScreen() {
   const { profile, session, signOut } = useAuth();
   const [section, setSection] = useState<AdminSection>('verification');
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [staffRows, setStaffRows] = useState<StaffRow[]>([]);
@@ -394,6 +395,16 @@ export function AdminScreen() {
   }
 
   return (
+    <>
+    <KlippConfirmDialog
+      visible={confirmSignOut}
+      title="¿Cerrar sesión de administración?"
+      description="Tendrás que volver a iniciar sesión para acceder al panel y a las herramientas operativas."
+      cancelLabel="Seguir en el panel"
+      confirmLabel="Cerrar sesión"
+      onCancel={() => setConfirmSignOut(false)}
+      onConfirm={() => { setConfirmSignOut(false); void signOut(); }}
+    />
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <BrandScreenHeader role="admin" eyebrow={isSuperAdmin ? 'ADMINISTRACIÓN · PROPIETARIO' : 'ESPACIO DE TRABAJO'} title={isSuperAdmin ? 'Panel de control' : 'Centro de operaciones'} subtitle={isSuperAdmin ? 'Gestiona el equipo, las cuentas y la operación de Klipp.' : 'Accede a las herramientas disponibles para tu puesto. Las opciones visibles dependen de tus permisos.'} />
       <KlippSegmentedControl
@@ -449,14 +460,15 @@ export function AdminScreen() {
               <View style={styles.employeeHeader}><View style={styles.employeeIdentity}><Text style={styles.label}>Perfil actual</Text><Text style={styles.body}>{staff.template_key === 'custom' ? 'Acceso personalizado' : staffTemplates.find((item) => item.template_key === staff.template_key)?.name ?? staff.template_key}</Text></View><View style={styles.statusPill}><Text style={styles.statusText}>ACTIVO</Text></View></View>
               <View style={styles.actions}>
                 {staffTemplates.map((template) => (
-                  <Pressable key={template.template_key}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: staff.template_key === template.template_key }}
-                    onPress={() => void assignStaffTemplate(staff.user_id, template.template_key)}
+                  <KlippChip
+                    key={template.template_key}
+                    label={template.name}
+                    selected={staff.template_key === template.template_key}
                     disabled={busyKey === `staff-template:${staff.user_id}`}
-                    style={[styles.roleOption, staff.template_key === template.template_key && styles.roleOptionSelected]}>
-                    <Text style={[styles.roleText, staff.template_key === template.template_key && styles.roleTextSelected]}>{template.name}</Text>
-                  </Pressable>
+                    accentColor={RoleThemes.admin.accentStrong}
+                    accentSoftColor={KlippColors.surfaceViolet}
+                    onPress={() => void assignStaffTemplate(staff.user_id, template.template_key)}
+                  />
                 ))}
               </View>
               <Text style={styles.label}>Permisos de este empleado</Text><Text style={styles.body}>“Habilitar” concede el acceso. “Denegar” lo bloquea aunque la plantilla lo incluya. “Restablecer” vuelve al permiso de la plantilla.</Text>
@@ -468,21 +480,21 @@ export function AdminScreen() {
                     <Text style={styles.permissionCode}>{permission.overridden ? 'AJUSTE INDIVIDUAL' : 'HEREDADO DEL PERFIL'}</Text>
                   </View>
                   <View style={styles.permissionActions}>
-                    <Pressable accessibilityRole="button" onPress={() => void setStaffPermission(staff.user_id, permission.code, true)}
-                      disabled={busyKey === `staff-permission:${staff.user_id}:${permission.code}`}
-                      style={[styles.permissionToggle, permission.allowed && styles.permissionToggleActive]}>
-                      <Text style={[styles.permissionToggleText, permission.allowed && styles.permissionToggleTextActive]}>Sí</Text>
-                    </Pressable>
-                    <Pressable accessibilityRole="button" onPress={() => void setStaffPermission(staff.user_id, permission.code, false)}
-                      disabled={busyKey === `staff-permission:${staff.user_id}:${permission.code}`}
-                      style={[styles.permissionToggle, !permission.allowed && styles.permissionToggleDenied]}>
-                      <Text style={[styles.permissionToggleText, !permission.allowed && styles.permissionToggleTextDenied]}>No</Text>
-                    </Pressable>
-                    <Pressable accessibilityRole="button" onPress={() => void setStaffPermission(staff.user_id, permission.code, null)}
+                    <KlippSegmentedControl
+                      accessibilityLabel={`Permiso ${permissionLabel(permission.code)}`}
+                      options={[{ label: 'Habilitar', value: 'yes' }, { label: 'Denegar', value: 'no' }]}
+                      value={permission.allowed ? 'yes' : 'no'}
+                      accentColor={RoleThemes.admin.accentStrong}
+                      accentSoftColor={KlippColors.surfaceViolet}
+                      onChange={(value) => void setStaffPermission(staff.user_id, permission.code, value === 'yes')}
+                    />
+                    <PrimaryButton
+                      title="Restablecer"
+                      variant="quiet"
+                      accentColor={RoleThemes.admin.accentStrong}
                       disabled={!permission.overridden || busyKey === `staff-permission:${staff.user_id}:${permission.code}`}
-                      style={[styles.permissionReset, !permission.overridden && styles.disabled]}>
-                      <Text style={styles.permissionCode}>Restablecer</Text>
-                    </Pressable>
+                      onPress={() => void setStaffPermission(staff.user_id, permission.code, null)}
+                    />
                   </View>
                 </View>
               ))}
@@ -525,7 +537,7 @@ export function AdminScreen() {
               <Text style={styles.permissionCode}>Creada: {new Date(issue.created_at).toLocaleString()}</Text>
               {issue.status !== 'resolved' ? (
                 <>
-                  <TextInput accessibilityLabel="Nota de resolución de la incidencia" multiline onChangeText={(value) => setIssueNotes((current) => ({ ...current, [issue.issue_id]: value }))} placeholder="Describe la solución aplicada antes de cerrar el caso" style={[styles.input, styles.multiline]} value={issueNotes[issue.issue_id] ?? ''} />
+                  <KlippTextField label="Nota de resolución" accessibilityLabel="Nota de resolución de la incidencia" multiline onChangeText={(value) => setIssueNotes((current) => ({ ...current, [issue.issue_id]: value }))} placeholder="Describe la solución aplicada antes de cerrar el caso" value={issueNotes[issue.issue_id] ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
                   <View style={styles.actions}>
                     {issue.status === 'open' && <ActionButton secondary label="Marcar en revisión" disabled={busyKey === `issue:${issue.issue_id}`} onPress={() => void updateIssue(issue, 'in_review')} />}
                     <ActionButton label="Resolver incidencia" disabled={busyKey === `issue:${issue.issue_id}` || !(issueNotes[issue.issue_id] ?? '').trim()} onPress={() => void updateIssue(issue, 'resolved')} />
@@ -556,11 +568,11 @@ export function AdminScreen() {
                   onPress={() => void openVerificationDocument(account.id_document_path!)}
                 />
               ) : <Text style={styles.warning}>Aún no ha subido documento.</Text>}
-              <TextInput
+              <KlippTextField
+                label="Motivo de revisión"
                 accessibilityLabel={`Motivo para ${account.full_name ?? account.email ?? 'profesional'}`}
                 onChangeText={(value) => setReviewNotes((current) => ({ ...current, [account.user_id]: value }))}
                 placeholder="Motivo de rechazo (obligatorio al rechazar)"
-                style={styles.input}
                 value={reviewNotes[account.user_id] ?? ''}
               />
               <View style={styles.actions}>
@@ -576,7 +588,7 @@ export function AdminScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Cuentas y roles</Text>
           <Text style={styles.body}>Crea las cuentas desde el registro habitual. El rol de administrador solo puede asignarlo el superadministrador; el empleado recibirá inicialmente permisos personalizados sin accesos concedidos.</Text>
-          <TextInput accessibilityLabel="Buscar cuentas" onChangeText={setSearch} placeholder="Buscar por nombre, correo o teléfono" style={styles.input} value={search} />
+          <KlippTextField label="Buscar cuentas" accessibilityLabel="Buscar cuentas" onChangeText={setSearch} placeholder="Buscar por nombre, correo o teléfono" value={search} />
           {filteredAccounts.map((account) => (
             <View key={account.user_id} style={styles.card}>
               <Text style={styles.cardTitle}>{account.full_name || 'Cuenta sin nombre'}</Text>
@@ -584,15 +596,15 @@ export function AdminScreen() {
               <Text style={styles.label}>{account.role === 'admin' ? 'Administrador' : account.role === 'pro' ? 'Profesional' : 'Cliente'}</Text>
               <View style={styles.actions}>
                 {(['client', 'pro', ...(isSuperAdmin ? ['admin' as const] : [])] as const).map((role) => (
-                  <Pressable
+                  <KlippChip
                     key={role}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: account.role === role, disabled: account.user_id === profile?.id }}
+                    label={role === 'client' ? 'Cliente' : role === 'pro' ? 'Profesional' : 'Administrador'}
+                    selected={account.role === role}
                     disabled={account.user_id === profile?.id || (!canManageAccounts && role !== 'admin') || busyKey === `role:${account.user_id}`}
+                    accentColor={RoleThemes.admin.accentStrong}
+                    accentSoftColor={KlippColors.surfaceViolet}
                     onPress={() => void changeRole(account, role)}
-                    style={[styles.roleOption, account.role === role && styles.roleOptionSelected, account.user_id === profile?.id && styles.disabled]}>
-                    <Text style={[styles.roleText, account.role === role && styles.roleTextSelected]}>{role}</Text>
-                  </Pressable>
+                  />
                 ))}
               </View>
             </View>
@@ -605,10 +617,8 @@ export function AdminScreen() {
           {isSuperAdmin && <View style={styles.section}>
             <Text style={styles.sectionTitle}>Parámetros críticos · solo propietario</Text>
             <Text style={styles.body}>Estos valores se aplican al crear nuevas reservas y solicitudes profesionales.</Text>
-            <Text style={styles.label}>Comisión de Klipp (%) · máximo 50</Text>
-            <TextInput keyboardType="decimal-pad" onChangeText={setCommissionPct} style={styles.input} value={commissionPct} />
-            <Text style={styles.label}>Vencimiento de una solicitud (minutos)</Text>
-            <TextInput keyboardType="number-pad" onChangeText={setRequestExpiryMinutes} style={styles.input} value={requestExpiryMinutes} />
+            <KlippTextField label="Comisión de Klipp (%) · máximo 50" keyboardType="decimal-pad" onChangeText={setCommissionPct} value={commissionPct} />
+            <KlippTextField label="Vencimiento de una solicitud (minutos)" keyboardType="number-pad" onChangeText={setRequestExpiryMinutes} value={requestExpiryMinutes} />
             <ActionButton disabled={busyKey === 'settings'} label={busyKey === 'settings' ? 'Guardando...' : 'Guardar parámetros'} onPress={() => void saveSettings()} />
           </View>}
           {(isSuperAdmin || permissions.includes('catalog.manage')) && <View style={styles.section}>
@@ -619,11 +629,9 @@ export function AdminScreen() {
               if (!draft) return null;
               return (
                 <View key={category.id} style={styles.card}>
-                  <TextInput accessibilityLabel={`Nombre de categoría ${category.name}`} onChangeText={(name) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, name } }))} style={styles.input} value={draft.name} />
-                  <TextInput accessibilityLabel={`Descripción de categoría ${category.name}`} onChangeText={(description) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, description } }))} style={styles.input} value={draft.description} />
-                  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: draft.active }} onPress={() => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, active: !draft.active } }))} style={styles.roleOption}>
-                    <Text style={styles.body}>{draft.active ? '✓ Categoría activa' : 'Categoría desactivada'}</Text>
-                  </Pressable>
+                  <KlippTextField label="Nombre de categoría" accessibilityLabel={`Nombre de categoría ${category.name}`} onChangeText={(name) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, name } }))} value={draft.name} />
+                  <KlippTextField label="Descripción" accessibilityLabel={`Descripción de categoría ${category.name}`} onChangeText={(description) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, description } }))} value={draft.description} />
+                  <KlippChoiceCard title={draft.active ? 'Categoría activa' : 'Categoría desactivada'} selected={draft.active} mode="checkbox" accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceViolet} onPress={() => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, active: !draft.active } }))} />
                   <ActionButton disabled={busyKey === `category:${category.id}`} label="Guardar categoría" onPress={() => void saveCategory(category)} secondary />
                 </View>
               );
@@ -634,20 +642,14 @@ export function AdminScreen() {
               return (
                 <View key={service.id} style={styles.card}>
                   <Text style={styles.cardTitle}>{service.code}</Text>
-                  <TextInput accessibilityLabel={`Nombre de ${service.name}`} onChangeText={(name) => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, name } }))} style={styles.input} value={draft.name} />
-                  <TextInput accessibilityLabel={`Descripción de ${service.name}`} multiline onChangeText={(description) => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, description } }))} style={[styles.input, styles.multiline]} value={draft.description} />
-                  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: draft.active }} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, active: !draft.active } }))} style={styles.roleOption}>
-                    <Text style={styles.body}>{draft.active ? '✓ Servicio publicado' : 'Servicio desactivado'}</Text>
-                  </Pressable>
+                  <KlippTextField label="Nombre del servicio" accessibilityLabel={`Nombre de ${service.name}`} onChangeText={(name) => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, name } }))} value={draft.name} />
+                  <KlippTextField label="Descripción del servicio" accessibilityLabel={`Descripción de ${service.name}`} multiline onChangeText={(description) => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, description } }))} value={draft.description} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
+                  <KlippChoiceCard title={draft.active ? 'Servicio publicado' : 'Servicio desactivado'} selected={draft.active} mode="checkbox" accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceViolet} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, active: !draft.active } }))} />
                   <Text style={styles.label}>Categoría</Text>
                   <View style={styles.actions}>
-                    <Pressable accessibilityRole="radio" accessibilityState={{ selected: draft.category_id === null }} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, category_id: null } }))} style={[styles.roleOption, draft.category_id === null && styles.roleOptionSelected]}>
-                      <Text style={[styles.roleText, draft.category_id === null && styles.roleTextSelected]}>Sin categoría</Text>
-                    </Pressable>
+                    <KlippChip label="Sin categoría" selected={draft.category_id === null} accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceViolet} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, category_id: null } }))} />
                     {categories.filter((category) => category.active || category.id === draft.category_id).map((category) => (
-                      <Pressable key={category.id} accessibilityRole="radio" accessibilityState={{ selected: draft.category_id === category.id }} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, category_id: category.id } }))} style={[styles.roleOption, draft.category_id === category.id && styles.roleOptionSelected]}>
-                        <Text style={[styles.roleText, draft.category_id === category.id && styles.roleTextSelected]}>{category.name}</Text>
-                      </Pressable>
+                      <KlippChip key={category.id} label={category.name} selected={draft.category_id === category.id} accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceViolet} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, category_id: category.id } }))} />
                     ))}
                   </View>
                   <ActionButton disabled={busyKey === `service:${service.id}`} label="Guardar servicio" onPress={() => void saveService(service)} />
@@ -656,10 +658,10 @@ export function AdminScreen() {
                     if (!tierDraft) return null;
                     return (
                       <View key={tier.id} style={styles.tierCard}>
-                        <TextInput accessibilityLabel={`Etiqueta de tarifa ${tier.id}`} onChangeText={(label) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...tierDraft, label } }))} style={styles.input} value={tierDraft.label} />
+                        <KlippTextField label="Nombre de la tarifa" accessibilityLabel={`Etiqueta de tarifa ${tier.id}`} onChangeText={(label) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...tierDraft, label } }))} value={tierDraft.label} />
                         <View style={styles.actions}>
-                          <TextInput accessibilityLabel={`Precio de tarifa ${tier.id}`} keyboardType="decimal-pad" onChangeText={(value) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...tierDraft, price_dop: Number(value) } }))} style={[styles.input, styles.flex]} value={String(tierDraft.price_dop)} />
-                          <TextInput accessibilityLabel={`Duración de tarifa ${tier.id}`} keyboardType="number-pad" onChangeText={(value) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...tierDraft, est_minutes: Number(value) } }))} style={[styles.input, styles.flex]} value={String(tierDraft.est_minutes)} />
+                          <KlippTextField label="Precio · RD$" accessibilityLabel={`Precio de tarifa ${tier.id}`} keyboardType="decimal-pad" onChangeText={(value) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...tierDraft, price_dop: Number(value) } }))} value={String(tierDraft.price_dop)} containerStyle={styles.flex} />
+                          <KlippTextField label="Duración · min" accessibilityLabel={`Duración de tarifa ${tier.id}`} keyboardType="number-pad" onChangeText={(value) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...tierDraft, est_minutes: Number(value) } }))} value={String(tierDraft.est_minutes)} containerStyle={styles.flex} />
                         </View>
                         <ActionButton disabled={busyKey === `tier:${tier.id}`} label="Guardar tarifa" onPress={() => void saveTier(tier)} secondary />
                       </View>
@@ -671,17 +673,14 @@ export function AdminScreen() {
           </View>}
         </>
       )}
-      <ActionButton label="Cerrar sesión de administrador" onPress={() => void signOut()} secondary />
+      <ActionButton label="Cerrar sesión de administrador" onPress={() => setConfirmSignOut(true)} secondary />
     </ScrollView>
+    </>
   );
 }
 
 function ActionButton({ label, onPress, disabled = false, secondary = false }: { label: string; onPress: () => void; disabled?: boolean; secondary?: boolean }) {
-  return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.actionButton, secondary && styles.secondaryButton, disabled && styles.disabled]}>
-      <Text style={[styles.actionText, secondary && styles.secondaryActionText]}>{label}</Text>
-    </Pressable>
-  );
+  return <PrimaryButton title={label} onPress={onPress} disabled={disabled} variant={secondary ? 'secondary' : 'primary'} accentColor={RoleThemes.admin.accentStrong} />;
 }
 
 const styles = StyleSheet.create({
