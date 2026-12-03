@@ -55,18 +55,28 @@ export function ProRequestsScreen() {
   const secondsLeft = activeRequest ? Math.max(0, Math.ceil((new Date(activeRequest.expires_at).getTime() - nowMs) / 1000)) : 0;
 
   const loadRequests = useCallback(async () => {
-    if (!session?.user.id) return;
+    if (!session?.user.id) {
+      setRequests([]);
+      setReassignments([]);
+      setLoading(false);
+      return;
+    }
     setError(null);
-    const [requestResult, reassignmentResult] = await Promise.all([
-      supabase.rpc('pro_list_incoming_booking_requests'),
-      supabase.rpc('pro_list_pending_booking_reassignments'),
-    ]);
-    if (requestResult.error) setError(requestResult.error.message);
-    else setRequests((requestResult.data ?? []) as IncomingRequest[]);
-    if (reassignmentResult.error) setError(reassignmentResult.error.message);
-    else setReassignments((reassignmentResult.data ?? []) as IncomingReassignment[]);
-    setLoading(false);
-  }, [session]);
+    try {
+      const [requestResult, reassignmentResult] = await Promise.all([
+        supabase.rpc('pro_list_incoming_booking_requests'),
+        supabase.rpc('pro_list_pending_booking_reassignments'),
+      ]);
+      if (requestResult.error) setError(requestResult.error.message);
+      else setRequests((requestResult.data ?? []) as IncomingRequest[]);
+      if (reassignmentResult.error) setError(reassignmentResult.error.message);
+      else setReassignments((reassignmentResult.data ?? []) as IncomingReassignment[]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar las solicitudes. Comprueba tu conexión.');
+    } finally {
+      setLoading(false);
+    }
+  }, [session?.user.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -132,8 +142,11 @@ export function ProRequestsScreen() {
 
   async function refresh() {
     setRefreshing(true);
-    await loadRequests();
-    setRefreshing(false);
+    try {
+      await loadRequests();
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   async function respond(requestId: string, accept: boolean) {
@@ -148,28 +161,40 @@ export function ProRequestsScreen() {
       ]).start();
       return;
     }
+    if (busyId) return;
     setBusyId(requestId);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('respond_to_request', {
-      p_request_id: requestId,
-      p_accept: accept,
-      p_materials_confirmed: accept ? materialsConfirmed : false,
-    });
-    if (rpcError) setError(rpcError.message);
-    else await loadRequests();
-    setBusyId(null);
+    try {
+      const { error: rpcError } = await supabase.rpc('respond_to_request', {
+        p_request_id: requestId,
+        p_accept: accept,
+        p_materials_confirmed: accept ? materialsConfirmed : false,
+      });
+      if (rpcError) setError(rpcError.message);
+      else await loadRequests();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos registrar tu respuesta. Actualiza las solicitudes antes de volver a intentarlo.');
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function respondReassignment(requestId: string, accept: boolean) {
+    if (busyId) return;
     setBusyId(requestId);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('pro_respond_booking_reassignment', {
-      p_request_id: requestId,
-      p_accept: accept,
-    });
-    if (rpcError) setError(rpcError.message);
-    else await loadRequests();
-    setBusyId(null);
+    try {
+      const { error: rpcError } = await supabase.rpc('pro_respond_booking_reassignment', {
+        p_request_id: requestId,
+        p_accept: accept,
+      });
+      if (rpcError) setError(rpcError.message);
+      else await loadRequests();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos registrar la respuesta a la sustitución. Actualiza las solicitudes antes de repetirla.');
+    } finally {
+      setBusyId(null);
+    }
   }
 
   if (loading) return <View style={styles.centered}><ActivityIndicator color={KlippColors.blueDark} /><Text style={styles.body}>Cargando solicitudes...</Text></View>;
