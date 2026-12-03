@@ -6,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/components/auth-provider';
 import { TrackingMap } from '@/components/tracking-map';
 import { KlippColors } from '@/lib/brand';
+import { BrandScreenHeader } from '@/components/brand-screen-header';
+import { KlippAccordion } from '@/components/ui-primitives';
 import { KlippMark } from '@/components/klipp-mark';
 import { formatBusinessDate } from '@/lib/format';
 import type { Booking, BookingStatus, ProCard } from '@/lib/types';
@@ -289,10 +291,14 @@ export function ClientTrackingScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.page}>
-        <View style={styles.brandBar}>
-          <KlippMark size={34} />
-          <Text style={styles.brandName}>Klipp</Text>
-        </View>
+        <BrandScreenHeader
+          role="client"
+          eyebrow="SEGUIMIENTO EN VIVO"
+          title={booking?.status === 'en_route' ? 'Tu profesional va en camino' : 'Estado de tu servicio'}
+          subtitle={booking
+            ? `${booking.service_types?.name ?? 'Servicio Klipp'} · ${formatBusinessDate(booking.scheduled_start)}`
+            : 'Consulta el estado y los detalles de tu reserva.'}
+        />
         <Pressable accessibilityRole="button" onPress={() => router.back()} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
           <Text style={styles.backText}>‹  Volver a mis reservas</Text>
         </Pressable>
@@ -301,11 +307,6 @@ export function ClientTrackingScreen() {
           <View style={styles.statusCard}><Text style={styles.title}>No disponible</Text><Text style={styles.body}>No pudimos cargar esta reserva.</Text></View>
         ) : (
           <>
-            <View style={styles.heading}>
-              <Text style={styles.eyebrow}>SEGUIMIENTO DE TU SERVICIO</Text>
-              <Text style={styles.title}>{booking.status === 'en_route' ? 'Tu profesional va en camino' : 'Estado de tu servicio'}</Text>
-              <Text style={styles.body}>{booking.service_types?.name ?? 'Servicio Klipp'} · {formatBusinessDate(booking.scheduled_start)}</Text>
-            </View>
 
             {booking.status === 'en_route' ? (
               <>
@@ -347,8 +348,11 @@ export function ClientTrackingScreen() {
                 <Text style={styles.body}>Dirección: {booking.address_text || 'Dirección guardada en la reserva'}</Text>
               </View>
             )}
-            <View style={styles.stepsCard}>
-              <Text style={styles.stepsTitle}>Historial de tu orden</Text>
+            <KlippAccordion
+              title="Historial de tu orden"
+              subtitle={`${statusEvents.length} actualizaciones`}
+              defaultExpanded={false}>
+              <View style={styles.stepsCard}>
               {statusEvents.length === 0 ? (
                 <Text style={styles.body}>Todavía no hay eventos registrados para esta reserva.</Text>
               ) : statusEvents.map((event) => (
@@ -360,7 +364,8 @@ export function ClientTrackingScreen() {
                   </View>
                 </View>
               ))}
-            </View>
+              </View>
+            </KlippAccordion>
           </>
         )}
       </ScrollView>
