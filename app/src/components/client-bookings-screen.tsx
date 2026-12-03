@@ -6,6 +6,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { KlippColors } from '@/lib/brand';
+import { KlippBottomSheet, KlippTextField, PrimaryButton } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
 import type { Booking, BookingStatus, ProCard, Review } from '@/lib/types';
@@ -393,27 +394,7 @@ export function ClientBookingsScreen() {
                   </Pressable>
                 </View>
                 <Text style={styles.body}>Toda la comunicación se realiza dentro de Klipp. No necesitas compartir tu número de teléfono.</Text>
-                {openChatId === booking.id && (
-                  <View style={styles.chatPanel}>
-                    {(messages[booking.id] ?? []).map((message) => (
-                      <View key={message.id} style={[styles.chatMessage, message.sender_id === session?.user.id && styles.chatMessageOwn]}>
-                        <Text style={styles.chatMessageText}>{message.body}</Text>
-                      </View>
-                    ))}
-                    <TextInput
-                      accessibilityLabel="Escribe un mensaje al profesional"
-                      maxLength={2000}
-                      onChangeText={(value) => setMessageDrafts((current) => ({ ...current, [booking.id]: value }))}
-                      placeholder="Escribe un mensaje..."
-                      placeholderTextColor={KlippColors.muted}
-                      style={styles.messageInput}
-                      value={messageDrafts[booking.id] ?? ''}
-                    />
-                    <Pressable accessibilityRole="button" onPress={() => void sendMessage(booking.id)} style={({ pressed }) => [styles.sendMessageButton, pressed && styles.buttonPressed]}>
-                      <Text style={styles.sendMessageText}>Enviar mensaje</Text>
-                    </Pressable>
-                  </View>
-                )}
+
               </View>
             )}
             {booking.status === 'in_progress' && (
@@ -457,6 +438,68 @@ export function ClientBookingsScreen() {
           </View>
         );
       })}
+      <KlippBottomSheet
+        visible={openChatId !== null}
+        onClose={() => setOpenChatId(null)}
+        maxHeight={640}
+        accessibilityLabel="Chat con tu profesional">
+        <View style={{ gap: 12 }}>
+          <Text style={{ color: KlippColors.navy, fontSize: 20, fontWeight: '900' }}>
+            {openChatId ? `Chat con ${pros[openChatId]?.full_name ?? 'tu profesional'}` : 'Chat de Klipp'}
+          </Text>
+          <Text style={{ color: KlippColors.muted, fontSize: 12, lineHeight: 18 }}>
+            La conversación queda vinculada a esta reserva. No necesitas compartir tu teléfono.
+          </Text>
+          <ScrollView
+            style={{ maxHeight: 270 }}
+            contentContainerStyle={{ gap: 9, paddingVertical: 4 }}
+            keyboardShouldPersistTaps="handled">
+            {openChatId && (messages[openChatId] ?? []).length === 0 && (
+              <Text style={{ color: KlippColors.muted, fontSize: 13, lineHeight: 19 }}>
+                Todavía no hay mensajes. Puedes iniciar la conversación aquí.
+              </Text>
+            )}
+            {openChatId && (messages[openChatId] ?? []).map((message) => (
+              <View
+                key={message.id}
+                style={{
+                  alignSelf: message.sender_id === session?.user.id ? 'flex-end' : 'flex-start',
+                  maxWidth: '88%',
+                  paddingHorizontal: 13,
+                  paddingVertical: 10,
+                  borderRadius: 16,
+                  borderBottomRightRadius: message.sender_id === session?.user.id ? 5 : 16,
+                  borderBottomLeftRadius: message.sender_id === session?.user.id ? 16 : 5,
+                  backgroundColor: message.sender_id === session?.user.id ? KlippColors.surfaceBlue : KlippColors.surfaceMuted,
+                }}>
+                <Text style={{ color: KlippColors.navy, fontSize: 13, lineHeight: 19 }}>{message.body}</Text>
+                <Text style={{ color: KlippColors.muted, fontSize: 10, marginTop: 4 }}>
+                  {new Date(message.created_at).toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' })}
+                </Text>
+              </View>
+            ))}
+          </ScrollView>
+          {openChatId && (
+            <KlippTextField
+              label="Tu mensaje"
+              accessibilityLabel="Escribe un mensaje al profesional"
+              maxLength={2000}
+              multiline
+              placeholder="Escribe un mensaje..."
+              value={messageDrafts[openChatId] ?? ''}
+              onChangeText={(value) => setMessageDrafts((current) => ({ ...current, [openChatId]: value }))}
+              inputStyle={{ minHeight: 76, textAlignVertical: 'top' }}
+            />
+          )}
+          {openChatId && (
+            <PrimaryButton
+              title="Enviar mensaje"
+              disabled={!messageDrafts[openChatId]?.trim()}
+              onPress={() => void sendMessage(openChatId)}
+            />
+          )}
+        </View>
+      </KlippBottomSheet>
     </ScrollView>
   );
 }
