@@ -116,36 +116,40 @@ export default function ClientHomeScreen() {
   async function loadCatalog() {
     setLoading(true);
     setLoadError(null);
-    const [serviceResult, tierResult, categoryResult, equipmentResult] = await Promise.all([
-      supabase.from('service_types').select('id, code, name, description, active, category_id, service_categories(name)').eq('active', true).order('name'),
-      supabase.from('pricing_tiers').select('id, service_type_id, label, bedrooms, bathrooms, price_dop, est_minutes').order('price_dop'),
-      supabase.from('service_categories').select('id, name').eq('active', true).order('id'),
-      supabase.from('service_equipment_requirements').select('id, service_type_id, item_name, details, required, sort_order').eq('active', true).order('sort_order'),
-    ]);
-    const error = serviceResult.error ?? tierResult.error ?? categoryResult.error ?? equipmentResult.error;
-    if (error) {
-      setLoadError(error.message);
+    try {
+      const [serviceResult, tierResult, categoryResult, equipmentResult] = await Promise.all([
+        supabase.from('service_types').select('id, code, name, description, active, category_id, service_categories(name)').eq('active', true).order('name'),
+        supabase.from('pricing_tiers').select('id, service_type_id, label, bedrooms, bathrooms, price_dop, est_minutes').order('price_dop'),
+        supabase.from('service_categories').select('id, name').eq('active', true).order('id'),
+        supabase.from('service_equipment_requirements').select('id, service_type_id, item_name, details, required, sort_order').eq('active', true).order('sort_order'),
+      ]);
+      const error = serviceResult.error ?? tierResult.error ?? categoryResult.error ?? equipmentResult.error;
+      if (error) {
+        setLoadError(error.message);
+        return;
+      }
+      const tiers = (tierResult.data ?? []) as PricingTier[];
+      const equipment = (equipmentResult.data ?? []) as EquipmentRequirement[];
+      const serviceRows = (serviceResult.data ?? []) as (ServiceType & {
+        service_categories: { name: string } | { name: string }[] | null;
+      })[];
+      setServices(
+        serviceRows.map((service) => ({
+          ...service,
+          category_name: (Array.isArray(service.service_categories) ? service.service_categories[0]?.name : service.service_categories?.name) ?? null,
+          tiers: tiers.filter((tier) => tier.service_type_id === service.id),
+          offers: [],
+          equipmentRequirements: equipment.filter((item) => item.service_type_id === service.id),
+        })),
+      );
+      setServiceIds(serviceRows.map((service) => service.id));
+      setPros([]);
+      setCategoriesData((categoryResult.data ?? []) as CatalogCategory[]);
+    } catch (cause) {
+      setLoadError(cause instanceof Error ? cause.message : 'No pudimos cargar el catálogo de servicios. Comprueba tu conexión.');
+    } finally {
       setLoading(false);
-      return;
     }
-    const tiers = (tierResult.data ?? []) as PricingTier[];
-    const equipment = (equipmentResult.data ?? []) as EquipmentRequirement[];
-    const serviceRows = (serviceResult.data ?? []) as (ServiceType & {
-      service_categories: { name: string } | { name: string }[] | null;
-    })[];
-    setServices(
-      serviceRows.map((service) => ({
-        ...service,
-        category_name: (Array.isArray(service.service_categories) ? service.service_categories[0]?.name : service.service_categories?.name) ?? null,
-        tiers: tiers.filter((tier) => tier.service_type_id === service.id),
-        offers: [],
-        equipmentRequirements: equipment.filter((item) => item.service_type_id === service.id),
-      })),
-    );
-    setServiceIds(serviceRows.map((service) => service.id));
-    setPros([]);
-    setCategoriesData((categoryResult.data ?? []) as CatalogCategory[]);
-    setLoading(false);
   }
 
   useEffect(() => {
