@@ -195,7 +195,6 @@ create trigger bookings_sync_pro_wallet
 create or replace function public.get_my_pro_wallet()
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = public, pg_temp
 as $$
@@ -278,7 +277,19 @@ begin
     'minimum_withdrawal_dop', coalesce(v_minimum, 1000),
     'withdrawals_enabled', coalesce(v_enabled, false),
     'has_verified_payout_method', coalesce(v_verified, false),
-    'transactions', v_transactions
+    'transactions', v_transactions,
+    'daily_earnings', coalesce((
+      select jsonb_agg(jsonb_build_object('day', day_key, 'amount_dop', amount_dop) order by day_key)
+      from (
+        select (created_at at time zone 'America/Santo_Domingo')::date::text as day_key,
+          sum(case when direction = 'credit' then amount_dop else -amount_dop end) as amount_dop
+        from public.pro_wallet_ledger
+        where pro_id = v_pro_id
+          and entry_type in ('earning_credit','refund_reversal')
+          and created_at >= now() - interval '90 days'
+        group by (created_at at time zone 'America/Santo_Domingo')::date
+      ) daily
+    ), '[]'::jsonb)
   );
 end;
 $$;
@@ -354,7 +365,9 @@ begin
   if v_withdrawal_id is null then
     select id into v_withdrawal_id
     from public.pro_wallet_withdrawals
-    where idempotency_key = v_key and pro_id = v_pro_id;
+    where idempotency_key = v_key
+      and pro_id = v_pro_id
+      and amount_dop = p_amount_dop;
     if v_withdrawal_id is null then raise exception 'idempotency key already used'; end if;
     return v_withdrawal_id;
   end if;
