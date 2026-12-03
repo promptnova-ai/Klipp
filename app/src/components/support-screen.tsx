@@ -61,6 +61,17 @@ export function SupportScreen() {
   const userId = session?.user.id;
   const role: KlippRole = profile?.role === 'pro' ? 'pro' : 'client';
   const theme = RoleThemes[role];
+  const quickLinks = role === 'pro'
+    ? [
+      { title: 'Solicitudes', caption: 'Revisa nuevas oportunidades', route: '/(pro)' as const },
+      { title: 'Agenda', caption: 'Consulta tus servicios', route: '/(pro)/agenda' as const },
+      { title: 'Mi perfil', caption: 'Edita tus datos y tarifas', route: '/(pro)/profile' as const },
+    ]
+    : [
+      { title: 'Mis reservas', caption: 'Consulta estados y seguimiento', route: '/(client)/bookings' as const },
+      { title: 'Direcciones', caption: 'Gestiona tus ubicaciones', route: '/(client)/addresses' as const },
+      { title: 'Mi cuenta', caption: 'Actualiza tus datos', route: '/(client)/account' as const },
+    ];
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [bookings, setBookings] = useState<BookingReference[]>([]);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
@@ -69,6 +80,7 @@ export function SupportScreen() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [escalating, setEscalating] = useState(false);
+  const [resolving, setResolving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const listRef = useRef<FlatList<SupportMessage>>(null);
