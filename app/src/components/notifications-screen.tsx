@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors, RoleThemes } from '@/lib/brand';
-import { KlippAccordion, KlippSwitchRow, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
+import { KlippAccordion, KlippSwitchRow, MotionPressable, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { KlippMark } from '@/components/klipp-mark';
 import { supabase } from '../../lib/supabase';
 import {
@@ -479,15 +479,17 @@ export function NotificationsScreen() {
         ) : (
           <View style={styles.list}>
             {items.map((item) => (
-              <Pressable
+              <MotionPressable
                 key={item.id}
                 accessibilityRole="button"
+                accessibilityLabel={`Abrir notificación: ${item.title}`}
+                accessibilityState={{ busy: openingId === item.id }}
                 disabled={openingId !== null}
                 onPress={() => void openNotification(item)}
-                style={({ pressed }) => [
+                style={[
                   styles.notification,
                   !item.read_at && [styles.unreadNotification, { borderColor: roleTheme.accent, backgroundColor: roleTheme.accentSoft }],
-                  (pressed || openingId === item.id) && styles.pressed,
+                  openingId === item.id && styles.pressed,
                 ]}>
                 <View style={[styles.itemIcon, { backgroundColor: roleTheme.accentSoft }]}>
                   <SymbolView name={notificationIcon(item.type)} tintColor={roleTheme.accentStrong} size={19} />
@@ -503,7 +505,7 @@ export function NotificationsScreen() {
                 {openingId === item.id
                   ? <ActivityIndicator color={roleTheme.accentStrong} size="small" />
                   : <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor={KlippColors.muted} size={15} />}
-              </Pressable>
+              </MotionPressable>
             ))}
           </View>
         )}
