@@ -84,3 +84,10 @@ for failed/late transfers.
 These controls prevent a single professional from creating an earning by editing a balance, inserting a fake status event, changing a booking directly, replaying a webhook, using an unknown payment provider, or submitting mismatched/duplicate captures. They also require a distinct authenticated client account to confirm the service.
 
 They do not cryptographically prove that physical work occurred. A colluding client and professional, or a compromised client account, could still attest to a fictitious service after the minimum elapsed time. Before live payouts, consider risk-based geofence checks at arrival/start/end, a client-issued completion PIN, device/account velocity checks, evidence retention with privacy controls, and manual review of anomalous bookings. Do not treat GPS or a PIN alone as proof.
+
+
+## Stripe refund/dispute release blocker
+
+The Stripe webhook implementation in the separate Checkout PR currently handles Checkout success/failure and PaymentIntent success/failure. It does not yet process `charge.refunded` or dispute lifecycle events. The database can append a refund reversal when a payment is moved to `refunded`, and this database path has been tested, but the live provider-to-database refund event path has not.
+
+Therefore **do not enable wallet withdrawals or merge a live payout provider until signed Stripe refund and dispute webhooks are implemented and tested**, including full/partial refunds, duplicate and out-of-order events, dispute opened/won/lost, and withdrawal blocking while a dispute is unresolved. A refund arriving after an earning was credited must reverse or freeze that earning before funds can be withdrawn.
