@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SymbolView } from 'expo-symbols';
+import * as WebBrowser from 'expo-web-browser';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
@@ -229,6 +230,27 @@ export function ClientBookingsScreen() {
     setRefreshing(false);
   }
 
+  async function startStripeCheckout(bookingId: string) {
+    setBusyId(bookingId);
+    setError(null);
+    try {
+      const { data, error: checkoutError } = await supabase.functions.invoke('stripe-create-checkout-session', {
+        body: { bookingId },
+      });
+      if (checkoutError) throw checkoutError;
+      if (typeof data?.checkoutUrl !== 'string' || !data.checkoutUrl.startsWith('https://')) {
+        throw new Error('Stripe no devolvió una URL de pago segura.');
+      }
+      await WebBrowser.openBrowserAsync(data.checkoutUrl);
+      setNotice('Al volver a Klipp, la reserva se actualizará cuando Stripe confirme el pago.');
+      await loadBookings();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos abrir el pago seguro de Stripe.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function confirmService(bookingId: string) {
     setBusyId(bookingId);
     setError(null);
@@ -439,8 +461,24 @@ export function ClientBookingsScreen() {
                   ? 'El pago no fue aprobado y la reserva todavía no está confirmada.'
                   : payment
                     ? 'Todavía no se ha confirmado el pago. La reserva no está confirmada.'
-                    : 'El pago con tarjeta aún no está habilitado. No realices transferencias ni pagos fuera de Klipp.';
-              return <View style={styles.payment}><Text style={styles.paymentTitle}>{paymentTitle}</Text><Text style={styles.body}>{paymentMessage}</Text></View>;
+                    : 'Completa el pago seguro con Stripe para confirmar tu reserva. No realices pagos fuera de Klipp.';
+              const canPayWithStripe = !payment || (payment.provider === 'stripe' && ['pending', 'failed'].includes(payment.status));
+              return (
+                <View style={styles.payment}>
+                  <Text style={styles.paymentTitle}>{paymentTitle}</Text>
+                  <Text style={styles.body}>{paymentMessage}</Text>
+                  {canPayWithStripe && (
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={busyId === booking.id}
+                      onPress={() => void startStripeCheckout(booking.id)}
+                      style={({ pressed }) => [styles.followButton, busyId === booking.id && styles.disabled, pressed && styles.buttonPressed]}
+                    >
+                      <Text style={styles.followButtonText}>{busyId === booking.id ? 'Abriendo Stripe…' : 'Pagar con Stripe'}</Text>
+                    </Pressable>
+                  )}
+                </View>
+              );
             })()}
             {booking.status === 'completed' && <Pressable accessibilityRole="button" disabled={busyId === booking.id} onPress={() => void confirmService(booking.id)} style={[styles.button, busyId === booking.id && styles.disabled]}><Text style={styles.buttonText}>{busyId === booking.id ? 'Confirmando...' : 'Confirmar servicio'}</Text></Pressable>}
             {canReview && (
