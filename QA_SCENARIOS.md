@@ -716,3 +716,15 @@ tokens de sesión, enlaces de confirmación ni coordenadas privadas.
 5. Repetir con un segundo profesional y comprobar que no puede consultar el monedero del primero.
 
 **Resultado esperado:** Las escrituras directas y las funciones internas están denegadas. Solo los RPC autorizados pueden avanzar reservas; el resumen financiero solo devuelve los datos del profesional autenticado.
+
+
+### QA-WAL-09 — Stripe refund and dispute webhooks (release blocker)
+
+**Prioridad:** Bloqueante antes de habilitar retiradas reales.
+
+1. Enviar eventos Stripe firmados `charge.refunded` para reembolso total y parcial.
+2. Enviar `charge.dispute.created`, `charge.dispute.closed` con resultado ganado y perdido.
+3. Repetir eventos, entregarlos fuera de orden y simular retrasos.
+4. Comprobar el asiento del monedero y que no se pueda retirar saldo afectado por una disputa/reembolso pendiente.
+
+**Resultado esperado:** Cada evento verificado se procesa una sola vez. Un reembolso total crea una reversión exacta; un reembolso parcial o disputa abierta bloquea la retirada y requiere conciliación. Si el webhook se ignora o no puede verificarse, el entorno live no puede habilitarse.
