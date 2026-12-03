@@ -235,7 +235,7 @@ export function ProEarningsDashboardScreen() {
             <View key={day.key} style={styles.chartColumn}>
               <Text style={styles.chartAmount}>{day.amount > 0 ? new Intl.NumberFormat('es-DO', { notation: 'compact', maximumFractionDigits: 1 }).format(day.amount) : ''}</Text>
               <View style={styles.barTrack}>
-                <View style={[styles.bar, { height: `${Math.max(day.amount > 0 ? 8 : 2, (day.amount / metrics.maxAmount) * 112)}px` }]} />
+                <View style={[styles.bar, { height: Math.max(day.amount > 0 ? 8 : 2, (day.amount / metrics.maxAmount) * 112) }]} />
               </View>
               <Text style={styles.chartDay}>{day.label}</Text>
             </View>
