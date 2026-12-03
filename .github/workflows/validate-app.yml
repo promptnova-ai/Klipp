@@ -7,6 +7,7 @@ on:
     paths:
       - "app/**"
       - "supabase/functions/**"
+      - "supabase/migrations/**"
       - ".github/workflows/validate-app.yml"
   pull_request:
     branches:
@@ -15,6 +16,7 @@ on:
     paths:
       - "app/**"
       - "supabase/functions/**"
+      - "supabase/migrations/**"
       - ".github/workflows/validate-app.yml"
 
 permissions:
@@ -109,3 +111,9 @@ jobs:
 
       - name: Type-check booking route ETA
         run: deno check supabase/functions/booking-route-eta/index.ts
+
+      - name: Test Stripe signature verification
+        run: deno test supabase/functions/_shared/stripe-signature_test.ts
+
+      - name: Type-check Stripe Checkout and webhook functions
+        run: deno check supabase/functions/stripe-create-checkout-session/index.ts supabase/functions/stripe-webhook/index.ts
