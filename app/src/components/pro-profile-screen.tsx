@@ -8,6 +8,7 @@ import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { CoverageRadiusPicker, type CoverageCoordinate } from '@/components/coverage-radius-picker';
 import { KlippColors } from '@/lib/brand';
+import { KlippAccordion } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import type { ProAvailability, ProProfile, PricingTier, ServiceType, VerificationStatus } from '@/lib/types';
 
@@ -800,7 +801,11 @@ export function ProProfileScreen() {
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <View style={styles.section}><Text style={styles.sectionTitle}>{title}</Text>{children}</View>;
+  return (
+    <KlippAccordion title={title} defaultExpanded>
+      {children}
+    </KlippAccordion>
+  );
 }
 
 function Choice({ selected, label, onPress }: { selected: boolean; label: string; onPress: () => void }) {
