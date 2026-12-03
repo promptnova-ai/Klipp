@@ -327,7 +327,11 @@ export function NotificationsScreen() {
         }
       }
 
-      if (isPro) {
+      if (item.data?.target === 'support') {
+        router.push('/support');
+      } else if (item.data?.target === 'admin-support' && isAdmin) {
+        router.push('/admin');
+      } else if (isPro) {
         if (item.type === 'booking_request' || item.type === 'booking_reassignment_request') {
           router.push('/(pro)');
         } else if (item.booking_id) {
