@@ -86,7 +86,15 @@ BEGIN
     IF v_payment.provider <> 'stripe' THEN
       RAISE EXCEPTION 'booking has an active payment with another provider';
     END IF;
-    IF v_payment.checkout_expires_at IS NOT NULL
+    IF v_payment.amount_dop IS DISTINCT FROM v_booking.price_dop
+       OR v_payment.currency_code IS DISTINCT FROM 'DOP' THEN
+      UPDATE public.payments
+      SET status = 'failed',
+          response_code = 'booking_price_changed',
+          response_message = 'Booking price or currency changed after payment attempt creation',
+          updated_at = clock_timestamp()
+      WHERE id = v_payment.id;
+    ELSIF v_payment.checkout_expires_at IS NOT NULL
        AND v_payment.checkout_expires_at > clock_timestamp() THEN
       RETURN QUERY SELECT v_payment.id, v_payment.amount_dop,
         v_payment.currency_code, v_payment.checkout_expires_at;
@@ -99,6 +107,17 @@ BEGIN
         response_message = 'Stripe Checkout attempt expired before payment confirmation',
         updated_at = clock_timestamp()
     WHERE id = v_payment.id;
+  END IF;
+
+  SELECT * INTO v_payment
+  FROM public.payments
+  WHERE booking_id = p_booking_id
+    AND status IN ('held', 'released')
+  ORDER BY created_at DESC
+  LIMIT 1
+  FOR UPDATE;
+  IF FOUND THEN
+    RAISE EXCEPTION 'booking already has a captured payment; contact support';
   END IF;
 
   INSERT INTO public.payments (
@@ -266,16 +285,27 @@ BEGIN
 
   v_expected_minor := round(v_payment.amount_dop * 100)::bigint;
 
+  IF v_payment.status = 'refunded' THEN
+    UPDATE public.stripe_webhook_events
+    SET processing_status = 'processed',
+        processed_at = clock_timestamp(),
+        last_error = NULL
+    WHERE event_id = p_event_id;
+    RETURN 'payment_already_refunded';
+  END IF;
+
   IF v_payment.status IN ('held', 'released') THEN
     IF v_payment.provider_amount_dop = p_amount_received_minor::numeric / 100
-       AND lower(coalesce(p_currency, '')) = 'dop'
-       AND v_payment.refund_required_at IS NULL THEN
+       AND lower(coalesce(p_currency, '')) = 'dop' THEN
       UPDATE public.stripe_webhook_events
       SET processing_status = 'processed',
           processed_at = clock_timestamp(),
           last_error = NULL
       WHERE event_id = p_event_id;
-      RETURN 'payment_already_confirmed';
+      RETURN CASE WHEN v_payment.refund_required_at IS NULL
+        THEN 'payment_already_confirmed'
+        ELSE 'refund_required'
+      END;
     END IF;
     RAISE EXCEPTION 'Stripe payment is already finalized with a different result';
   END IF;
