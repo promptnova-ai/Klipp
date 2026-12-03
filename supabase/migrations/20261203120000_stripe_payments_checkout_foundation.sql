@@ -99,14 +99,14 @@ BEGIN
       RETURN QUERY SELECT v_payment.id, v_payment.amount_dop,
         v_payment.currency_code, v_payment.checkout_expires_at;
       RETURN;
+    ELSE
+      UPDATE public.payments
+      SET status = 'failed',
+          response_code = 'checkout_expired',
+          response_message = 'Stripe Checkout attempt expired before payment confirmation',
+          updated_at = clock_timestamp()
+      WHERE id = v_payment.id;
     END IF;
-
-    UPDATE public.payments
-    SET status = 'failed',
-        response_code = 'checkout_expired',
-        response_message = 'Stripe Checkout attempt expired before payment confirmation',
-        updated_at = clock_timestamp()
-    WHERE id = v_payment.id;
   END IF;
 
   SELECT * INTO v_payment
