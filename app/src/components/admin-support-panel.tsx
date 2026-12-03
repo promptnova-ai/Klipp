@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -80,6 +80,21 @@ const filters = [
   { label: 'Resueltas', value: 'resolved' },
 ];
 
+const quickReplies = [
+  {
+    label: 'Acuse de recibo',
+    text: 'Hemos recibido tu consulta y la estamos revisando. Te responderemos por este mismo chat cuando tengamos una actualización.',
+  },
+  {
+    label: 'Pedir más información',
+    text: 'Para revisar el caso, indícanos el código de reserva y la hora aproximada del problema. Si adjuntas una captura, oculta antes los datos personales y cualquier dato de tarjeta.',
+  },
+  {
+    label: 'Revisión de pago',
+    text: 'Vamos a comprobar el estado de la operación con el proveedor de pago. Te confirmaremos el resultado cuando exista una respuesta verificada; no consideres una devolución realizada hasta que figure como completada.',
+  },
+];
+
 function statusText(status: string) {
   switch (status) {
     case 'in_review': return 'Atención humana';
@@ -131,6 +146,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const detailRequestRef = useRef(0);
   const selectedConversationId = selected?.conversation_id;
 
   const loadConversations = useCallback(async () => {
@@ -144,6 +160,8 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
   }, [canManage, filter, search]);
 
   const loadDetail = useCallback(async (conversation: ConversationRow) => {
+    const requestId = detailRequestRef.current + 1;
+    detailRequestRef.current = requestId;
     setDetailLoading(true);
     setError(null);
     try {
@@ -163,13 +181,16 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
       if (messageError) throw messageError;
       if (paymentError) throw paymentError;
       if (refundError) throw refundError;
+      if (detailRequestRef.current !== requestId) return;
       setMessages((messageRows ?? []) as MessageRow[]);
       setPayments((paymentRows ?? []) as PaymentRow[]);
       setRefunds((refundRows ?? []) as RefundRow[]);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No pudimos cargar el detalle de la conversación.');
+      if (detailRequestRef.current === requestId) {
+        setError(cause instanceof Error ? cause.message : 'No pudimos cargar el detalle de la conversación.');
+      }
     } finally {
-      setDetailLoading(false);
+      if (detailRequestRef.current === requestId) setDetailLoading(false);
     }
   }, []);
 
@@ -194,7 +215,6 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
 
   useEffect(() => {
     if (!selected) return;
-    void loadDetail(selected);
     const channel = supabase
       .channel(`support-admin-${selected.conversation_id}`)
       .on('postgres_changes', {
@@ -487,7 +507,14 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
             <Text style={styles.sectionTitle}>Bandeja de entrada</Text>
             <ScrollView style={styles.conversationList} nestedScrollEnabled>
               {conversations.length === 0 ? <Text style={styles.empty}>No hay consultas con este filtro.</Text> : conversations.map((item) => (
-                <Pressable key={item.conversation_id} onPress={() => setSelected(item)} style={[styles.conversationCard, selected?.conversation_id === item.conversation_id && styles.conversationCardActive]}>
+                <Pressable
+                  key={item.conversation_id}
+                  onPress={() => {
+                    setSelected(item);
+                    void loadDetail(item);
+                  }}
+                  style={[styles.conversationCard, selected?.conversation_id === item.conversation_id && styles.conversationCardActive]}
+                >
                   <View style={styles.ticketTop}>
                     <Text style={styles.ticketName} numberOfLines={1}>{item.requester_name || item.requester_email || 'Usuario de Klipp'}</Text>
                     <Text style={styles.ticketRole}>{item.requester_role === 'pro' ? 'PRO' : 'CLIENTE'}</Text>
