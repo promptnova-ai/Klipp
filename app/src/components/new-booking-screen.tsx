@@ -9,7 +9,7 @@ import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { LocationPicker } from '@/components/location-picker';
 import { KlippColors } from '@/lib/brand';
-import { KlippAccordion } from '@/components/ui-primitives';
+import { KlippAccordion, KlippChip, KlippChoiceCard, KlippTextField, PrimaryButton, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatDop } from '@/lib/format';
 import type { ProCard, PricingTier, Review, ServiceType } from '@/lib/types';
@@ -689,9 +689,9 @@ export function NewBookingScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <Pressable accessibilityRole="button" onPress={() => router.back()} style={({ pressed }) => [styles.back, pressed && styles.pressed]}><Text style={styles.backText}>‹  Volver</Text></Pressable>
+      <PrimaryButton title="Volver" variant="quiet" onPress={() => router.back()} style={styles.backAction} />
       <BrandScreenHeader eyebrow="RESERVAS" title="Nueva reserva" subtitle="Elige servicio, horario y profesional." />
-      {success && <View style={styles.successBanner}><Text style={styles.successTitle}>{success}</Text><Pressable onPress={() => router.replace('/(client)/bookings')} style={({ pressed }) => pressed && styles.pressed}><Text style={styles.successLink}>Ver mis reservas</Text></Pressable></View>}
+      {success && <SurfaceCard variant="muted" style={styles.successBanner}><Text style={styles.successTitle}>{success}</Text><PrimaryButton title="Ver mis reservas" variant="secondary" onPress={() => router.replace('/(client)/bookings')} /></SurfaceCard>}
       {services.length === 0 && <Text style={styles.empty}>No hay servicios disponibles ahora mismo.</Text>}
 
       <Section title="1. Servicio">
@@ -744,35 +744,28 @@ export function NewBookingScreen() {
         ) : coordinate ? (
           <>
             <LocationPicker coordinate={coordinate} onChange={updateCoordinate} />
-            <Text style={styles.label}>Dirección aproximada</Text>
-            <TextInput
+            <KlippTextField
+              label="Dirección aproximada"
               accessibilityLabel="Dirección aproximada"
               onChangeText={setAddressText}
               placeholder="Calle, barrio y ciudad"
-              placeholderTextColor={KlippColors.muted}
-              style={styles.addressInput}
               value={addressText}
             />
-            <Pressable accessibilityRole="button" onPress={() => void requestCurrentLocation()} style={({ pressed }) => [styles.adjustLocation, pressed && styles.pressed]}>
-              <Text style={styles.adjustLocationText}>Actualizar a mi ubicación actual</Text>
-            </Pressable>
-            <Text style={styles.label}>Indicaciones / Punto de referencia</Text>
-            <TextInput
+            <PrimaryButton title="Actualizar a mi ubicación actual" variant="secondary" onPress={() => void requestCurrentLocation()} />
+            <KlippTextField
+              label="Indicaciones / Punto de referencia"
               accessibilityLabel="Indicaciones / Punto de referencia"
               multiline
               onChangeText={setLandmarkNotes}
               placeholder="Apto 4B, frente al colmado, portón blanco"
-              placeholderTextColor={KlippColors.muted}
-              style={styles.notesInput}
               value={landmarkNotes}
+              inputStyle={{ minHeight: 84, textAlignVertical: 'top' }}
             />
           </>
         ) : (
           <View style={styles.locationPermissionPrompt}>
             <Text style={styles.body}>Para calcular distancias y mostrar profesionales disponibles, Klipp necesita conocer el punto del servicio. Solo solicitaremos tu ubicación cuando tú lo decidas.</Text>
-            <Pressable accessibilityRole="button" onPress={() => void requestCurrentLocation()} style={({ pressed }) => [styles.retryLocation, pressed && styles.pressed]}>
-              <Text style={styles.adjustLocationText}>Usar mi ubicación actual</Text>
-            </Pressable>
+            <PrimaryButton title="Usar mi ubicación actual" variant="secondary" onPress={() => void requestCurrentLocation()} />
           </View>
         )}
         {locationError && <Text accessibilityRole="alert" style={styles.error}>{locationError}</Text>}
@@ -783,16 +776,14 @@ export function NewBookingScreen() {
           {dateOptions.map((option) => {
             const selected = scheduledDate === option.key;
             return (
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
+              <KlippChoiceCard
                 key={option.key}
+                title={option.day}
+                subtitle={`${option.weekday} · ${option.month}`}
+                selected={selected}
                 onPress={() => { resetAppointmentSelection(); setScheduledDate(option.key); }}
-                style={({ pressed }) => [styles.dateOption, selected && styles.dateOptionSelected, pressed && styles.choicePressed]}>
-                <Text style={[styles.dateWeekday, selected && styles.dateTextSelected]}>{option.weekday}</Text>
-                <Text style={[styles.dateDay, selected && styles.dateTextSelected]}>{option.day}</Text>
-                <Text style={[styles.dateMonth, selected && styles.dateTextSelected]}>{option.month}</Text>
-              </Pressable>
+                style={styles.dateOption}
+              />
             );
           })}
         </ScrollView>
@@ -812,15 +803,13 @@ export function NewBookingScreen() {
               const available = availableSlots.includes(slot);
               const selected = scheduledTime === slot;
               return (
-                <Pressable
-                  accessibilityRole="radio"
-                  accessibilityState={{ disabled: !available, selected }}
-                  disabled={!available}
+                <KlippChip
                   key={slot}
+                  label={formatSlotTime(slot)}
+                  selected={selected}
+                  disabled={!available}
                   onPress={() => setScheduledTime(slot)}
-                  style={({ pressed }) => [styles.slotOption, selected && styles.slotOptionSelected, !available && styles.slotUnavailable, pressed && available && styles.choicePressed]}>
-                  <Text style={[styles.slotText, selected && styles.slotTextSelected, !available && styles.slotTextUnavailable]}>{formatSlotTime(slot)}</Text>
-                </Pressable>
+                />
               );
             })}
           </View>
@@ -837,7 +826,7 @@ export function NewBookingScreen() {
         {!selectedOffer && mode === 'manual' && coordinate && loadingPros && <ActivityIndicator color={KlippColors.blueDark} />}
         {!selectedOffer && timing === 'scheduled' && mode === 'manual' && coordinate && scheduledTime && !loadingPros && pros.length === 0 && <Text style={styles.body}>No hay profesionales verificados disponibles en esta zona y horario.</Text>}
         {!selectedOffer && timing === 'scheduled' && mode === 'manual' && pros.map((pro) => (
-          <View key={pro.pro_id} style={[styles.proCard, selectedProId === pro.pro_id && styles.proCardSelected]}>
+          <SurfaceCard key={pro.pro_id} style={[styles.proCard, selectedProId === pro.pro_id && styles.proCardSelected]}>
             <Pressable onPress={() => void showProProfile(pro)} style={({ pressed }) => [styles.proSummary, pressed && styles.choicePressed]}>
               {pro.avatar_url ? <Image source={{ uri: pro.avatar_url }} style={styles.avatar} /> : <View style={styles.avatarFallback}><Text style={styles.avatarInitial}>{pro.full_name?.[0] ?? 'K'}</Text></View>}
               <View style={styles.proMain}>
@@ -874,7 +863,7 @@ export function NewBookingScreen() {
                   </>}
                   <Text style={styles.reviewHeading}>Reseñas recientes</Text>
                   {proReviews.length === 0 ? <Text style={styles.body}>Todavía no hay reseñas.</Text> : proReviews.map((review) => <Text key={review.id} style={styles.reviewText}>★ {review.rating} {review.comment || ''}</Text>)}
-                  <Pressable accessibilityRole="button" onPress={() => setSelectedProId(pro.pro_id)} style={({ pressed }) => [styles.selectPro, pressed && styles.choicePressed]}><Text style={styles.selectProText}>{selectedProId === pro.pro_id ? 'Profesional seleccionado' : 'Elegir este profesional'}</Text></Pressable>
+                  <PrimaryButton title={selectedProId === pro.pro_id ? 'Profesional seleccionado' : 'Elegir este profesional'} variant={selectedProId === pro.pro_id ? 'secondary' : 'primary'} onPress={() => setSelectedProId(pro.pro_id)} />
                 </>}
               </View>
             )}
@@ -885,7 +874,7 @@ export function NewBookingScreen() {
       </Section>
 
       {(selectedTier || selectedOffer || (mode === 'auto' && selectedServiceId)) && coordinate && (timing === 'now' || (scheduledDate && scheduledTime)) && (
-        <View style={styles.summaryCard}>
+        <SurfaceCard style={styles.summaryCard}>
           <View style={styles.summaryHeading}>
             <View>
               <Text style={styles.totalLabel}>RESUMEN DE TU RESERVA</Text>
@@ -918,17 +907,19 @@ export function NewBookingScreen() {
               <Text style={styles.priceLine}>{mode === 'manual' && !selectedOffer && !selectedProId ? 'Elige profesional' : manualPriceLoading ? 'Consultando…' : selectedPrice ? formatDop(selectedPrice) : mode === 'manual' && !selectedOffer ? 'Tarifa no disponible' : formatDop(0)}</Text>
             </View>
           )}
-        </View>
+        </SurfaceCard>
       )}
       {error && <Text accessibilityRole="alert" style={[styles.error, styles.horizontalMargin]}>{error}</Text>}
       {submissionUncertain ? (
-        <Pressable accessibilityRole="button" onPress={() => router.replace('/(client)/bookings')} style={({ pressed }) => [styles.submit, pressed && styles.buttonPressed]}>
-          <Text style={styles.submitText}>Revisar Mis reservas</Text>
-        </Pressable>
+        <PrimaryButton title="Revisar mis reservas" onPress={() => router.replace('/(client)/bookings')} style={styles.submitAction} />
       ) : !success && (
-        <Pressable accessibilityRole="button" disabled={saving || !coordinate || locationLoading} onPress={() => void createBooking()} style={({ pressed }) => [styles.submit, (saving || !coordinate || locationLoading) && styles.disabled, pressed && !saving && styles.buttonPressed]}>
-          {saving ? <ActivityIndicator color={KlippColors.white} /> : <Text style={styles.submitText}>{timing === 'now' ? 'Solicitar ahora' : 'Solicitar servicio'}</Text>}
-        </Pressable>
+        <PrimaryButton
+          title={timing === 'now' ? 'Solicitar ahora' : 'Solicitar servicio'}
+          loading={saving}
+          disabled={saving || !coordinate || locationLoading}
+          onPress={() => void createBooking()}
+          style={styles.submitAction}
+        />
       )}
     </ScrollView>
   );
@@ -943,19 +934,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Choice({ selected, label, secondary, onPress }: { selected: boolean; label: string; secondary?: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [styles.choice, selected && styles.choiceSelected, pressed && styles.choicePressed]}>
-      <View style={styles.choiceCopy}>
-        <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
-        {secondary && <Text style={styles.choiceSecondary}>{secondary}</Text>}
-      </View>
-      <View style={[styles.radio, selected && styles.radioSelected]}>{selected && <View style={styles.radioDot} />}</View>
-    </Pressable>
-  );
+  return <KlippChoiceCard title={label} subtitle={secondary} selected={selected} onPress={onPress} />;
 }
 
 function ModeOption({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="radio" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [styles.modeOption, selected && styles.choiceSelected, pressed && styles.choicePressed]}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>;
+  return <KlippChoiceCard title={label} selected={selected} onPress={onPress} style={{ flex: 1 }} />;
 }
 
 const styles = StyleSheet.create({
@@ -968,6 +951,8 @@ const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 1000, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 52, gap: 24, backgroundColor: KlippColors.canvas },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: KlippColors.canvas },
   back: { alignSelf: 'flex-start', paddingVertical: 8, marginHorizontal: 20, marginTop: 8 },
+  backAction: { alignSelf: 'flex-start', minWidth: 120 },
+  submitAction: { width: '100%', marginHorizontal: 20 },
   pressed: { opacity: 0.88 },
   backText: { color: KlippColors.blueDark, fontSize: 15, fontWeight: '700' },
   title: { color: KlippColors.navy, fontSize: 28, fontWeight: '700' },
@@ -982,7 +967,7 @@ const styles = StyleSheet.create({
   adjustLocationText: { color: KlippColors.blueDark, fontSize: 13, fontWeight: '700' },
   label: { color: KlippColors.slate, fontSize: 13, fontWeight: '700', marginTop: 5 },
   dateList: { gap: 8, paddingVertical: 2 },
-  dateOption: { width: 62, minHeight: 82, alignItems: 'center', justifyContent: 'center', gap: 3, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 15, backgroundColor: KlippColors.white },
+  dateOption: { minWidth: 76, minHeight: 74, paddingHorizontal: 11, alignItems: 'center', justifyContent: 'center' },
   dateOptionSelected: { borderColor: KlippColors.navy, backgroundColor: KlippColors.navy },
   dateWeekday: { color: KlippColors.muted, fontSize: 11, fontWeight: '600', textTransform: 'capitalize' },
   dateDay: { color: KlippColors.navy, fontSize: 19, fontWeight: '700' },
