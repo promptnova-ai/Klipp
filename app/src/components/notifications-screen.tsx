@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors, RoleThemes } from '@/lib/brand';
-import { KlippAccordion } from '@/components/ui-primitives';
+import { KlippAccordion, KlippSwitchRow, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { KlippMark } from '@/components/klipp-mark';
 import { supabase } from '../../lib/supabase';
 import {
@@ -364,14 +364,15 @@ export function NotificationsScreen() {
         </View>
 
         {unreadCount > 0 && (
-          <Pressable
-            accessibilityRole="button"
+          <PrimaryButton
+            title={busy ? 'Actualizando…' : 'Marcar todas como leídas'}
+            loading={busy}
             disabled={busy}
+            variant="secondary"
+            accentColor={roleTheme.accentStrong}
             onPress={() => void markAllRead()}
-            style={({ pressed }) => [styles.markAllButton, { backgroundColor: roleTheme.accentSoft }, (busy || pressed) && styles.pressed]}>
-            {busy ? <ActivityIndicator color={roleTheme.accentStrong} size="small" /> : null}
-            <Text style={[styles.markAllText, { color: roleTheme.accentStrong }]}>{busy ? 'Actualizando…' : 'Marcar todas como leídas'}</Text>
-          </Pressable>
+            style={styles.markAllButton}
+          />
         )}
 
         <KlippAccordion
@@ -384,38 +385,28 @@ export function NotificationsScreen() {
             const pushKey = eventType + ':push_enabled';
             const rowSaving = Boolean(savingPreferences[inAppKey] || savingPreferences[pushKey]);
             return (
-              <View key={eventType} style={styles.preferenceRow}>
+              <SurfaceCard key={eventType} variant="outlined" style={styles.preferenceCard}>
                 <View style={styles.preferenceCopy}>
                   <Text style={styles.preferenceLabel}>{title}</Text>
                   <Text style={styles.preferenceDescription}>{description}</Text>
                 </View>
-                <View style={styles.preferenceControls}>
-                  <View style={styles.preferenceChannel}>
-                    <View style={styles.preferenceChannelCopy}>
-                      <Text style={styles.preferenceChannelLabel}>En la app</Text>
-                      <Switch
-                        accessibilityLabel={title + ': avisos en la app'}
-                        disabled={rowSaving}
-                        value={preferences[eventType].in_app_enabled}
-                        onValueChange={(value) => void updatePreference(eventType, 'in_app_enabled', value)}
-                        trackColor={{ true: roleTheme.accent }}
-                      />
-                    </View>
-                  </View>
-                  <View style={styles.preferenceChannel}>
-                    <View style={styles.preferenceChannelCopy}>
-                      <Text style={styles.preferenceChannelLabel}>Push</Text>
-                      <Switch
-                        accessibilityLabel={title + ': avisos push'}
-                        disabled={rowSaving || Platform.OS === 'web'}
-                        value={preferences[eventType].push_enabled}
-                        onValueChange={(value) => void updatePreference(eventType, 'push_enabled', value)}
-                        trackColor={{ true: roleTheme.accent }}
-                      />
-                    </View>
-                  </View>
-                </View>
-              </View>
+                <KlippSwitchRow
+                  title="En la app"
+                  description="Recibir este aviso en el centro de notificaciones."
+                  value={preferences[eventType].in_app_enabled}
+                  disabled={rowSaving}
+                  accentColor={roleTheme.accentStrong}
+                  onValueChange={(value) => void updatePreference(eventType, 'in_app_enabled', value)}
+                />
+                <KlippSwitchRow
+                  title="Notificación push"
+                  description={Platform.OS === 'web' ? 'Disponible en la aplicación móvil.' : 'Aviso en tu dispositivo.'}
+                  value={preferences[eventType].push_enabled}
+                  disabled={rowSaving || Platform.OS === 'web'}
+                  accentColor={roleTheme.accentStrong}
+                  onValueChange={(value) => void updatePreference(eventType, 'push_enabled', value)}
+                />
+              </SurfaceCard>
             );
           })}
           {Platform.OS === 'web' && (
@@ -425,7 +416,7 @@ export function NotificationsScreen() {
         </KlippAccordion>
 
         {Platform.OS !== 'web' && (
-          <View style={styles.pushCard}>
+          <SurfaceCard variant="outlined" style={styles.pushCard}>
             <View style={styles.pushHeader}>
               <View style={[styles.pushIcon, { backgroundColor: roleTheme.accentSoft }]}>
                 <SymbolView name={{ ios: 'iphone.gen3.radiowaves.left.and.right', android: 'smartphone', web: 'smartphone' }} tintColor={roleTheme.accentStrong} size={21} />
@@ -435,37 +426,30 @@ export function NotificationsScreen() {
                 <Text style={styles.preferencesHint}>{pushStatusText}</Text>
               </View>
               {pushStatus === 'registered' && (
-                <View style={[styles.deviceStatus, { backgroundColor: roleTheme.accentSoft }]}>
-                  <Text style={[styles.deviceStatusText, { color: roleTheme.accentStrong }]}>ACTIVO</Text>
-                </View>
+                <StatusPill label="ACTIVO" tone={isPro ? 'pro' : 'info'} />
               )}
             </View>
             <View style={styles.pushActions}>
-              <Pressable
-                accessibilityRole="button"
+              <PrimaryButton
+                title={pushBusy ? 'Guardando…' : pushStatus === 'registered' ? 'Actualizar registro' : 'Activar notificaciones'}
+                loading={pushBusy}
                 disabled={pushBusy || pushStatus === 'checking'}
+                accentColor={roleTheme.accentStrong}
                 onPress={() => void registerPushDevice()}
-                style={({ pressed }) => [
-                  styles.pushButton,
-                  { backgroundColor: roleTheme.accentStrong },
-                  (pushBusy || pushStatus === 'checking' || pressed) && styles.pressed,
-                ]}>
-                {pushBusy ? <ActivityIndicator color={KlippColors.white} size="small" /> : null}
-                <Text style={styles.pushButtonText}>
-                  {pushBusy ? 'Guardando…' : pushStatus === 'registered' ? 'Actualizar registro' : 'Activar notificaciones'}
-                </Text>
-              </Pressable>
+                style={{ flex: 1 }}
+              />
               {pushStatus === 'registered' && (
-                <Pressable
-                  accessibilityRole="button"
+                <PrimaryButton
+                  title="Desactivar en este dispositivo"
+                  variant="quiet"
                   disabled={pushBusy}
+                  accentColor={roleTheme.accentStrong}
                   onPress={() => void unregisterCurrentDevice()}
-                  style={({ pressed }) => [styles.removePushButton, pressed && styles.pressed]}>
-                  <Text style={styles.removePushText}>Desactivar en este dispositivo</Text>
-                </Pressable>
+                  style={{ flex: 1 }}
+                />
               )}
             </View>
-          </View>
+          </SurfaceCard>
         )}
 
         {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
@@ -548,6 +532,7 @@ const styles = StyleSheet.create({
   sectionIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   preferencesTitle: { color: KlippColors.navy, fontSize: 14, fontWeight: '900' },
   preferencesHint: { color: KlippColors.muted, fontSize: 12, lineHeight: 18 },
+  preferenceCard: { gap: 12 },
   preferenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingTop: 15, borderTopWidth: 1, borderTopColor: KlippColors.border },
   preferenceCopy: { flex: 1, gap: 4 },
   preferenceLabel: { color: KlippColors.navy, fontSize: 13, fontWeight: '900' },
