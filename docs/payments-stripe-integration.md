@@ -62,3 +62,7 @@ The database payment status `held` is Klipp's internal accounting state only. It
 Stripe's current self-serve Connect cross-border payout documentation allows platform countries in the US, UK, EEA, Canada or Switzerland to pay connected accounts in those same regions. Dominican Republic is outside those regions, so Spain-to-Dominican-Republic Connect payouts are not a self-serve supported route. Stripe says to contact Sales for alternatives. Its Spanish Global Payouts page currently says the product is not available in Spain. The payout route is therefore a launch blocker unless Stripe Sales approves an alternative or Klipp adopts a separate compliant local payout partner.
 
 The production migration and webhook also require `booking_requests.status = 'accepted'` and `bookings.accepted_at IS NOT NULL`; a legacy booking row marked `awaiting_payment` without an accepted professional cannot be charged.
+
+
+## Release of professional earnings
+The current production database has a `payouts` ledger table, but the inspected production lifecycle does not automatically release a payment or create/settle a professional payout when a booking is confirmed. This PR intentionally does not invent a payout mechanism. Before live marketplace launch, add a payout ledger workflow with finance.reconcile authorization, reconciliation reports, payout references, idempotency, failure/reversal handling and an auditable admin action; connect it only to a payout rail that is approved for the Spanish company and Dominican recipients.
