@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SymbolView } from 'expo-symbols';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { KlippColors } from '@/lib/brand';
-import { KlippBottomSheet, KlippTextField, PrimaryButton } from '@/components/ui-primitives';
+import { EmptyState, KlippBottomSheet, KlippChip, KlippTextField, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
 import type { Booking, BookingStatus, ProCard, Review } from '@/lib/types';
@@ -305,7 +305,7 @@ export function ClientBookingsScreen() {
       <BrandScreenHeader eyebrow="SERVICIOS" title="Mis reservas" subtitle="Consulta el estado de tus servicios." />
       {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-      {!error && bookings.length === 0 && <View style={styles.empty}><Text style={styles.cardTitle}>Todavía no tienes reservas</Text><Text style={styles.body}>Cuando solicites un servicio, podrás seguirlo aquí.</Text></View>}
+      {!error && bookings.length === 0 && <EmptyState title="Todavía no tienes reservas" description="Cuando solicites un servicio, podrás seguirlo aquí." />}
       {bookings.map((booking) => {
         const pro = booking.pro_id ? pros[booking.pro_id] : undefined;
         const review = reviews[booking.id];
@@ -337,7 +337,7 @@ export function ClientBookingsScreen() {
             ? styles.statusDotNeutral
             : styles.statusDotActive;
         return (
-          <View key={booking.id} style={styles.card}>
+          <SurfaceCard key={booking.id} style={styles.card}>
             <View style={styles.cardHeader}>
               <View style={styles.serviceHeading}>
                 <View style={styles.serviceIcon}>
@@ -348,10 +348,10 @@ export function ClientBookingsScreen() {
                   <Text style={styles.tier}>{booking.pricing_tiers?.label ?? `${booking.est_minutes} min`}</Text>
                 </View>
               </View>
-              <View style={[styles.statusPill, statusPillTone]}>
-                <View style={[styles.statusDot, statusDotTone]} />
-                <Text style={[styles.status, statusTextTone]}>{statusLabel}</Text>
-              </View>
+              <StatusPill
+                label={statusLabel}
+                tone={['completed', 'confirmed'].includes(booking.status) ? 'success' : ['cancelled', 'disputed', 'expired'].includes(booking.status) ? 'neutral' : searching ? 'warning' : 'info'}
+              />
             </View>
             <View style={styles.cardDivider} />
             <View style={styles.detailRow}>
@@ -385,13 +385,9 @@ export function ClientBookingsScreen() {
                     <Text style={styles.tier}>★ {Number(pro.rating_avg).toFixed(1)} · {pro.transport_type || 'En camino'}</Text>
                   </View>
                 </View>}
-                <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/tracking', params: { bookingId: booking.id } })} style={({ pressed }) => [styles.followButton, pressed && styles.buttonPressed]}>
-                  <Text style={styles.followButtonText}>Ver seguimiento en vivo</Text>
-                </Pressable>
+                <PrimaryButton title="Ver seguimiento en vivo" onPress={() => router.push({ pathname: '/tracking', params: { bookingId: booking.id } })} />
                 <View style={styles.contactActions}>
-                  <Pressable accessibilityRole="button" onPress={() => void toggleChat(booking.id)} style={({ pressed }) => [styles.contactButton, styles.messageButton, pressed && styles.buttonPressed]}>
-                    <Text style={styles.contactButtonText}>{openChatId === booking.id ? 'Cerrar chat' : 'Abrir chat en Klipp'}</Text>
-                  </Pressable>
+                  <PrimaryButton title={openChatId === booking.id ? 'Cerrar chat' : 'Abrir chat en Klipp'} variant="secondary" onPress={() => void toggleChat(booking.id)} />
                 </View>
                 <Text style={styles.body}>Toda la comunicación se realiza dentro de Klipp. No necesitas compartir tu número de teléfono.</Text>
 
@@ -423,19 +419,28 @@ export function ClientBookingsScreen() {
                     : 'El pago con tarjeta aún no está habilitado. No realices transferencias ni pagos fuera de Klipp.';
               return <View style={styles.payment}><Text style={styles.paymentTitle}>{paymentTitle}</Text><Text style={styles.body}>{paymentMessage}</Text></View>;
             })()}
-            {booking.status === 'completed' && <Pressable accessibilityRole="button" disabled={busyId === booking.id} onPress={() => void confirmService(booking.id)} style={[styles.button, busyId === booking.id && styles.disabled]}><Text style={styles.buttonText}>{busyId === booking.id ? 'Confirmando...' : 'Confirmar servicio'}</Text></Pressable>}
+            {booking.status === 'completed' && <PrimaryButton title={busyId === booking.id ? 'Confirmando…' : 'Confirmar servicio'} loading={busyId === booking.id} disabled={busyId === booking.id} onPress={() => void confirmService(booking.id)} />}
             {canReview && (
               <View style={styles.reviewForm}>
                 <Text style={styles.reviewTitle}>¿Cómo fue el servicio?</Text>
                 <View style={styles.ratingRow}>
-                  {[1, 2, 3, 4, 5].map((rating) => <Pressable accessibilityRole="radio" accessibilityState={{ selected: (ratings[booking.id] ?? 5) === rating }} key={rating} onPress={() => setRatings((current) => ({ ...current, [booking.id]: rating }))} style={styles.star}><Text style={styles.starText}>{(ratings[booking.id] ?? 5) >= rating ? '★' : '☆'}</Text></Pressable>)}
+                  {[1, 2, 3, 4, 5].map((rating) => (
+                    <KlippChip
+                      key={rating}
+                      label={`${rating} ★`}
+                      selected={(ratings[booking.id] ?? 5) === rating}
+                      accentColor={KlippColors.blueDark}
+                      accentSoftColor={KlippColors.surfaceBlue}
+                      onPress={() => setRatings((current) => ({ ...current, [booking.id]: rating }))}
+                    />
+                  ))}
                 </View>
-                <TextInput multiline onChangeText={(value) => setComments((current) => ({ ...current, [booking.id]: value }))} placeholder="Comentario (opcional)" placeholderTextColor={KlippColors.hint} style={styles.commentInput} value={comments[booking.id] ?? ''} />
-                <Pressable accessibilityRole="button" disabled={busyId === booking.id} onPress={() => void submitReview(booking)} style={styles.reviewButton}><Text style={styles.buttonText}>Enviar reseña</Text></Pressable>
+                <KlippTextField label="Comentario (opcional)" multiline onChangeText={(value) => setComments((current) => ({ ...current, [booking.id]: value }))} placeholder="Cuéntanos cómo fue tu experiencia" value={comments[booking.id] ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
+                <PrimaryButton title="Enviar reseña" disabled={busyId === booking.id} loading={busyId === booking.id} onPress={() => void submitReview(booking)} />
               </View>
             )}
             {review && <Text style={styles.reviewDone}>Tu reseña: {'★'.repeat(review.rating)} {review.comment ?? ''}</Text>}
-          </View>
+          </SurfaceCard>
         );
       })}
       <KlippBottomSheet
