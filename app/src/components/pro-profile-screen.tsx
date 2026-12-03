@@ -540,7 +540,7 @@ export function ProProfileScreen() {
 
   function toggleService(serviceId: number) {
     setSelectedServices((current) => {
-      if (current.includes(serviceId)) return [];
+      if (current.includes(serviceId)) return current;
       setServiceDetails((details) => ({ ...details, [serviceId]: details[serviceId] ?? {} }));
       return [serviceId];
     });
