@@ -281,14 +281,15 @@ export function SupportScreen() {
     }
   }, []);
 
-  function startNewConversation() {
-    setConversation(null);
-    setMessages([]);
-    setSelectedBookingId(null);
-    setViewingHistory(false);
-    setDraft('');
+  async function returnToHelpCenter() {
     setError(null);
-    setNotice(null);
+    try {
+      applyConversationSnapshot(await loadConversation());
+      setDraft('');
+      setNotice(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos volver al Centro de ayuda.');
+    }
   }
 
   async function requestHuman() {
@@ -493,8 +494,8 @@ export function SupportScreen() {
       {viewingHistory && (
         <View style={styles.readOnlyNotice}>
           <Text style={styles.readOnlyText}>Esta consulta está cerrada y se muestra solo como historial.</Text>
-          <Pressable accessibilityRole="button" onPress={startNewConversation} style={styles.newConversationButton}>
-            <Text style={[styles.newConversationText, { color: theme.accentStrong }]}>Nueva consulta</Text>
+          <Pressable accessibilityRole="button" onPress={() => void returnToHelpCenter()} style={styles.newConversationButton}>
+            <Text style={[styles.newConversationText, { color: theme.accentStrong }]} >Volver al Centro de ayuda</Text>
           </Pressable>
         </View>
       )}
