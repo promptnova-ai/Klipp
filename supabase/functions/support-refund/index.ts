@@ -14,10 +14,11 @@ function json(body: unknown, status = 200) {
   });
 }
 
-async function stripeRequest(path: string, key: string, accountId?: string, body?: URLSearchParams) {
+async function stripeRequest(path: string, key: string, accountId?: string, body?: URLSearchParams, idempotencyKey?: string) {
   const headers: Record<string, string> = { Authorization: `Bearer ${key}` };
   if (accountId) headers["Stripe-Account"] = accountId;
   if (body) headers["Content-Type"] = "application/x-www-form-urlencoded";
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   return await fetch(`https://api.stripe.com/v1/${path}`, {
     method: body ? "POST" : "GET",
     headers,
@@ -69,6 +70,12 @@ Deno.serve(async (req) => {
     if (operationError) throw operationError;
     if (!operation) return json({ error: "Refund operation not found" }, 404);
     if (operation.status === "succeeded") return json({ success: true, status: "succeeded", idempotent: true });
+    if (operation.status === "processing" && !operation.provider_refund_id) {
+      const updatedAt = Date.parse(operation.updated_at ?? operation.created_at);
+      if (Number.isFinite(updatedAt) && Date.now() - updatedAt > 22 * 60 * 60 * 1000) {
+        return json({ error: "The original Stripe request may still have completed. Manual reconciliation is required before retrying.", status: "processing" }, 409);
+      }
+    }
     if (["failed", "rejected"].includes(operation.status)) {
       return json({ error: "This refund operation is closed. Review the provider response and create a new operation if appropriate.", status: operation.status }, 409);
     }
@@ -144,7 +151,7 @@ Deno.serve(async (req) => {
 
       let createResponse: Response;
       try {
-        createResponse = await stripeRequest("refunds", stripeKey, accountId, form);
+        createResponse = await stripeRequest("refunds", stripeKey, accountId, form, operation.idempotency_key);
       } catch (networkError) {
         // Keep processing: the idempotency key lets the next attempt safely reconcile an uncertain request.
         console.error("Stripe refund request outcome is unknown", networkError);
