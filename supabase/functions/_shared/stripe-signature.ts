@@ -27,9 +27,17 @@ export async function verifyStripeSignature(
   if (!Number.isSafeInteger(timestamp) || signatures.length === 0) return false;
   if (Math.abs(nowSeconds - timestamp) > SIGNATURE_TOLERANCE_SECONDS) return false;
 
+  const encodedSecret = secret.startsWith("whsec_") ? secret.slice(6) : secret;
+  let secretBytes: Uint8Array;
+  try {
+    const binarySecret = atob(encodedSecret);
+    secretBytes = Uint8Array.from(binarySecret, (character) => character.charCodeAt(0));
+  } catch {
+    return false;
+  }
   const key = await crypto.subtle.importKey(
     "raw",
-    encoder.encode(secret),
+    secretBytes,
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
