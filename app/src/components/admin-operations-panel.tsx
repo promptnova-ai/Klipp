@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, StyleSheet, Text, View } from 'react-native';
 
-import { KlippColors } from '@/lib/brand';
-import { KlippAccordion, KlippSegmentedControl } from '@/components/ui-primitives';
+import { KlippColors, RoleThemes } from '@/lib/brand';
+import { KlippAccordion, KlippSegmentedControl, KlippTextField, MotionPressable, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { AdminOperationsMap } from '@/components/admin-operations-map';
 import { supabase } from '../../lib/supabase';
 
@@ -322,10 +322,10 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
           title={`Orden #${selectedBooking.booking_id.slice(0, 8)}`}
           subtitle={`${selectedBooking.service_name || 'Servicio Klipp'} · ${statusNames[selectedBooking.status] ?? selectedBooking.status}`}
           defaultExpanded>
-          <View style={styles.detailCard}>
+          <SurfaceCard style={styles.detailCard}>
           <View style={styles.headerRow}>
             <Text style={styles.sectionTitle}>Detalle operativo</Text>
-            <Pressable accessibilityRole="button" onPress={() => { setSelectedId(null); setTimeline([]); }}><Text style={styles.link}>Cerrar</Text></Pressable>
+            <PrimaryButton title="Cerrar detalle" variant="quiet" accentColor={RoleThemes.admin.accentStrong} onPress={() => { setSelectedId(null); setTimeline([]); }} />
           </View>
           <Text style={styles.body}>Cliente: {selectedBooking.client_name || 'Sin nombre'} · Profesional: {selectedBooking.professional_name || 'Sin asignar'}</Text>
           <Text style={styles.body}>Servicio: {selectedBooking.service_name || 'Servicio Klipp'} · DOP {Number(selectedBooking.price_dop).toLocaleString('es-DO')}</Text>
@@ -344,9 +344,7 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
               <Text style={styles.locationTitle}>ETA por carretera</Text>
               {routeEta ? <Text style={styles.etaValue}>~{routeEta.etaMinutes} min · {(routeEta.distanceMeters / 1000).toFixed(1)} km</Text> : <Text style={styles.body}>Calcula el tiempo estimado con tráfico cuando la ubicación GPS tenga menos de 2 minutos.</Text>}
               {etaError && <Text style={styles.warning}>{etaError}</Text>}
-              <Pressable accessibilityRole="button" disabled={etaLoading} onPress={() => void calculateEta(selectedBooking.booking_id)} style={styles.etaButton}>
-                <Text style={styles.refreshText}>{etaLoading ? 'Calculando…' : 'Calcular ETA actualizado'}</Text>
-              </Pressable>
+              <PrimaryButton title={etaLoading ? 'Calculando…' : 'Calcular ETA actualizado'} loading={etaLoading} disabled={etaLoading} accentColor={RoleThemes.admin.accentStrong} onPress={() => void calculateEta(selectedBooking.booking_id)} />
             </View>
           )}
           {selectedBooking.pro_latitude !== null && selectedBooking.pro_longitude !== null ? (
@@ -354,25 +352,16 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
               <Text style={styles.locationTitle}>Última ubicación GPS del profesional</Text>
               <Text style={styles.body}>{selectedBooking.pro_latitude.toFixed(5)}, {selectedBooking.pro_longitude.toFixed(5)}</Text>
               <Text style={styles.caption}>Actualizada: {dateLabel(selectedBooking.pro_location_updated_at)}</Text>
-              <Pressable accessibilityRole="button" onPress={() => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${selectedBooking.pro_latitude},${selectedBooking.pro_longitude}`)}><Text style={styles.link}>Abrir ubicación en mapa</Text></Pressable>
+              <PrimaryButton title="Abrir ubicación en mapa" variant="secondary" accentColor={RoleThemes.admin.accentStrong} onPress={() => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${selectedBooking.pro_latitude},${selectedBooking.pro_longitude}`)} />
             </View>
           ) : <Text style={styles.caption}>Todavía no hay ubicación GPS registrada para esta reserva.</Text>}
           {canManage && selectedBooking.status === 'requested' && selectedBooking.pro_id === null && (
             <View style={styles.interventionBox}>
               <Text style={styles.locationTitle}>Intervención administrativa</Text>
               <Text style={styles.body}>Esta solicitud todavía no tiene profesional asignado. Puedes enviar una oferta a un profesional elegible; deberá aceptarla desde su aplicación.</Text>
-              <TextInput
-                value={interventionReason}
-                onChangeText={setInterventionReason}
-                placeholder="Motivo de la intervención (mínimo 5 caracteres)"
-                multiline
-                style={styles.reasonInput}
-                accessibilityLabel="Motivo de la intervención administrativa"
-              />
+              <KlippTextField label="Motivo de la intervención administrativa" value={interventionReason} onChangeText={setInterventionReason} placeholder="Motivo de la intervención (mínimo 5 caracteres)" multiline inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
               {interventionError && <Text accessibilityRole="alert" style={styles.error}>{interventionError}</Text>}
-              <Pressable accessibilityRole="button" disabled={candidateLoading || interventionBusy} onPress={() => void loadCandidates(selectedBooking.booking_id)} style={styles.etaButton}>
-                <Text style={styles.refreshText}>{candidateLoading ? 'Buscando…' : 'Buscar profesionales elegibles'}</Text>
-              </Pressable>
+              <PrimaryButton title={candidateLoading ? 'Buscando…' : 'Buscar profesionales elegibles'} loading={candidateLoading} disabled={candidateLoading || interventionBusy} accentColor={RoleThemes.admin.accentStrong} onPress={() => void loadCandidates(selectedBooking.booking_id)} />
               {candidates.map((candidate) => (
                 <View key={candidate.pro_id} style={styles.candidateRow}>
                   <View style={styles.grow}>
@@ -384,15 +373,11 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
                     </Text>
                     <Text style={styles.caption}>{candidate.is_online ? 'Conectado ahora' : 'Disponible según agenda'}</Text>
                   </View>
-                  <Pressable accessibilityRole="button" disabled={interventionBusy || interventionReason.trim().length < 5} onPress={() => void dispatchToProfessional(selectedBooking.booking_id, candidate.pro_id)} style={[styles.dispatchButton, (interventionBusy || interventionReason.trim().length < 5) && styles.disabled]}>
-                    <Text style={styles.refreshText}>{interventionBusy ? 'Enviando…' : 'Enviar solicitud'}</Text>
-                  </Pressable>
+                  <PrimaryButton title={interventionBusy ? 'Enviando…' : 'Enviar solicitud'} loading={interventionBusy} disabled={interventionBusy || interventionReason.trim().length < 5} accentColor={RoleThemes.admin.accentStrong} onPress={() => void dispatchToProfessional(selectedBooking.booking_id, candidate.pro_id)} />
                 </View>
               ))}
               {!candidateLoading && candidatesLoaded && candidates.length === 0 && <Text style={styles.caption}>No hay profesionales elegibles para esta reserva en este momento.</Text>}
-              <Pressable accessibilityRole="button" disabled={interventionBusy || interventionReason.trim().length < 5} onPress={() => cancelUnassignedBooking(selectedBooking.booking_id)} style={[styles.cancelButton, (interventionBusy || interventionReason.trim().length < 5) && styles.disabled]}>
-                <Text style={styles.cancelButtonText}>{interventionBusy ? 'Procesando…' : 'Cancelar solicitud sin asignar'}</Text>
-              </Pressable>
+              <PrimaryButton title={interventionBusy ? 'Procesando…' : 'Cancelar solicitud sin asignar'} disabled={interventionBusy || interventionReason.trim().length < 5} variant="danger" onPress={() => cancelUnassignedBooking(selectedBooking.booking_id)} />
               <Text style={styles.caption}>Por seguridad, esta herramienta no cancela reservas con pagos retenidos ni reasigna servicios ya aceptados o en curso.</Text>
             </View>
           )}
@@ -401,19 +386,10 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
               <Text style={styles.locationTitle}>Reasignar profesional</Text>
               <Text style={styles.body}>Profesional actual: {selectedBooking.professional_name || 'Asignado'}. La reserva solo cambiará cuando el sustituto acepte. Mientras tanto, el profesional actual no podrá avanzar el servicio.</Text>
               <Text style={styles.body}>El pago permanece ligado a la reserva. Klipp solo cambia el destinatario de un pago al profesional si el payout sigue pendiente.</Text>
-              <TextInput
-                value={reassignmentReason}
-                onChangeText={setReassignmentReason}
-                placeholder="Motivo de la sustitución (mínimo 5 caracteres)"
-                multiline
-                style={styles.reasonInput}
-                accessibilityLabel="Motivo de la reasignación administrativa"
-              />
+              <KlippTextField label="Motivo de la reasignación administrativa" value={reassignmentReason} onChangeText={setReassignmentReason} placeholder="Motivo de la sustitución (mínimo 5 caracteres)" multiline inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
               {reassignmentError && <Text accessibilityRole="alert" style={styles.error}>{reassignmentError}</Text>}
               {reassignmentNotice && <Text style={styles.reassignmentSuccess}>{reassignmentNotice}</Text>}
-              <Pressable accessibilityRole="button" disabled={reassignmentCandidateLoading || reassignmentBusy} onPress={() => void loadReassignmentCandidates(selectedBooking.booking_id)} style={styles.etaButton}>
-                <Text style={styles.refreshText}>{reassignmentCandidateLoading ? 'Buscando…' : 'Buscar sustitutos elegibles'}</Text>
-              </Pressable>
+              <PrimaryButton title={reassignmentCandidateLoading ? 'Buscando…' : 'Buscar sustitutos elegibles'} loading={reassignmentCandidateLoading} disabled={reassignmentCandidateLoading || reassignmentBusy} accentColor={RoleThemes.admin.accentStrong} onPress={() => void loadReassignmentCandidates(selectedBooking.booking_id)} />
               {reassignmentCandidates.map((candidate) => (
                 <View key={candidate.pro_id} style={styles.candidateRow}>
                   <View style={styles.grow}>
@@ -425,9 +401,7 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
                     </Text>
                     <Text style={styles.caption}>{candidate.is_online ? 'Conectado ahora' : 'Disponible según agenda'}</Text>
                   </View>
-                  <Pressable accessibilityRole="button" disabled={reassignmentBusy || reassignmentReason.trim().length < 5} onPress={() => void requestBookingReassignment(selectedBooking.booking_id, candidate.pro_id)} style={[styles.dispatchButton, (reassignmentBusy || reassignmentReason.trim().length < 5) && styles.disabled]}>
-                    <Text style={styles.refreshText}>{reassignmentBusy ? 'Enviando…' : 'Solicitar sustitución'}</Text>
-                  </Pressable>
+                  <PrimaryButton title={reassignmentBusy ? 'Enviando…' : 'Solicitar sustitución'} loading={reassignmentBusy} disabled={reassignmentBusy || reassignmentReason.trim().length < 5} accentColor={RoleThemes.admin.accentStrong} onPress={() => void requestBookingReassignment(selectedBooking.booking_id, candidate.pro_id)} />
                 </View>
               ))}
               {!reassignmentCandidateLoading && reassignmentCandidatesLoaded && reassignmentCandidates.length === 0 && <Text style={styles.caption}>No hay sustitutos elegibles en este momento.</Text>}
@@ -440,7 +414,7 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
               <Text style={styles.caption}>{dateLabel(event.occurred_at)} · {event.actor_name || 'Sistema'}</Text>
             </View>
           ))}
-          </View>
+          </SurfaceCard>
         </KlippAccordion>
       )}
 
@@ -448,7 +422,7 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
         const reason = attentionReason(booking);
         const locationAge = minutesSince(booking.pro_location_updated_at);
         return (
-          <Pressable key={booking.booking_id} accessibilityRole="button" onPress={() => void openTimeline(booking.booking_id)} style={styles.bookingCard}>
+          <MotionPressable key={booking.booking_id} accessibilityRole="button" accessibilityLabel={`Abrir orden ${booking.booking_id.slice(0, 8)}`} onPress={() => void openTimeline(booking.booking_id)} style={styles.bookingCard}>
             <View style={styles.headerRow}>
               <Text style={styles.bookingTitle}>#{booking.booking_id.slice(0, 8)} · {booking.service_name || 'Servicio Klipp'}</Text>
               <Text style={styles.status}>{statusNames[booking.status] ?? booking.status}</Text>
@@ -460,7 +434,7 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
               {reason ? <Text style={styles.warning}>{reason}</Text> : <Text style={styles.ok}>Sin alertas detectadas</Text>}
             </View>
             <Text style={styles.link}>Ver detalle e historial →</Text>
-          </Pressable>
+          </MotionPressable>
         );
       })}
     </View>
