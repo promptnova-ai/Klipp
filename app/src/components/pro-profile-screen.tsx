@@ -108,9 +108,13 @@ export function ProProfileScreen() {
   const [uploadingPortfolio, setUploadingPortfolio] = useState(false);
 
   const loadProfile = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
+    try {
     const [profileResult, accountProfileResult, availabilityResult, catalogResult, offeredResult, equipmentResult, portfolioResult, tiersResult] = await Promise.all([
       supabase.from('pro_profiles').select('*').eq('user_id', userId).single(),
       supabase.from('profiles').select('phone').eq('id', userId).single(),
@@ -184,7 +188,11 @@ export function ProProfileScreen() {
     setEquipmentByService(Object.fromEntries(services.map((service) => [service.id, equipment.filter((item) => item.service_type_id === service.id)])));
     setSelectedServices(configuredServices.map((service) => service.service_type_id).slice(0, 1));
     setServiceDetails(Object.fromEntries(configuredServices.map((service) => [service.service_type_id, service.details ?? {}])));
-    setLoading(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar tu perfil profesional. Comprueba tu conexión.');
+    } finally {
+      setLoading(false);
+    }
   }, [userId]);
 
   useEffect(() => {
@@ -196,14 +204,19 @@ export function ProProfileScreen() {
     setSaving(true);
     setError(null);
     setNotice(null);
-    const { data, error: policyError } = await supabase.rpc('confirm_pro_equipment_policy');
-    if (policyError) {
-      setError(policyError.message);
-    } else {
-      setProProfile({ ...proProfile, equipment_policy_accepted_at: data as string });
-      setNotice('Compromiso de equipamiento confirmado. Ya puedes recibir solicitudes si cumples los demás requisitos.');
+    try {
+      const { data, error: policyError } = await supabase.rpc('confirm_pro_equipment_policy');
+      if (policyError) {
+        setError(policyError.message);
+      } else {
+        setProProfile({ ...proProfile, equipment_policy_accepted_at: data as string });
+        setNotice('Compromiso de equipamiento confirmado. Ya puedes recibir solicitudes si cumples los demás requisitos.');
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos guardar la confirmación del compromiso.');
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   async function uploadVerificationDocument() {
@@ -385,6 +398,7 @@ export function ProProfileScreen() {
     setSaving(true);
     setError(null);
     setNotice(null);
+    try {
     const { error: updateError } = await supabase
       .from('pro_profiles')
       .update({ bio: bio.trim() || null, years_experience: parsedYears, transport_type: transportType.trim() || null })
@@ -520,7 +534,13 @@ export function ProProfileScreen() {
       service_area_longitude: coverageCenter?.longitude ?? null,
       service_area_radius_m: coverageCenter ? coverageRadiusKm * 1000 : null,
     });
-    setSaving(false);
+    } catch (cause) {
+      setError(cause instanceof Error
+        ? 'No pudimos terminar de guardar todos los cambios. Revisa de nuevo el perfil antes de repetir la operación.'
+        : 'No pudimos terminar de guardar todos los cambios. Revisa de nuevo el perfil antes de repetir la operación.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function setCoverageFromCurrentLocation() {
@@ -547,7 +567,7 @@ export function ProProfileScreen() {
   }
 
   async function addAvailability() {
-    if (!userId) return;
+    if (!userId || addingAvailability) return;
     const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
     if (!timePattern.test(startTime) || !timePattern.test(endTime) || startTime >= endTime) {
       setError('Usa horas válidas en formato HH:MM y asegúrate de que el fin sea posterior al inicio.');
@@ -555,23 +575,32 @@ export function ProProfileScreen() {
     }
     setAddingAvailability(true);
     setError(null);
-    const { error: addError } = await supabase.from('pro_availability').insert({
-      pro_id: userId,
-      weekday,
-      start_time: startTime,
-      end_time: endTime,
-    });
-    if (addError) setError(addError.message);
-    else await loadProfile();
-    setAddingAvailability(false);
+    try {
+      const { error: addError } = await supabase.from('pro_availability').insert({
+        pro_id: userId,
+        weekday,
+        start_time: startTime,
+        end_time: endTime,
+      });
+      if (addError) setError(addError.message);
+      else await loadProfile();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos añadir este horario.');
+    } finally {
+      setAddingAvailability(false);
+    }
   }
 
   async function removeAvailability(id: number) {
     if (!userId) return;
     setError(null);
-    const { error: removeError } = await supabase.from('pro_availability').delete().eq('id', id).eq('pro_id', userId);
-    if (removeError) setError(removeError.message);
-    else setAvailability((current) => current.filter((slot) => slot.id !== id));
+    try {
+      const { error: removeError } = await supabase.from('pro_availability').delete().eq('id', id).eq('pro_id', userId);
+      if (removeError) setError(removeError.message);
+      else setAvailability((current) => current.filter((slot) => slot.id !== id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos eliminar este horario.');
+    }
   }
 
   async function handleSignOut() {
