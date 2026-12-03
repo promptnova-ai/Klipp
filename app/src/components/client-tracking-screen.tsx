@@ -7,7 +7,7 @@ import { useAuth } from '@/components/auth-provider';
 import { TrackingMap } from '@/components/tracking-map';
 import { KlippColors } from '@/lib/brand';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
-import { KlippAccordion } from '@/components/ui-primitives';
+import { KlippAccordion, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { formatBusinessDate } from '@/lib/format';
 import type { Booking, BookingStatus, ProCard } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
@@ -298,9 +298,7 @@ export function ClientTrackingScreen() {
             ? `${booking.service_types?.name ?? 'Servicio Klipp'} · ${formatBusinessDate(booking.scheduled_start)}`
             : 'Consulta el estado y los detalles de tu reserva.'}
         />
-        <Pressable accessibilityRole="button" onPress={() => router.back()} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
-          <Text style={styles.backText}>‹  Volver a mis reservas</Text>
-        </Pressable>
+        <PrimaryButton title="Volver a mis reservas" variant="quiet" onPress={() => router.back()} style={styles.backAction} />
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         {!booking ? (
           <View style={styles.statusCard}><Text style={styles.title}>No disponible</Text><Text style={styles.body}>No pudimos cargar esta reserva.</Text></View>
@@ -309,11 +307,12 @@ export function ClientTrackingScreen() {
 
             {booking.status === 'en_route' ? (
               <>
-                <View style={styles.etaCard}>
-                  <Text style={styles.etaLabel}>ESTIMACIÓN INICIAL DE LLEGADA</Text>
+                <SurfaceCard variant="raised" style={styles.etaCard}>
+                  <StatusPill label="SEGUIMIENTO EN VIVO" tone="success" />
+                  <Text style={styles.etaLabel}>ESTIMACIÓN DE LLEGADA</Text>
                   <Text style={styles.etaValue}>{routeEtaMinutes !== null ? `~${routeEtaMinutes} min` : etaMinutes === null ? 'Calculando…' : `~${etaMinutes} min`}</Text>
                   <Text style={styles.etaHint}>{locationFreshnessLabel} {routeEtaMinutes !== null ? `Ruta por carretera con tráfico estimado · ${routeDistanceMeters !== null ? (routeDistanceMeters / 1000).toFixed(1) + ' km' : ''} · Actualizado ${routeEtaUpdatedAt ? new Date(routeEtaUpdatedAt).toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' }) : ''}.` : 'Mostrando una estimación provisional en línea recta; la ruta con tráfico todavía no está disponible.'}</Text>
-                </View>
+                </SurfaceCard>
                 {professionalCoordinate && destination ? (
                   <TrackingMap clientCoordinate={destination} proCoordinate={professionalCoordinate} routePolyline={routePolyline} />
                 ) : (
@@ -322,30 +321,31 @@ export function ClientTrackingScreen() {
                     <Text style={styles.body}>Preparando el mapa de seguimiento…</Text>
                   </View>
                 )}
-                <View style={styles.professionalCard}>
+                <SurfaceCard style={styles.professionalCard}>
                   <View style={styles.avatar}><Text style={styles.avatarText}>{professional?.full_name?.[0] ?? 'K'}</Text></View>
                   <View style={styles.professionalDetails}>
                     <Text style={styles.professionalName}>{professional?.full_name ?? 'Profesional Klipp'}</Text>
                     <Text style={styles.body}>★ {Number(professional?.rating_avg ?? 0).toFixed(1)} · {professional?.transport_type || 'Medio de transporte no indicado'}</Text>
                     <Text style={styles.acceptanceRate}>Tasa de aceptación: {professionalAcceptanceRate === null ? 'Aún sin datos' : `${Math.round(professionalAcceptanceRate)}%`}</Text>
                   </View>
-                  <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/(client)/bookings', params: { bookingId: booking.id } })} style={({ pressed }) => [styles.callButton, pressed && styles.pressed]}>
-                    <Text style={styles.callButtonText}>Contactar por el chat de Klipp</Text>
-                  </Pressable>
-                </View>
-                <View style={styles.destinationCard}>
+                  <PrimaryButton title="Contactar por el chat de Klipp" variant="secondary" onPress={() => router.push({ pathname: '/(client)/bookings', params: { bookingId: booking.id } })} />
+                </SurfaceCard>
+                <SurfaceCard style={styles.destinationCard}>
                   <Text style={styles.destinationLabel}>DESTINO</Text>
                   <Text style={styles.destinationText}>{booking.address_text || 'Dirección guardada en la reserva'}</Text>
                   {!!booking.landmark_notes && <Text style={styles.body}>{booking.landmark_notes}</Text>}
-                </View>
+                </SurfaceCard>
               </>
             ) : (
-              <View style={styles.statusCard}>
-                <View style={styles.statusIcon}><Text style={styles.statusIconText}>{booking.status === 'in_progress' ? '✓' : 'i'}</Text></View>
+              <SurfaceCard style={styles.statusCard}>
+                <StatusPill
+                  label={booking.status.replace(/_/g, ' ').toUpperCase()}
+                  tone={booking.status === 'in_progress' ? 'success' : booking.status === 'cancelled' || booking.status === 'disputed' ? 'danger' : 'info'}
+                />
                 <Text style={styles.statusMessage}>{statusMessage(booking.status, booking.assignment_mode)}</Text>
                 <Text style={styles.body}>Servicio: {booking.service_types?.name ?? 'Servicio Klipp'}</Text>
                 <Text style={styles.body}>Dirección: {booking.address_text || 'Dirección guardada en la reserva'}</Text>
-              </View>
+              </SurfaceCard>
             )}
             <KlippAccordion
               title="Historial de tu orden"
@@ -379,6 +379,7 @@ const styles = StyleSheet.create({
   brandBar: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 2 },
   brandName: { color: KlippColors.navy, fontSize: 18, fontWeight: '900', letterSpacing: 0.3 },
   backButton: { alignSelf: 'flex-start', paddingVertical: 8 },
+  backAction: { alignSelf: 'flex-start', minWidth: 180 },
   backText: { color: KlippColors.blueDark, fontSize: 14, fontWeight: '700' },
   heading: { gap: 6 },
   eyebrow: { color: KlippColors.blueDark, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
