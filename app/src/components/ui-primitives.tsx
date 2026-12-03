@@ -151,7 +151,7 @@ type StatusPillProps = { label: string; tone?: 'info' | 'success' | 'warning' | 
 
 const toneStyles = {
   info: { backgroundColor: KlippColors.surfaceBlue, color: KlippColors.blueDark },
-  success: { backgroundColor: KlippColors.surfaceTeal, color: KlippColors.tealDark },
+  success: { backgroundColor: KlippColors.surfaceSuccess, color: KlippColors.success },
   warning: { backgroundColor: KlippColors.surfaceAmber, color: KlippColors.warning },
   danger: { backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger },
   neutral: { backgroundColor: KlippColors.surfaceMuted, color: KlippColors.slate },
