@@ -376,6 +376,8 @@ export function ProRegistrationScreen() {
                 <KlippTextField label="Una breve presentación" multiline onChangeText={setBio} placeholder="Cuéntales a tus futuros clientes qué te hace especial..." value={bio} inputStyle={{ minHeight: 94, textAlignVertical: 'top' }} />
                 <View style={styles.transportSection}>
                   <KlippSelect
+                    accentColor={KlippColors.tealDark}
+                    accentSoftColor={KlippColors.surfaceTeal}
                     label="¿Cómo te trasladas al domicilio?"
                     value={transportType}
                     placeholder="Selecciona tu medio de transporte"
