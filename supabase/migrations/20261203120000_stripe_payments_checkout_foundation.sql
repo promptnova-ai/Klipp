@@ -177,7 +177,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Stripe payment attempt not found';
   END IF;
-  IF v_payment.status NOT IN ('pending', 'held', 'failed') THEN
+  IF v_payment.status NOT IN ('pending', 'held', 'failed', 'refunded') THEN
     RAISE EXCEPTION 'Stripe payment attempt cannot be linked in its current state';
   END IF;
   IF v_payment.provider_ref IS NOT NULL
