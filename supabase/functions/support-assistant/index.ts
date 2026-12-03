@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
         .eq("id", conversationId)
         .maybeSingle(),
       userClient.from("support_messages")
-        .select("sender_type, body, created_at")
+        .select("id, sender_type, body, created_at")
         .eq("conversation_id", conversationId)
         .eq("is_internal", false)
         .order("created_at", { ascending: false })
@@ -110,14 +110,55 @@ Deno.serve(async (req) => {
     }
 
     const latestUserMessage = (messages ?? []).find((message) => message.sender_type === "user");
-    if (!latestUserMessage?.body) return json({ error: "No user message to answer" }, 400);
+    if (!latestUserMessage?.body || !latestUserMessage.id) return json({ error: "No user message to answer" }, 400);
+
+    const serviceClient = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: previousReply, error: previousReplyError } = await serviceClient.from("support_messages")
+      .select("body, metadata")
+      .eq("conversation_id", conversationId)
+      .contains("metadata", { reply_to_message_id: latestUserMessage.id })
+      .maybeSingle();
+    if (previousReplyError) throw previousReplyError;
+    if (previousReply) {
+      return json({
+        mode: previousReply.metadata?.mode ?? "ai",
+        escalated: previousReply.metadata?.escalated === true,
+        reply: previousReply.body,
+        idempotent: true,
+      });
+    }
+
+    async function addAssistantReply(reply: string, mode: string, escalated: boolean, articleSlugs: string[] = []) {
+      const { error: insertError } = await serviceClient.from("support_messages").insert({
+        conversation_id: conversationId,
+        sender_type: "assistant",
+        body: reply.slice(0, 4000),
+        metadata: {
+          mode,
+          escalated,
+          article_slugs: articleSlugs,
+          reply_to_message_id: latestUserMessage.id,
+          model: mode === "ai" ? (Deno.env.get("OPENAI_SUPPORT_MODEL") ?? null) : null,
+        },
+      });
+      if (insertError && insertError.code !== "23505") throw insertError;
+      await serviceClient.from("support_conversations")
+        .update({ updated_at: new Date().toISOString(), last_message_at: new Date().toISOString() })
+        .eq("id", conversationId)
+        .eq("requester_id", authData.user.id);
+    }
+
     if (requiresHuman(latestUserMessage.body)) {
       const { error } = await userClient.rpc("support_escalate_conversation", {
         p_conversation_id: conversationId,
         p_reason: "payment_or_sensitive_request",
       });
       if (error) throw error;
-      return json({ mode: "human", escalated: true, reply: "Voy a derivar esta consulta al equipo de soporte para que revise tu caso. No compartas datos completos de tarjeta, contraseñas ni códigos de seguridad por este chat." });
+      const reply = "Voy a derivar esta consulta al equipo de soporte para que revise tu caso. No compartas datos completos de tarjeta, contraseñas ni códigos de seguridad por este chat.";
+      await addAssistantReply(reply, "human", true);
+      return json({ mode: "human", escalated: true, reply });
     }
 
     const matchingArticles = findArticles(latestUserMessage.body, articles ?? []);
@@ -127,7 +168,9 @@ Deno.serve(async (req) => {
         p_reason: "no_knowledge_base_match",
       });
       if (error) throw error;
-      return json({ mode: "human", escalated: true, reply: "No tengo información suficientemente fiable para resolver esta consulta. La he pasado al equipo de Klipp para que te atienda una persona." });
+      const reply = "No tengo información suficientemente fiable para resolver esta consulta. La he pasado al equipo de Klipp para que te atienda una persona.";
+      await addAssistantReply(reply, "human", true);
+      return json({ mode: "human", escalated: true, reply });
     }
 
     const apiKey = Deno.env.get("OPENAI_API_KEY");
@@ -178,29 +221,12 @@ Deno.serve(async (req) => {
         p_reason: "assistant_could_not_answer",
       });
       if (error) throw error;
-      return json({ mode: "human", escalated: true, reply: "Voy a pasar tu consulta al equipo de Klipp porque necesita una revisión personalizada." });
+      const reply = "Voy a pasar tu consulta al equipo de Klipp porque necesita una revisión personalizada.";
+      await addAssistantReply(reply, "human", true, matchingArticles.map((article) => article.slug));
+      return json({ mode: "human", escalated: true, reply });
     }
 
-    const serviceClient = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { error: insertError } = await serviceClient.from("support_messages").insert({
-      conversation_id: conversationId,
-      sender_type: "assistant",
-      body: reply.slice(0, 4000),
-      metadata: {
-        mode,
-        article_slugs: matchingArticles.map((article) => article.slug),
-        model: mode === "ai" ? model : null,
-      },
-    });
-    if (insertError) throw insertError;
-
-    const { error: updateError } = await serviceClient.from("support_conversations")
-      .update({ updated_at: new Date().toISOString(), last_message_at: new Date().toISOString() })
-      .eq("id", conversationId)
-      .eq("requester_id", authData.user.id);
-    if (updateError) throw updateError;
+    await addAssistantReply(reply, mode, false, matchingArticles.map((article) => article.slug));
 
     return json({ mode, escalated: false, reply });
   } catch (error) {
