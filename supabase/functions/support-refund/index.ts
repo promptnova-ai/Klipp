@@ -1,5 +1,4 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { parseBearerToken } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -7,211 +6,207 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+function response(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
 
-async function stripeRequest(path: string, key: string, accountId?: string, body?: URLSearchParams, idempotencyKey?: string) {
-  const headers: Record<string, string> = { Authorization: `Bearer ${key}` };
-  if (accountId) headers["Stripe-Account"] = accountId;
-  if (body) headers["Content-Type"] = "application/x-www-form-urlencoded";
-  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+async function stripePost(path: string, key: string, form: URLSearchParams, idempotencyKey: string) {
   return await fetch(`https://api.stripe.com/v1/${path}`, {
-    method: body ? "POST" : "GET",
-    headers,
-    body: body?.toString(),
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+      "Idempotency-Key": idempotencyKey,
+    },
+    body: form.toString(),
   });
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-
+  if (req.method !== "POST") return response({ error: "Method not allowed" }, 405);
   try {
-    const token = parseBearerToken(req.headers.get("Authorization"));
-    if (!token) return json({ error: "Authentication required" }, 401);
+    const accessToken = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!accessToken) return response({ error: "Authentication required" }, 401);
 
     const url = Deno.env.get("SUPABASE_URL");
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
-    if (!url || !anonKey || !serviceKey) return json({ error: "Server configuration error" }, 500);
-    if (!stripeKey) return json({ error: "Stripe refunds are not configured. The operation has not been executed." }, 503);
+    if (!url || !anonKey || !serviceKey) return response({ error: "Server configuration error" }, 500);
+    if (!stripeKey) return response({ error: "Stripe refunds are not configured in this environment." }, 503);
 
-    const payload = await req.json();
-    const operationId = typeof payload?.operationId === "string" ? payload.operationId : "";
-    if (!operationId) return json({ error: "operationId is required" }, 400);
+    const payload = await req.json().catch(() => null);
+    const refundRequestId = payload?.refundRequestId;
+    if (typeof refundRequestId !== "string" || !/^[0-9a-f-]{36}$/i.test(refundRequestId)) {
+      return response({ error: "A valid refundRequestId is required" }, 400);
+    }
 
     const userClient = createClient(url, anonKey, {
-      global: { headers: { Authorization: `Bearer ${token}` } },
       auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
     });
-    const { data: authData, error: authError } = await userClient.auth.getUser(token);
-    if (authError || !authData.user) return json({ error: "Invalid session" }, 401);
+    const { data: authData, error: authError } = await userClient.auth.getUser(accessToken);
+    if (authError || !authData.user) return response({ error: "Invalid session" }, 401);
 
-    const [{ data: owner, error: ownerError }, { data: permission, error: permissionError }] = await Promise.all([
+    const [{ data: owner, error: ownerError }, { data: refundPermission, error: permissionError }] = await Promise.all([
       userClient.rpc("is_super_admin"),
       userClient.rpc("has_admin_permission", { p_permission_code: "payments.refund" }),
     ]);
-    if (ownerError || permissionError) return json({ error: "Could not verify refund permissions" }, 403);
-    if (owner !== true && permission !== true) return json({ error: "Refund permission required" }, 403);
+    if (ownerError || permissionError) return response({ error: "Could not verify refund permissions" }, 403);
+    if (owner !== true && refundPermission !== true) return response({ error: "Refund permission required" }, 403);
 
-    const admin = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
+    // Locks the request/payment and computes any proportional transfer reversal.
+    const { data: rows, error: prepareError } = await userClient.rpc("prepare_stripe_refund", {
+      p_refund_request_id: refundRequestId,
+    });
+    if (prepareError) {
+      console.error("Could not prepare refund", prepareError.message);
+      return response({ error: "The refund is not ready. Check permissions, payment status and previous refunds." }, 409);
+    }
+    const prepared = Array.isArray(rows) ? rows[0] : rows;
+    if (!prepared?.refund_id || !prepared.payment_intent_id || String(prepared.currency_code).toLowerCase() !== "dop") {
+      return response({ error: "Refund preparation returned incomplete or unsupported payment details." }, 409);
+    }
+    const amountMinor = Number(prepared.amount_minor);
+    if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) return response({ error: "Invalid refund amount." }, 409);
+
+    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const finalize = async (args: {
+      stripeRefundId: string | null;
+      transferReversalId: string | null;
+      failureCode: string | null;
+      failureMessage: string | null;
+      reversalPending: boolean;
+      status: string;
+    }) => {
+      const { error } = await admin.rpc("complete_stripe_refund", {
+        p_refund_id: prepared.refund_id,
+        p_stripe_refund_id: args.stripeRefundId,
+        p_transfer_reversal_id: args.transferReversalId,
+        p_failure_code: args.failureCode,
+        p_failure_message: args.failureMessage,
+        p_reversal_pending: args.reversalPending,
+        p_refund_status: args.status,
+      });
+      if (error) throw error;
+    };
+
+    const form = new URLSearchParams();
+    form.set("payment_intent", prepared.payment_intent_id);
+    form.set("amount", String(amountMinor));
+    form.set("reason", "requested_by_customer");
+    form.set("metadata[klipp_refund_request_id]", prepared.refund_id);
+    form.set("metadata[klipp_booking_id]", prepared.booking_id);
+
+    let refund: Record<string, unknown>;
+    try {
+      const result = await stripePost("refunds", stripeKey, form, `klipp-support-refund-${prepared.refund_id}`);
+      const json = await result.json();
+      if (!result.ok) {
+        const err = json?.error ?? {};
+        const message = typeof err.message === "string" ? err.message : "Stripe rejected the refund.";
+        await finalize({
+          stripeRefundId: typeof json?.id === "string" ? json.id : null,
+          transferReversalId: null,
+          failureCode: typeof err.code === "string" ? err.code : "stripe_refund_failed",
+          failureMessage: message,
+          reversalPending: false,
+          status: "failed",
+        });
+        return response({ error: message, status: "failed" }, 409);
+      }
+      refund = json as Record<string, unknown>;
+    } catch (error) {
+      // Retry the same refund request with the same Stripe idempotency key if the network outcome was unknown.
+      console.error("Stripe refund result is unknown", error instanceof Error ? error.name : "unknown");
+      return response({ status: "processing", message: "Stripe has not confirmed the response yet. Retry this same request to reconcile it safely." }, 202);
+    }
+
+    const refundId = typeof refund.id === "string" ? refund.id : null;
+    const refundStatus = typeof refund.status === "string" ? refund.status : "pending";
+    if (!refundId) return response({ status: "processing", message: "Stripe returned no refund identifier; reconciliation is required." }, 202);
+
+    if (refundStatus === "pending" || refundStatus === "requires_action") {
+      await finalize({
+        stripeRefundId: refundId,
+        transferReversalId: null,
+        failureCode: null,
+        failureMessage: null,
+        reversalPending: false,
+        status: refundStatus,
+      });
+      return response({ status: "processing", stripeRefundId: refundId }, 202);
+    }
+    if (refundStatus !== "succeeded") {
+      await finalize({
+        stripeRefundId: refundId,
+        transferReversalId: null,
+        failureCode: typeof refund.failure_reason === "string" ? refund.failure_reason : refundStatus,
+        failureMessage: `Stripe refund status: ${refundStatus}`,
+        reversalPending: false,
+        status: refundStatus,
+      });
+      return response({ error: `Stripe refund status: ${refundStatus}`, status: "failed" }, 409);
+    }
+
+    let reversalId: string | null = null;
+    let reversalPending = false;
+    let reversalFailure: { code: string; message: string } | null = null;
+    const reversalAmount = Number(prepared.transfer_reversal_amount_minor ?? 0);
+
+    if (prepared.transfer_id && reversalAmount > 0) {
+      const reversalForm = new URLSearchParams();
+      reversalForm.set("amount", String(reversalAmount));
+      reversalForm.set("metadata[klipp_refund_request_id]", prepared.refund_id);
+      try {
+        const result = await stripePost(
+          `transfers/${encodeURIComponent(prepared.transfer_id)}/reversals`,
+          stripeKey,
+          reversalForm,
+          `klipp-support-transfer-reversal-${prepared.refund_id}`,
+        );
+        const json = await result.json();
+        if (result.ok && typeof json?.id === "string") {
+          reversalId = json.id;
+        } else {
+          const err = json?.error ?? {};
+          reversalFailure = {
+            code: typeof err.code === "string" ? err.code : "transfer_reversal_pending",
+            message: typeof err.message === "string" ? err.message : "Customer refund succeeded; professional transfer reversal requires reconciliation.",
+          };
+          reversalPending = true;
+        }
+      } catch {
+        reversalPending = true;
+        reversalFailure = {
+          code: "transfer_reversal_network_error",
+          message: "Customer refund succeeded; transfer reversal response is unknown and requires reconciliation.",
+        };
+      }
+    }
+
+    // Finalizer updates payment, refund request and marketplace ledger atomically.
+    await finalize({
+      stripeRefundId: refundId,
+      transferReversalId: reversalId,
+      failureCode: reversalFailure?.code ?? null,
+      failureMessage: reversalFailure?.message ?? null,
+      reversalPending,
+      status: "succeeded",
     });
 
-    const { data: operation, error: operationError } = await admin.from("support_refund_operations")
-      .select("id, payment_id, conversation_id, requested_by, amount_dop, reason, idempotency_key, provider_refund_id, status, updated_at, created_at")
-      .eq("id", operationId)
-      .maybeSingle();
-    if (operationError) throw operationError;
-    if (!operation) return json({ error: "Refund operation not found" }, 404);
-    if (operation.status === "succeeded") return json({ success: true, status: "succeeded", idempotent: true });
-    if (operation.status === "processing" && !operation.provider_refund_id) {
-      const updatedAt = Date.parse(operation.updated_at ?? operation.created_at);
-      if (Number.isFinite(updatedAt) && Date.now() - updatedAt > 22 * 60 * 60 * 1000) {
-        return json({ error: "The original Stripe request may still have completed. Manual reconciliation is required before retrying.", status: "processing" }, 409);
-      }
-    }
-    if (["failed", "rejected"].includes(operation.status)) {
-      return json({ error: "This refund operation is closed. Review the provider response and create a new operation if appropriate.", status: operation.status }, 409);
-    }
-
-    const { data: payment, error: paymentError } = await admin.from("payments")
-      .select("id, provider, stripe_payment_intent_id, stripe_charge_type, stripe_connected_account_id, amount_dop, refunded_amount_dop, status")
-      .eq("id", operation.payment_id)
-      .maybeSingle();
-    if (paymentError) throw paymentError;
-    if (!payment || payment.provider !== "stripe" || !payment.stripe_payment_intent_id) {
-      return json({ error: "This payment is not a Stripe payment and cannot be refunded automatically." }, 409);
-    }
-    if (!["platform", "destination", "direct"].includes(payment.stripe_charge_type)) {
-      return json({ error: "The Stripe charge model is not supported for automated refunds." }, 409);
-    }
-    if (payment.stripe_charge_type === "direct" && !payment.stripe_connected_account_id) {
-      return json({ error: "The connected account for this direct charge is missing." }, 409);
-    }
-
-    const amountMinor = Math.round(Number(operation.amount_dop) * 100);
-    const remaining = Number(payment.amount_dop) - Number(payment.refunded_amount_dop ?? 0);
-    if (!Number.isFinite(amountMinor) || amountMinor <= 0 || Number(operation.amount_dop) > remaining) {
-      return json({ error: "Refund amount is invalid or exceeds the remaining balance." }, 409);
-    }
-
-    const accountId = payment.stripe_charge_type === "direct" ? payment.stripe_connected_account_id : undefined;
-
-    let refund: Record<string, unknown> | null = null;
-    if (operation.provider_refund_id) {
-      const existingRefund = await stripeRequest(`refunds/${encodeURIComponent(operation.provider_refund_id)}`, stripeKey, accountId);
-      const existingPayload = await existingRefund.json();
-      if (!existingRefund.ok) {
-        console.error("Could not retrieve existing Stripe refund", existingRefund.status, existingPayload);
-        return json({ error: "Could not verify the current status of the existing Stripe refund." }, 502);
-      }
-      refund = existingPayload;
-    } else {
-      const paymentIntentResponse = await stripeRequest(`payment_intents/${encodeURIComponent(payment.stripe_payment_intent_id)}`, stripeKey, accountId);
-      const paymentIntentPayload = await paymentIntentResponse.json();
-      if (!paymentIntentResponse.ok) {
-        console.error("Could not retrieve Stripe PaymentIntent", paymentIntentResponse.status, paymentIntentPayload);
-        return json({ error: "Could not verify the Stripe payment before refunding." }, 502);
-      }
-      if (paymentIntentPayload.currency !== "dop" || paymentIntentPayload.status !== "succeeded") {
-        const message = paymentIntentPayload.currency !== "dop"
-          ? "The Stripe payment currency does not match the Klipp DOP ledger."
-          : "Only captured, successful Stripe payments can be refunded. An authorization must be cancelled instead.";
-        await admin.rpc("support_finalize_refund", {
-          p_operation_id: operationId,
-          p_provider_refund_id: null,
-          p_succeeded: false,
-          p_error_code: "payment_not_refundable",
-          p_error_message: message,
-        });
-        return json({ error: message }, 409);
-      }
-
-      const { error: markProcessingError } = await admin.from("support_refund_operations")
-        .update({ status: "processing", updated_at: new Date().toISOString() })
-        .eq("id", operationId)
-        .in("status", ["pending", "processing"]);
-      if (markProcessingError) throw markProcessingError;
-
-      const form = new URLSearchParams();
-      form.set("payment_intent", payment.stripe_payment_intent_id);
-      form.set("amount", String(amountMinor));
-      form.set("metadata[klipp_refund_operation_id]", operationId);
-      form.set("metadata[klipp_support_conversation_id]", operation.conversation_id ?? "");
-      if (payment.stripe_charge_type === "destination") {
-        form.set("reverse_transfer", "true");
-        form.set("refund_application_fee", "true");
-      }
-
-      let createResponse: Response;
-      try {
-        createResponse = await stripeRequest("refunds", stripeKey, accountId, form, operation.idempotency_key);
-      } catch (networkError) {
-        // Keep processing: the idempotency key lets the next attempt safely reconcile an uncertain request.
-        console.error("Stripe refund request outcome is unknown", networkError);
-        return json({ status: "processing", message: "Stripe did not confirm the response yet. The operation remains pending and can be safely checked again." }, 202);
-      }
-
-      const createPayload = await createResponse.json();
-      if (!createResponse.ok) {
-        const stripeError = createPayload?.error ?? {};
-        const message = typeof stripeError.message === "string" ? stripeError.message : "Stripe rejected the refund request.";
-        await admin.rpc("support_finalize_refund", {
-          p_operation_id: operationId,
-          p_provider_refund_id: null,
-          p_succeeded: false,
-          p_error_code: typeof stripeError.code === "string" ? stripeError.code : "stripe_refund_rejected",
-          p_error_message: message,
-        });
-        return json({ error: message, status: "failed" }, 409);
-      }
-
-      refund = createPayload;
-      const refundId = typeof refund.id === "string" ? refund.id : null;
-      if (refundId) {
-        const { error: storeRefundError } = await admin.from("support_refund_operations")
-          .update({ provider_refund_id: refundId, status: "processing", updated_at: new Date().toISOString() })
-          .eq("id", operationId);
-        if (storeRefundError) throw storeRefundError;
-      }
-    }
-
-    if (!refund || typeof refund.id !== "string") {
-      return json({ error: "Stripe returned an invalid refund response." }, 502);
-    }
-    const refundStatus = typeof refund.status === "string" ? refund.status : "pending";
-    if (refundStatus === "succeeded") {
-      const { error: finalizeError } = await admin.rpc("support_finalize_refund", {
-        p_operation_id: operationId,
-        p_provider_refund_id: refund.id,
-        p_succeeded: true,
-        p_error_code: null,
-        p_error_message: null,
-      });
-      if (finalizeError) throw finalizeError;
-      return json({ success: true, status: "succeeded", refundId: refund.id });
-    }
-    if (refundStatus === "failed" || refundStatus === "canceled") {
-      const { error: finalizeError } = await admin.rpc("support_finalize_refund", {
-        p_operation_id: operationId,
-        p_provider_refund_id: refund.id,
-        p_succeeded: false,
-        p_error_code: refundStatus,
-        p_error_message: typeof refund.failure_reason === "string" ? refund.failure_reason : `Stripe refund ${refundStatus}`,
-      });
-      if (finalizeError) throw finalizeError;
-      return json({ success: false, status: "failed", refundId: refund.id }, 409);
-    }
-
-    return json({ success: false, status: "processing", refundId: refund.id }, 202);
+    return response({
+      success: true,
+      status: reversalPending ? "processing" : "succeeded",
+      stripeRefundId: refundId,
+      transferReversalPending: reversalPending,
+      message: reversalPending
+        ? "Customer refund succeeded. The professional transfer reversal remains pending reconciliation."
+        : "Customer refund and professional transfer reversal completed.",
+    });
   } catch (error) {
-    console.error("Support refund operation failed", error);
-    return json({ error: "Could not process the support refund operation" }, 500);
+    console.error("Support refund failed", error instanceof Error ? error.message : "unknown");
+    return response({ error: "Could not process the Stripe refund. Check its status before trying again." }, 500);
   }
 });
