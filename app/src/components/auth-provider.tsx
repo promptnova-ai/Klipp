@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
 import { supabase } from '../../lib/supabase';
@@ -15,12 +16,14 @@ type AuthContextValue = {
   profileError: string | null;
   authError: string | null;
   signIn: (email: string, password: string) => Promise<void>;
+  signInWithSocial: (provider: 'apple' | 'google') => Promise<void>;
   signUp: (email: string, password: string, fullName: string, role: UserRole, metadata?: Record<string, unknown>) => Promise<boolean>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const handledAuthCodes = new Set<string>();
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -57,7 +60,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (Platform.OS === 'web') return;
 
     let mounted = true;
-    const handledAuthCodes = new Set<string>();
     async function handleAuthUrl(url: string) {
       const code = Linking.parse(url).queryParams?.code;
       if (typeof code !== 'string' || handledAuthCodes.has(code)) return;
@@ -127,6 +129,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
   }
 
+  async function signInWithSocial(provider: 'apple' | 'google') {
+    setAuthError(null);
+    const redirectTo =
+      Platform.OS === 'web' && typeof window !== 'undefined'
+        ? window.location.origin
+        : Linking.createURL('/');
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo, skipBrowserRedirect: Platform.OS !== 'web' },
+    });
+    if (error) throw error;
+    if (Platform.OS === 'web') return;
+    if (!data.url) throw new Error('No pudimos iniciar el acceso con este proveedor.');
+
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    if (result.type !== 'success' || !('url' in result)) return;
+    const params = Linking.parse(result.url).queryParams;
+    if (typeof params?.error_description === 'string') {
+      throw new Error(params.error_description);
+    }
+    const code = params?.code;
+    if (typeof code !== 'string' || handledAuthCodes.has(code)) return;
+    handledAuthCodes.add(code);
+    const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+    if (exchangeError) throw exchangeError;
+  }
+
   async function signUp(
     email: string,
     password: string,
@@ -191,6 +220,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profileError,
         authError,
         signIn,
+        signInWithSocial,
         signUp,
         signOut,
         refreshProfile,
