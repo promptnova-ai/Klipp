@@ -329,14 +329,22 @@ export function ProProfileScreen() {
   async function deletePortfolioPhoto(photo: PortfolioPhoto) {
     if (!userId) return;
     setError(null);
-    const { error: rowError } = await supabase.from('pro_portfolio').delete().eq('id', photo.id).eq('pro_id', userId);
-    if (rowError) {
-      setError(rowError.message);
-      return;
+    try {
+      const { error: rowError } = await supabase.from('pro_portfolio').delete().eq('id', photo.id).eq('pro_id', userId);
+      if (rowError) {
+        setError(rowError.message);
+        return;
+      }
+      setPortfolio((current) => current.filter((item) => item.id !== photo.id));
+      try {
+        const { error: fileError } = await supabase.storage.from('pro-portfolio').remove([photo.object_path]);
+        if (fileError) setError(`La foto se quitó del perfil, pero no se pudo borrar el archivo: ${fileError.message}`);
+      } catch {
+        setError('La foto se quitó del perfil, pero no pudimos limpiar el archivo almacenado.');
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos quitar la foto del perfil.');
     }
-    const { error: fileError } = await supabase.storage.from('pro-portfolio').remove([photo.object_path]);
-    if (fileError) setError(`La foto se quitó del perfil, pero no se pudo borrar el archivo: ${fileError.message}`);
-    setPortfolio((current) => current.filter((item) => item.id !== photo.id));
   }
 
   async function saveProfile() {
