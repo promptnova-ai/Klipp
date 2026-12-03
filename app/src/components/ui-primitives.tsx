@@ -456,7 +456,7 @@ export function KlippAccordion({
   title, subtitle, children, defaultExpanded = false, accessibilityLabel,
 }: KlippAccordionProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const progress = useMemo(() => new Animated.Value(defaultExpanded ? 1 : 0), []);
+  const progress = useMemo(() => new Animated.Value(defaultExpanded ? 1 : 0), [defaultExpanded]);
   const reducedMotion = useReducedMotionPreference();
 
   useEffect(() => {
