@@ -346,6 +346,29 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
     };
   }, [conversations, metricsNow]);
 
+  const possibleDuplicates = useMemo(() => {
+    const unresolved = conversations.filter((item) => item.status !== 'resolved');
+    const pairs: Array<{ primary: ConversationRow; candidate: ConversationRow }> = [];
+    for (let index = 0; index < unresolved.length; index += 1) {
+      const primary = unresolved[index];
+      for (let nextIndex = index + 1; nextIndex < unresolved.length; nextIndex += 1) {
+        const candidate = unresolved[nextIndex];
+        const sameRequester = primary.requester_id === candidate.requester_id;
+        const sameCategory = primary.category === candidate.category;
+        const sameBooking = Boolean(primary.booking_id && primary.booking_id === candidate.booking_id);
+        const normalize = (value: string) => value.toLocaleLowerCase().normalize('NFD')
+          .replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ')
+          .replace(/\\s+/g, ' ').trim();
+        const sameSubject = normalize(primary.subject) === normalize(candidate.subject);
+        if (sameRequester && sameCategory && (sameBooking || sameSubject)) {
+          pairs.push({ primary, candidate });
+        }
+        if (pairs.length >= 3) return pairs;
+      }
+    }
+    return pairs;
+  }, [conversations]);
+
   async function run(key: string, operation: () => Promise<void>, success: string) {
     if (busy) return;
     setBusy(key);
@@ -515,6 +538,24 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                   <Text style={styles.muted}>{item.priority.toUpperCase()} · {item.category.replaceAll('_', ' ')} · {item.needs_human ? 'Requiere persona' : statusText(item.status)}</Text>
                 </View>
                 <Text style={styles.prioritySuggestionAction}>Abrir ›</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {possibleDuplicates.length > 0 && (
+          <View style={styles.prioritySuggestions}>
+            <Text style={styles.fieldLabel}>Posibles tickets duplicados · revisión manual</Text>
+            <Text style={styles.metricsDisclaimer}>Coincidencia por mismo usuario, categoría y reserva o asunto. No se fusiona ni se cierra ningún ticket automáticamente.</Text>
+            {possibleDuplicates.map(({ primary, candidate }) => (
+              <Pressable key={candidate.conversation_id} onPress={() => {
+                setSelected(candidate);
+                void loadDetail(candidate);
+              }} style={styles.prioritySuggestion}>
+                <View style={styles.prioritySuggestionCopy}>
+                  <Text numberOfLines={1} style={styles.prioritySuggestionTitle}>{candidate.subject}</Text>
+                  <Text style={styles.muted}>Coincide con: {primary.subject}</Text>
+                </View>
+                <Text style={styles.prioritySuggestionAction}>Revisar ›</Text>
               </Pressable>
             ))}
           </View>
