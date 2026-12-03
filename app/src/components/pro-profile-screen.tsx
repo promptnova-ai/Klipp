@@ -866,7 +866,7 @@ const styles = StyleSheet.create({
   actionText: { color: KlippColors.white, fontWeight: '700', fontSize: 15 },
   buttonDisabled: { opacity: 0.55 },
   slotRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: KlippColors.border },
-  slotText: { color: '#263b34', fontSize: 14 },
+  slotText: { color: KlippColors.navy, fontSize: 14 },
   removeButton: { padding: 8 },
   removeText: { color: KlippColors.danger, fontSize: 13, fontWeight: '600' },
   empty: { color: KlippColors.muted, fontSize: 14, paddingVertical: 6 },
