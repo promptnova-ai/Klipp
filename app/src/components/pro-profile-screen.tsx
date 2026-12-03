@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image } from 'expo-image';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Location from 'expo-location';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { CoverageRadiusPicker, type CoverageCoordinate } from '@/components/coverage-radius-picker';
 import { KlippColors } from '@/lib/brand';
-import { KlippAccordion, KlippChoiceCard, KlippConfirmDialog, KlippSegmentedControl, KlippTextField, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
+import { KlippAccordion, KlippChoiceCard, KlippConfirmDialog, KlippSegmentedControl, KlippTextField, MotionPressable, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import type { ProAvailability, ProProfile, PricingTier, ServiceType, VerificationStatus } from '@/lib/types';
 
@@ -689,9 +689,9 @@ export function ProProfileScreen() {
             return (
               <View key={photo.id} style={styles.portfolioItem}>
                 <Image source={{ uri: imageUrl }} contentFit="cover" style={styles.portfolioImage} />
-                <Pressable accessibilityRole="button" onPress={() => void deletePortfolioPhoto(photo)} style={styles.portfolioDelete}>
+                <MotionPressable accessibilityRole="button" accessibilityLabel="Eliminar foto del portafolio" onPress={() => void deletePortfolioPhoto(photo)} style={styles.portfolioDelete}>
                   <Text style={styles.portfolioDeleteText}>Eliminar</Text>
-                </Pressable>
+                </MotionPressable>
               </View>
             );
           })}
@@ -785,9 +785,9 @@ export function ProProfileScreen() {
           availability.map((slot) => (
             <View key={slot.id} style={styles.slotRow}>
               <Text style={styles.slotText}>{weekdayLabels[slot.weekday - 1]} · {slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}</Text>
-              <Pressable accessibilityRole="button" onPress={() => void removeAvailability(slot.id)} style={styles.removeButton}>
+              <MotionPressable accessibilityRole="button" accessibilityLabel="Eliminar horario" onPress={() => void removeAvailability(slot.id)} style={styles.removeButton}>
                 <Text style={styles.removeText}>Eliminar</Text>
-              </Pressable>
+              </MotionPressable>
             </View>
           ))
         )}
