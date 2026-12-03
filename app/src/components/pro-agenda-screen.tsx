@@ -6,7 +6,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { KlippColors } from '@/lib/brand';
-import { KlippBottomSheet, KlippConfirmDialog, KlippTextField, PrimaryButton } from '@/components/ui-primitives';
+import { KlippBottomSheet, KlippConfirmDialog, KlippTextField, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
 import { getProLocationTaskError, updateActiveProTrackingBookings } from '@/lib/pro-location-task';
@@ -413,8 +413,14 @@ export function ProAgendaScreen() {
       {bookings.map((booking) => {
         const step = nextStep[booking.status];
         return (
-          <View key={booking.id} style={styles.card}>
-            <Text style={styles.cardTitle}>{booking.service_types?.name ?? 'Servicio de limpieza'}</Text>
+          <SurfaceCard key={booking.id} style={styles.card}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <Text style={styles.cardTitle}>{booking.service_types?.name ?? 'Servicio de limpieza'}</Text>
+              <StatusPill
+                label={booking.status.replace(/_/g, ' ').toUpperCase()}
+                tone={booking.status === 'in_progress' ? 'success' : booking.status === 'awaiting_payment' ? 'warning' : 'info'}
+              />
+            </View>
             <Text style={styles.body}>{booking.pricing_tiers?.label ?? `${booking.est_minutes} min`}</Text>
             <Text style={styles.body}>Fecha: {formatBusinessDate(booking.scheduled_start)}</Text>
             <Text style={styles.body}>Ubicación: {booking.address_text || booking.addresses?.label || booking.addresses?.street || 'No disponible'}</Text>
@@ -432,7 +438,7 @@ export function ProAgendaScreen() {
             {booking.status === 'awaiting_payment' && <Text style={styles.paymentNotice}>Pendiente de pago del cliente. No te desplaces ni inicies el servicio hasta que Klipp confirme la reserva.</Text>}
             <Text style={styles.payout}>{booking.status === 'awaiting_payment' ? 'Pago estimado al profesional:' : 'Pago al profesional:'} {formatDop(booking.pro_payout_dop)}</Text>
             {step && <Pressable accessibilityRole="button" disabled={busyId === booking.id || reassignmentLockedIds.includes(booking.id)} onPress={() => void advance(booking)} style={[styles.button, busyId === booking.id && styles.disabled]}><Text style={styles.buttonText}>{busyId === booking.id ? 'Actualizando...' : step.label}</Text></Pressable>}
-          </View>
+          </SurfaceCard>
         );
       })}
       </ScrollView>
