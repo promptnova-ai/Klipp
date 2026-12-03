@@ -98,14 +98,18 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
   const [reassignmentNotice, setReassignmentNotice] = useState<string | null>(null);
 
   const loadBookings = useCallback(async () => {
-    const { data, error: requestError } = await supabase.rpc('admin_list_operational_bookings', { p_limit: 150 });
-    if (requestError) {
-      setError(requestError.message);
-      return;
+    try {
+      const { data, error: requestError } = await supabase.rpc('admin_list_operational_bookings', { p_limit: 150 });
+      if (requestError) {
+        setError(requestError.message);
+        return;
+      }
+      setError(null);
+      setBookings((data ?? []) as OpsBooking[]);
+      setUpdatedAt(new Date().toISOString());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos actualizar el panel de operaciones.');
     }
-    setError(null);
-    setBookings((data ?? []) as OpsBooking[]);
-    setUpdatedAt(new Date().toISOString());
   }, []);
 
   const loading = updatedAt === null && error === null;
@@ -134,51 +138,71 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
     setEtaError(null);
     setTimelineLoading(true);
     setTimeline([]);
-    const { data, error: requestError } = await supabase.rpc('admin_get_booking_timeline', { p_booking_id: bookingId });
-    if (requestError) setError(requestError.message);
-    else setTimeline((data ?? []) as TimelineEvent[]);
-    setTimelineLoading(false);
+    try {
+      const { data, error: requestError } = await supabase.rpc('admin_get_booking_timeline', { p_booking_id: bookingId });
+      if (requestError) setError(requestError.message);
+      else setTimeline((data ?? []) as TimelineEvent[]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar el historial de esta reserva.');
+    } finally {
+      setTimelineLoading(false);
+    }
   }, []);
 
   const calculateEta = useCallback(async (bookingId: string) => {
     setEtaLoading(true);
     setEtaError(null);
     setRouteEta(null);
-    const { data, error: invokeError } = await supabase.functions.invoke('booking-route-eta', {
-      body: { bookingId, notifyDelay: false },
-    });
-    if (invokeError) {
-      setEtaError(invokeError.message);
-    } else if (data && typeof data.etaMinutes === 'number') {
-      setRouteEta({ etaMinutes: data.etaMinutes, distanceMeters: data.distanceMeters, trafficAware: data.trafficAware === true });
-    } else {
-      setEtaError(data?.error || 'ETA no disponible. Comprueba que el GPS sea reciente y que el servicio esté en camino.');
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('booking-route-eta', {
+        body: { bookingId, notifyDelay: false },
+      });
+      if (invokeError) {
+        setEtaError(invokeError.message);
+      } else if (data && typeof data.etaMinutes === 'number') {
+        setRouteEta({ etaMinutes: data.etaMinutes, distanceMeters: data.distanceMeters, trafficAware: data.trafficAware === true });
+      } else {
+        setEtaError(data?.error || 'ETA no disponible. Comprueba que el GPS sea reciente y que el servicio esté en camino.');
+      }
+    } catch (cause) {
+      setEtaError(cause instanceof Error ? cause.message : 'No pudimos calcular la ruta y el tiempo de llegada.');
+    } finally {
+      setEtaLoading(false);
     }
-    setEtaLoading(false);
   }, []);
 
   const loadCandidates = useCallback(async (bookingId: string) => {
     setCandidateLoading(true);
     setInterventionError(null);
-    const { data, error: candidateError } = await supabase.rpc('admin_list_booking_candidates', {
-      p_booking_id: bookingId,
-    });
-    if (candidateError) setInterventionError(candidateError.message);
-    else setCandidates((data ?? []) as BookingCandidate[]);
-    setCandidateLoading(false);
+    try {
+      const { data, error: candidateError } = await supabase.rpc('admin_list_booking_candidates', {
+        p_booking_id: bookingId,
+      });
+      if (candidateError) setInterventionError(candidateError.message);
+      else setCandidates((data ?? []) as BookingCandidate[]);
+    } catch (cause) {
+      setInterventionError(cause instanceof Error ? cause.message : 'No pudimos consultar los profesionales disponibles.');
+    } finally {
+      setCandidateLoading(false);
+    }
   }, []);
 
   const loadReassignmentCandidates = useCallback(async (bookingId: string) => {
     setReassignmentCandidateLoading(true);
     setReassignmentCandidatesLoaded(false);
     setReassignmentError(null);
-    const { data, error: candidateError } = await supabase.rpc('admin_list_booking_reassignment_candidates', {
-      p_booking_id: bookingId,
-    });
-    if (candidateError) setReassignmentError(candidateError.message);
-    else setReassignmentCandidates((data ?? []) as ReassignmentCandidate[]);
-    setReassignmentCandidatesLoaded(true);
-    setReassignmentCandidateLoading(false);
+    try {
+      const { data, error: candidateError } = await supabase.rpc('admin_list_booking_reassignment_candidates', {
+        p_booking_id: bookingId,
+      });
+      if (candidateError) setReassignmentError(candidateError.message);
+      else setReassignmentCandidates((data ?? []) as ReassignmentCandidate[]);
+    } catch (cause) {
+      setReassignmentError(cause instanceof Error ? cause.message : 'No pudimos consultar los profesionales sustitutos.');
+    } finally {
+      setReassignmentCandidatesLoaded(true);
+      setReassignmentCandidateLoading(false);
+    }
   }, []);
 
   const requestBookingReassignment = useCallback(async (bookingId: string, proId: string) => {
@@ -186,22 +210,28 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
       setReassignmentError('Indica el motivo operativo de la sustitución (mínimo 5 caracteres).');
       return;
     }
+    if (reassignmentBusy) return;
     setReassignmentBusy(true);
     setReassignmentError(null);
-    const { error: requestError } = await supabase.rpc('admin_create_booking_reassignment', {
-      p_booking_id: bookingId,
-      p_replacement_pro_id: proId,
-      p_reason: reassignmentReason.trim(),
-    });
-    if (requestError) setReassignmentError(requestError.message);
-    else {
-      setReassignmentCandidates([]);
-      setReassignmentReason('');
-      await loadBookings();
-      await openTimeline(bookingId);
-      setReassignmentNotice('Solicitud enviada. El profesional actual conserva la asignación hasta que el sustituto acepte.');
+    try {
+      const { error: requestError } = await supabase.rpc('admin_create_booking_reassignment', {
+        p_booking_id: bookingId,
+        p_replacement_pro_id: proId,
+        p_reason: reassignmentReason.trim(),
+      });
+      if (requestError) setReassignmentError(requestError.message);
+      else {
+        setReassignmentCandidates([]);
+        setReassignmentReason('');
+        await loadBookings();
+        await openTimeline(bookingId);
+        setReassignmentNotice('Solicitud enviada. El profesional actual conserva la asignación hasta que el sustituto acepte.');
+      }
+    } catch (cause) {
+      setReassignmentError(cause instanceof Error ? cause.message : 'No pudimos enviar la solicitud de sustitución.');
+    } finally {
+      setReassignmentBusy(false);
     }
-    setReassignmentBusy(false);
   }, [reassignmentReason, loadBookings, openTimeline]);
 
   const dispatchToProfessional = useCallback(async (bookingId: string, proId: string) => {
@@ -209,21 +239,27 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
       setInterventionError('Explica brevemente por qué se envía esta solicitud manual.');
       return;
     }
+    if (interventionBusy) return;
     setInterventionBusy(true);
     setInterventionError(null);
-    const { error: dispatchError } = await supabase.rpc('admin_dispatch_booking_request', {
-      p_booking_id: bookingId,
-      p_pro_id: proId,
-      p_reason: interventionReason.trim(),
-    });
-    if (dispatchError) setInterventionError(dispatchError.message);
-    else {
-      setCandidates([]);
-      setInterventionReason('');
-      await loadBookings();
-      await openTimeline(bookingId);
+    try {
+      const { error: dispatchError } = await supabase.rpc('admin_dispatch_booking_request', {
+        p_booking_id: bookingId,
+        p_pro_id: proId,
+        p_reason: interventionReason.trim(),
+      });
+      if (dispatchError) setInterventionError(dispatchError.message);
+      else {
+        setCandidates([]);
+        setInterventionReason('');
+        await loadBookings();
+        await openTimeline(bookingId);
+      }
+    } catch (cause) {
+      setInterventionError(cause instanceof Error ? cause.message : 'No pudimos enviar la solicitud al profesional.');
+    } finally {
+      setInterventionBusy(false);
     }
-    setInterventionBusy(false);
   }, [interventionReason, loadBookings, openTimeline]);
 
   const cancelUnassignedBooking = useCallback((bookingId: string) => {
@@ -238,20 +274,26 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
         { text: 'Volver', style: 'cancel' },
         { text: 'Confirmar cancelación', style: 'destructive', onPress: () => {
           void (async () => {
+            if (interventionBusy) return;
             setInterventionBusy(true);
             setInterventionError(null);
-            const { error: cancelError } = await supabase.rpc('admin_cancel_unassigned_booking', {
-              p_booking_id: bookingId,
-              p_reason: interventionReason.trim(),
-            });
-            if (cancelError) setInterventionError(cancelError.message);
-            else {
-              setInterventionReason('');
-              setSelectedId(null);
-              setTimeline([]);
-              await loadBookings();
+            try {
+              const { error: cancelError } = await supabase.rpc('admin_cancel_unassigned_booking', {
+                p_booking_id: bookingId,
+                p_reason: interventionReason.trim(),
+              });
+              if (cancelError) setInterventionError(cancelError.message);
+              else {
+                setInterventionReason('');
+                setSelectedId(null);
+                setTimeline([]);
+                await loadBookings();
+              }
+            } catch (cause) {
+              setInterventionError(cause instanceof Error ? cause.message : 'No pudimos cancelar la reserva.');
+            } finally {
+              setInterventionBusy(false);
             }
-            setInterventionBusy(false);
           })();
         } },
       ],
