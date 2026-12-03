@@ -447,16 +447,11 @@ export default function ClientHomeScreen() {
         </View>
       </View>
 
-      <Modal
-        animationType="slide"
-        onRequestClose={() => setSelectedService(null)}
-        transparent
-        visible={!!selectedService}>
-        <View style={styles.modalRoot}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cerrar detalles" onPress={() => setSelectedService(null)} style={styles.modalBackdrop} />
+      <KlippBottomSheet
+        visible={!!selectedService}
+        onClose={() => setSelectedService(null)}
+        accessibilityLabel="Detalle del servicio">
           {selectedService && (
-            <View style={styles.detailSheet}>
-              <View style={styles.sheetHandle} />
               <ScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
                 <View style={styles.detailIllustration}>
                   <View style={styles.detailIllustrationIcon}>
