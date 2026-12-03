@@ -10,6 +10,13 @@ function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
 
+async function stripeGet(path: string, key: string) {
+  return await fetch(`https://api.stripe.com/v1/${path}`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${key}` },
+  });
+}
+
 async function stripePost(path: string, key: string, form: URLSearchParams, idempotencyKey: string) {
   return await fetch(`https://api.stripe.com/v1/${path}`, {
     method: "POST",
@@ -79,7 +86,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: existingRefund, error: existingRefundError } = await admin
       .from("stripe_refund_requests")
-      .select("id, booking_id, payment_id, amount_minor, status, stripe_refund_id, transfer_reversal_pending, transfer_reversal_amount_minor")
+      .select("id, booking_id, payment_id, amount_minor, status, stripe_refund_id, transfer_reversal_pending, transfer_reversal_amount_minor, created_at, updated_at")
       .eq("id", refundRequestId)
       .maybeSingle();
     if (existingRefundError) throw existingRefundError;
@@ -146,6 +153,59 @@ Deno.serve(async (req: Request) => {
 
     if (["failed", "rejected"].includes(existingRefund.status)) {
       return response({ error: "This refund request is closed. Review the Stripe response before creating a new request.", status: existingRefund.status }, 409);
+    }
+
+    if (existingRefund.status === "processing" && existingRefund.stripe_refund_id) {
+      // Once Stripe has returned an ID, reconcile that exact refund; never POST a new one.
+      const existingStripeResponse = await stripeGet(
+        `refunds/${encodeURIComponent(existingRefund.stripe_refund_id)}`,
+        stripeKey,
+      );
+      const stripePayload = await existingStripeResponse.json();
+      if (!existingStripeResponse.ok) {
+        console.error("Could not retrieve existing Stripe refund", existingStripeResponse.status);
+        return response({ status: "processing", message: "The existing Stripe refund could not be checked. No new refund was created." }, 202);
+      }
+      const stripeStatus = typeof stripePayload?.status === "string" ? stripePayload.status : "pending";
+      if (stripeStatus === "pending" || stripeStatus === "requires_action") {
+        return response({ status: "processing", stripeRefundId: existingRefund.stripe_refund_id }, 202);
+      }
+      if (stripeStatus === "succeeded") {
+        const needsTransferReversal = Number(existingRefund.transfer_reversal_amount_minor) > 0;
+        await finalize({
+          stripeRefundId: existingRefund.stripe_refund_id,
+          transferReversalId: null,
+          failureCode: null,
+          failureMessage: needsTransferReversal ? "Customer refund succeeded; professional transfer reversal is pending reconciliation." : null,
+          reversalPending: needsTransferReversal,
+          status: "succeeded",
+        });
+        return response({
+          success: !needsTransferReversal,
+          status: needsTransferReversal ? "processing" : "succeeded",
+          stripeRefundId: existingRefund.stripe_refund_id,
+          transferReversalPending: needsTransferReversal,
+        }, needsTransferReversal ? 202 : 200);
+      }
+      await finalize({
+        stripeRefundId: existingRefund.stripe_refund_id,
+        transferReversalId: null,
+        failureCode: typeof stripePayload?.failure_reason === "string" ? stripePayload.failure_reason : stripeStatus,
+        failureMessage: `Stripe refund status: ${stripeStatus}`,
+        reversalPending: false,
+        status: "failed",
+      });
+      return response({ error: `Stripe refund status: ${stripeStatus}`, status: "failed" }, 409);
+    }
+
+    if (existingRefund.status === "processing" && !existingRefund.stripe_refund_id) {
+      const updatedAt = Date.parse(existingRefund.updated_at ?? existingRefund.created_at);
+      if (Number.isFinite(updatedAt) && Date.now() - updatedAt >= 22 * 60 * 60 * 1000) {
+        return response({
+          status: "processing",
+          message: "Stripe's idempotency retention window may have expired. Manual reconciliation is required; no new refund was submitted.",
+        }, 409);
+      }
     }
 
     // Locks the request/payment and computes any proportional transfer reversal.
