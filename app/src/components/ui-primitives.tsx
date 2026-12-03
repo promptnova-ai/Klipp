@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 
 import {
-  KlippColors, KlippElevation, KlippLayout, KlippMotion, KlippShape,
+  KlippColors, KlippElevation, KlippLayout, KlippMotion, KlippShape, RoleThemes,
   KlippSpacing, KlippState, KlippTypography,
 } from '@/lib/brand';
 
@@ -154,7 +154,7 @@ const toneStyles = {
   danger: { backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger },
   neutral: { backgroundColor: KlippColors.surfaceMuted, color: KlippColors.slate },
   pro: { backgroundColor: KlippColors.surfaceTeal, color: KlippColors.tealDark },
-  admin: { backgroundColor: KlippColors.surfaceViolet, color: '#593DAA' },
+  admin: { backgroundColor: KlippColors.surfaceViolet, color: RoleThemes.admin.accentStrong },
 } as const;
 
 export function StatusPill({ label, tone = 'neutral' }: StatusPillProps) {
@@ -185,7 +185,7 @@ export function PrimaryButton({
         (disabled || loading) && styles.buttonDisabled, style,
       ]}>
       {loading
-        ? <ActivityIndicator color={isPrimary || isDanger ? '#FFFFFF' : KlippColors.navy} />
+        ? <ActivityIndicator color={isPrimary || isDanger ? KlippColors.white : KlippColors.navy} />
         : <Text style={[
             styles.buttonText,
             (isPrimary || isDanger) && styles.buttonTextOnColor,
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
   buttonDanger: { backgroundColor: KlippColors.danger },
   buttonDisabled: { opacity: KlippState.disabledOpacity },
   buttonText: { color: KlippColors.navy, fontSize: 14, fontWeight: '800' },
-  buttonTextOnColor: { color: '#FFFFFF' },
+  buttonTextOnColor: { color: KlippColors.white },
   buttonTextQuiet: { color: KlippColors.blueDark },
   field: { gap: 7 },
   fieldLabel: { color: KlippColors.slate, ...KlippTypography.label },
@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
   accordionInner: { paddingHorizontal: 16, paddingBottom: 16, gap: 12 },
   sheetOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: KlippColors.overlay },
   sheetPanel: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 10, paddingBottom: Platform.OS === 'ios' ? 30 : 20, borderTopLeftRadius: KlippShape.sheetTop, borderTopRightRadius: KlippShape.sheetTop, backgroundColor: KlippColors.white, overflow: 'hidden' },
-  sheetHandle: { width: 42, height: 5, borderRadius: 999, alignSelf: 'center', marginBottom: 12, backgroundColor: '#D9E1EA' },
+  sheetHandle: { width: 42, height: 5, borderRadius: 999, alignSelf: 'center', marginBottom: 12, backgroundColor: KlippColors.border },
   dialogOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 22, backgroundColor: KlippColors.overlay },
   dialogCard: { width: '100%', maxWidth: 440, padding: 22, borderRadius: KlippShape.dialog, backgroundColor: KlippColors.white, gap: 14, ...KlippElevation.raised },
   dialogTitle: { color: KlippColors.navy, fontSize: 20, lineHeight: 26, fontWeight: '900' },
@@ -435,5 +435,5 @@ const styles = StyleSheet.create({
   emptyState: { minHeight: 190, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: KlippColors.border, borderRadius: KlippShape.card, backgroundColor: KlippColors.surfaceMuted },
   emptyTitle: { color: KlippColors.navy, fontSize: 16, fontWeight: '800', textAlign: 'center' },
   emptyDescription: { maxWidth: 420, color: KlippColors.muted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
-  skeleton: { backgroundColor: '#E8EDF3' },
+  skeleton: { backgroundColor: KlippColors.border },
 });
