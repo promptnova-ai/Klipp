@@ -75,7 +75,10 @@ Deno.serve(async (req) => {
 
     const successUrl = appendCheckoutParams(successBaseUrl, bookingId, true);
     const cancelUrl = appendCheckoutParams(cancelBaseUrl, bookingId, false);
-    const expiresAt = Math.floor(Date.now() / 1000) + 31 * 60;
+    const expiresAt = Math.floor(new Date(attempt.checkout_expires_at).getTime() / 1000);
+    if (!Number.isSafeInteger(expiresAt) || expiresAt - Math.floor(Date.now() / 1000) < 30 * 60) {
+      return jsonResponse({ error: "Checkout attempt is too close to expiry; retry payment" }, 409);
+    }
     const params = new URLSearchParams();
     params.set("mode", "payment");
     params.set("expires_at", String(expiresAt));
