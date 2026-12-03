@@ -23,7 +23,7 @@ const art = {
 } as const;
 
 export function serviceArt(code: string) {
-  const c = code.toLocaleLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+  const c = code.toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (c.includes('barber')) return art.barberia;
   if (c.includes('peluquer') || c.includes('hair')) return art.peluqueria;
   if (c.includes('estetica') || c.includes('belleza') || c.includes('spa')) return art.estetica;
