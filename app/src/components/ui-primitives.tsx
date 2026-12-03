@@ -165,11 +165,11 @@ export function StatusPill({ label, tone = 'neutral' }: StatusPillProps) {
 
 type PrimaryButtonProps = {
   title: string; onPress: () => void; disabled?: boolean; loading?: boolean;
-  variant?: 'primary' | 'secondary' | 'quiet' | 'danger'; style?: StyleProp<ViewStyle>;
+  variant?: 'primary' | 'secondary' | 'quiet' | 'danger'; style?: StyleProp<ViewStyle>; accentColor?: string;
 };
 
 export function PrimaryButton({
-  title, onPress, disabled = false, loading = false, variant = 'primary', style,
+  title, onPress, disabled = false, loading = false, variant = 'primary', style, accentColor,
 }: PrimaryButtonProps) {
   const isPrimary = variant === 'primary';
   const isDanger = variant === 'danger';
@@ -183,6 +183,7 @@ export function PrimaryButton({
         variant === 'secondary' && styles.buttonSecondary,
         variant === 'quiet' && styles.buttonQuiet,
         isDanger && styles.buttonDanger,
+        accentColor && isPrimary && { backgroundColor: accentColor, shadowColor: accentColor },
         (disabled || loading) && styles.buttonDisabled, style,
       ]}>
       {loading
@@ -225,11 +226,11 @@ export function KlippTextField({
 
 type KlippChipProps = {
   label: string; selected?: boolean; onPress: () => void; disabled?: boolean;
-  accessibilityRole?: 'button' | 'radio' | 'tab';
+  accessibilityRole?: 'button' | 'radio' | 'tab'; accentColor?: string; accentSoftColor?: string;
 };
 
 export function KlippChip({
-  label, selected = false, onPress, disabled = false, accessibilityRole = 'button',
+  label, selected = false, onPress, disabled = false, accessibilityRole = 'button', accentColor, accentSoftColor,
 }: KlippChipProps) {
   return (
     <MotionPressable
@@ -237,8 +238,8 @@ export function KlippChip({
       accessibilityLabel={label}
       onPress={onPress}
       disabled={disabled}
-      style={[styles.chip, selected && styles.chipSelected, disabled && styles.buttonDisabled]}>
-      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
+      style={[styles.chip, selected && styles.chipSelected, selected && accentColor ? { borderColor: accentColor } : null, selected && accentSoftColor ? { backgroundColor: accentSoftColor } : null, disabled && styles.buttonDisabled]}>
+      <Text style={[styles.chipText, selected && styles.chipTextSelected, selected && accentColor ? { color: accentColor } : null]}>{label}</Text>
     </MotionPressable>
   );
 }
@@ -252,11 +253,13 @@ type KlippChoiceCardProps = {
   disabled?: boolean;
   mode?: 'radio' | 'checkbox';
   style?: StyleProp<ViewStyle>;
+  accentColor?: string;
+  accentSoftColor?: string;
 };
 
 /** Reusable, animated choice surface for booking, onboarding and settings flows. */
 export function KlippChoiceCard({
-  title, subtitle, selected, onPress, disabled = false, mode = 'radio', style,
+  title, subtitle, selected, onPress, disabled = false, mode = 'radio', style, accentColor, accentSoftColor,
 }: KlippChoiceCardProps) {
   return (
     <MotionPressable
@@ -265,12 +268,12 @@ export function KlippChoiceCard({
       accessibilityState={mode === 'checkbox' ? { checked: selected } : { selected }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.choiceCard, selected && styles.choiceCardSelected, disabled && styles.buttonDisabled, style]}>
+      style={[styles.choiceCard, selected && styles.choiceCardSelected, selected && accentColor ? { borderColor: accentColor } : null, selected && accentSoftColor ? { backgroundColor: accentSoftColor } : null, disabled && styles.buttonDisabled, style]}>
       <View style={styles.choiceCardCopy}>
-        <Text style={[styles.choiceCardTitle, selected && styles.choiceCardTitleSelected]}>{title}</Text>
+        <Text style={[styles.choiceCardTitle, selected && styles.choiceCardTitleSelected, selected && accentColor ? { color: accentColor } : null]}>{title}</Text>
         {subtitle ? <Text style={styles.choiceCardSubtitle}>{subtitle}</Text> : null}
       </View>
-      <View style={[mode === 'checkbox' ? styles.choiceCheckbox : styles.choiceRadio, selected && styles.choiceIndicatorSelected]}>
+      <View style={[mode === 'checkbox' ? styles.choiceCheckbox : styles.choiceRadio, selected && styles.choiceIndicatorSelected, selected && accentColor ? { borderColor: accentColor, backgroundColor: accentColor } : null]}>
         {selected ? <Text style={styles.choiceIndicatorMark}>{mode === 'checkbox' ? '✓' : ''}</Text> : null}
       </View>
     </MotionPressable>
@@ -311,10 +314,11 @@ export function KlippSwitchRow({
 type KlippSegmentedControlProps = {
   options: readonly { label: string; value: string }[];
   value: string; onChange: (value: string) => void; accessibilityLabel: string;
+  accentColor?: string; accentSoftColor?: string;
 };
 
 export function KlippSegmentedControl({
-  options, value, onChange, accessibilityLabel,
+  options, value, onChange, accessibilityLabel, accentColor, accentSoftColor,
 }: KlippSegmentedControlProps) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.segmentedContent} accessibilityLabel={accessibilityLabel}>
@@ -324,6 +328,8 @@ export function KlippSegmentedControl({
           label={option.label}
           selected={value === option.value}
           accessibilityRole="tab"
+          accentColor={accentColor}
+          accentSoftColor={accentSoftColor}
           onPress={() => onChange(option.value)}
         />
       ))}
