@@ -7,7 +7,7 @@ import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { KlippMark } from '@/components/klipp-mark';
 import { KlippColors } from '@/lib/brand';
-import { PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
+import { EmptyState, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
 
@@ -198,7 +198,7 @@ export function ProRequestsScreen() {
               <Text style={styles.offerTitle}>¡Tienes un nuevo servicio cerca!</Text>
               <Text style={styles.offerSubtitle}>Revisa los datos y desliza para aceptar antes de que termine el tiempo.</Text>
 
-              <View style={styles.customerCard}>
+              <SurfaceCard style={styles.customerCard}>
                 {activeRequest.client_avatar_url ? (
                   <Image source={{ uri: activeRequest.client_avatar_url }} style={styles.avatarCircle} />
                 ) : (
@@ -317,10 +317,7 @@ export function ProRequestsScreen() {
       <BrandScreenHeader role="pro" eyebrow="ESPACIO PROFESIONAL" title="Solicitudes" subtitle="Solicitudes nuevas y sustituciones de reservas confirmadas." />
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {!error && requests.length === 0 && reassignments.length === 0 && (
-        <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>No tienes solicitudes pendientes</Text>
-          <Text style={styles.body}>Cuando llegue una solicitud, aparecerá aquí.</Text>
-        </View>
+        <EmptyState title="No tienes solicitudes pendientes" description="Cuando llegue una solicitud, aparecerá aquí." />
       )}
       {reassignments.map((request) => (
         <SurfaceCard key={request.request_id} style={styles.card}>
@@ -472,6 +469,7 @@ function ResponseButton({ label, onPress, disabled, secondary = false }: { label
       onPress={onPress}
       disabled={disabled}
       variant={secondary ? 'secondary' : 'primary'}
+      accentColor={KlippColors.tealDark}
       style={{ flex: 1, minWidth: 0 }}
     />
   );
