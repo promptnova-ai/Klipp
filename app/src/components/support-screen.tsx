@@ -244,7 +244,7 @@ export function SupportScreen() {
       });
       if (escalationError) throw escalationError;
       setNotice('Solicitud enviada. El equipo de Klipp continuará la conversación aquí.');
-      await loadConversation();
+      applyConversationSnapshot(await loadConversation());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No pudimos solicitar atención humana.');
     } finally {
