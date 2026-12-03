@@ -31,7 +31,7 @@ export const KlippSpacing = {
 
 export const KlippTypography = {
   display: { fontSize: 34, lineHeight: 40, fontWeight: '900' as const, letterSpacing: -1.05 },
-  headline: { fontSize: 28, lineHeight: 34, fontWeight: '850' as const, letterSpacing: -0.75 },
+  headline: { fontSize: 28, lineHeight: 34, fontWeight: '800' as const, letterSpacing: -0.75 },
   titleLarge: { fontSize: 21, lineHeight: 27, fontWeight: '800' as const, letterSpacing: -0.35 },
   title: { fontSize: 17, lineHeight: 23, fontWeight: '800' as const },
   body: { fontSize: 14, lineHeight: 21, fontWeight: '400' as const },
