@@ -535,9 +535,7 @@ export function ProProfileScreen() {
       service_area_radius_m: coverageCenter ? coverageRadiusKm * 1000 : null,
     });
     } catch (cause) {
-      setError(cause instanceof Error
-        ? 'No pudimos terminar de guardar todos los cambios. Revisa de nuevo el perfil antes de repetir la operación.'
-        : 'No pudimos terminar de guardar todos los cambios. Revisa de nuevo el perfil antes de repetir la operación.');
+      setError('No pudimos terminar de guardar todos los cambios. Revisa de nuevo el perfil antes de repetir la operación.');
     } finally {
       setSaving(false);
     }
