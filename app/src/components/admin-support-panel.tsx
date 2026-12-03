@@ -202,10 +202,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
         schema: 'public',
         table: 'support_messages',
         filter: `conversation_id=eq.${selected.conversation_id}`,
-      }, () => {
-        const latestSelected = selectedRef.current;
-        if (latestSelected?.conversation_id === selectedConversationId) void loadDetail(latestSelected);
-      })
+      }, () => { void loadDetail(selected); })
       .on('postgres_changes', {
         event: 'UPDATE',
         schema: 'public',
