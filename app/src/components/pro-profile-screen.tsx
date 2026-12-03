@@ -8,7 +8,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { CoverageRadiusPicker, type CoverageCoordinate } from '@/components/coverage-radius-picker';
-import { KlippColors } from '@/lib/brand';
+import { KlippColors, RoleThemes } from '@/lib/brand';
 import { serviceArt } from '@/lib/service-art';
 import { KlippAccordion, KlippChoiceCard, KlippConfirmDialog, KlippSegmentedControl, KlippTextField, MotionPressable, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
@@ -703,13 +703,13 @@ export function ProProfileScreen() {
         <KlippTextField label="Tipo de transporte" maxLength={50} onChangeText={setTransportType} placeholder="Ej. Motor, automóvil o transporte público" value={transportType} />
         <Text style={styles.label}>Área de trabajo</Text>
         <Text style={styles.body}>Elige el centro de tu zona y hasta dónde puedes desplazarte. Los clientes verán tu perfil cuando estén dentro de esta cobertura.</Text>
-        <PrimaryButton title="Usar mi ubicación actual" variant="secondary" onPress={() => void setCoverageFromCurrentLocation()} accentColor={KlippColors.tealDark} />
+        <PrimaryButton title="Usar mi ubicación actual" variant="secondary" onPress={() => void setCoverageFromCurrentLocation()} accentColor={RoleThemes.pro.accentStrong} />
         {coverageCenter ? (
           <>
             <CoverageRadiusPicker center={coverageCenter} onChange={setCoverageCenter} radiusMeters={coverageRadiusKm * 1000} />
             <KlippSegmentedControl
-              accentColor={KlippColors.tealDark}
-              accentSoftColor={KlippColors.surfaceTeal}
+              accentColor={RoleThemes.pro.accentStrong}
+              accentSoftColor={RoleThemes.pro.accentSoft}
               accessibilityLabel="Radio de cobertura"
               options={serviceRadiiKm.map((radius) => ({ label: `${radius} km`, value: String(radius) }))}
               value={String(coverageRadiusKm)}
@@ -812,8 +812,8 @@ export function ProProfileScreen() {
       <Section title="Disponibilidad semanal">
         <Text style={styles.body}>Indica los horarios en que puedes recibir servicios.</Text>
         <KlippSegmentedControl
-          accentColor={KlippColors.tealDark}
-          accentSoftColor={KlippColors.surfaceTeal}
+          accentColor={RoleThemes.pro.accentStrong}
+          accentSoftColor={RoleThemes.pro.accentSoft}
           accessibilityLabel="Día de disponibilidad"
           options={weekdayLabels.map((label, index) => ({ label, value: String(index + 1) }))}
           value={String(weekday)}
@@ -855,11 +855,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Choice({ selected, label, onPress }: { selected: boolean; label: string; onPress: () => void }) {
-  return <KlippChoiceCard title={label} selected={selected} onPress={onPress} mode="radio" accentColor={KlippColors.tealDark} accentSoftColor={KlippColors.surfaceTeal} />;
+  return <KlippChoiceCard title={label} selected={selected} onPress={onPress} mode="radio" accentColor={RoleThemes.pro.accentStrong} accentSoftColor={RoleThemes.pro.accentSoft} />;
 }
 
 function ActionButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return <PrimaryButton title={label} onPress={onPress} disabled={disabled} accentColor={KlippColors.tealDark} />;
+  return <PrimaryButton title={label} onPress={onPress} disabled={disabled} accentColor={RoleThemes.pro.accentStrong} />;
 }
 
 const styles = StyleSheet.create({
@@ -888,13 +888,13 @@ const styles = StyleSheet.create({
   input: { minHeight: 50, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, paddingHorizontal: 13, color: KlippColors.navy, backgroundColor: KlippColors.white, fontSize: 15 },
   multiline: { minHeight: 92, paddingVertical: 10, textAlignVertical: 'top' },
   choiceList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  locationButton: { minHeight: 44, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: KlippColors.surfaceTeal },
-  locationButtonText: { color: KlippColors.tealDark, fontSize: 14, fontWeight: '700' },
+  locationButton: { minHeight: 44, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: RoleThemes.pro.accentSoft },
+  locationButtonText: { color: RoleThemes.pro.accentStrong, fontSize: 14, fontWeight: '700' },
   weekdays: { flexDirection: 'row', justifyContent: 'space-between', gap: 5 },
   choice: { minHeight: 42, paddingHorizontal: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: KlippColors.white },
-  choiceSelected: { borderColor: KlippColors.teal, backgroundColor: KlippColors.surfaceTeal },
+  choiceSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: RoleThemes.pro.accentSoft },
   choiceText: { color: KlippColors.muted, fontSize: 13, fontWeight: '600' },
-  choiceTextSelected: { color: KlippColors.tealDark },
+  choiceTextSelected: { color: RoleThemes.pro.accentStrong },
   serviceRequirements: { paddingHorizontal: 10, gap: 6 },
   requirementsTitle: { color: KlippColors.navy, fontSize: 12, fontWeight: '800' },
   requirementRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 7 },
@@ -908,7 +908,7 @@ const styles = StyleSheet.create({
   durationField: { flex: 1 },
   timeRow: { flexDirection: 'row', gap: 12 },
   timeField: { flex: 1, gap: 6 },
-  actionButton: { minHeight: 52, paddingHorizontal: 18, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: KlippColors.teal },
+  actionButton: { minHeight: 52, paddingHorizontal: 18, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: RoleThemes.pro.accent },
   actionText: { color: KlippColors.white, fontWeight: '700', fontSize: 15 },
   buttonDisabled: { opacity: 0.55 },
   slotRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: KlippColors.border },
