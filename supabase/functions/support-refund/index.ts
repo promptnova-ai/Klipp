@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     });
 
     const { data: operation, error: operationError } = await admin.from("support_refund_operations")
-      .select("id, payment_id, conversation_id, requested_by, amount_dop, reason, idempotency_key, provider_refund_id, status")
+      .select("id, payment_id, conversation_id, requested_by, amount_dop, reason, idempotency_key, provider_refund_id, status, updated_at, created_at")
       .eq("id", operationId)
       .maybeSingle();
     if (operationError) throw operationError;
