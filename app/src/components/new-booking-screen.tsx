@@ -9,6 +9,7 @@ import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { LocationPicker } from '@/components/location-picker';
 import { KlippColors } from '@/lib/brand';
+import { KlippAccordion } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatDop } from '@/lib/format';
 import type { ProCard, PricingTier, Review, ServiceType } from '@/lib/types';
@@ -934,7 +935,11 @@ export function NewBookingScreen() {
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <View style={styles.section}><Text style={styles.sectionTitle}>{title}</Text>{children}</View>;
+  return (
+    <KlippAccordion title={title} defaultExpanded>
+      {children}
+    </KlippAccordion>
+  );
 }
 
 function Choice({ selected, label, secondary, onPress }: { selected: boolean; label: string; secondary?: string; onPress: () => void }) {
