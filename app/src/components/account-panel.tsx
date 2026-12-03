@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BrandScreenHeader } from '@/components/brand-screen-header';
@@ -13,6 +14,7 @@ import { useAuth } from '@/components/auth-provider';
 import { KlippColors, RoleThemes, type KlippRole } from '@/lib/brand';
 
 export function AccountPanel({ roleLabel }: { roleLabel: string }) {
+  const router = useRouter();
   const { profile, signOut } = useAuth();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -73,6 +75,12 @@ export function AccountPanel({ roleLabel }: { roleLabel: string }) {
             <Text style={styles.label}>Tipo de cuenta</Text>
             <Text style={styles.value}>{roleLabel}</Text>
           </View>
+        </SurfaceCard>
+
+        <SurfaceCard style={styles.securityCard}>
+          <Text style={styles.securityTitle}>¿Necesitas ayuda?</Text>
+          <Text style={styles.securityBody}>Resuelve dudas habituales con el asistente de Klipp o continúa con el equipo de soporte.</Text>
+          <PrimaryButton title="Abrir Centro de ayuda" variant="secondary" onPress={() => router.push("/support")} />
         </SurfaceCard>
 
         <SurfaceCard variant="muted" style={styles.securityCard}>
