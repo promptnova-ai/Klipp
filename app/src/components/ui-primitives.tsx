@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AccessibilityInfo, ActivityIndicator, Animated, Easing, Modal, Platform,
   Pressable, ScrollView, StyleSheet, Text, TextInput, View,
@@ -43,7 +43,7 @@ type ScreenEntranceProps = { children: ReactNode; style?: StyleProp<ViewStyle>; 
 
 /** Short route entrance that respects the operating-system reduced-motion setting. */
 export function ScreenEntrance({ children, style, delay = 0 }: ScreenEntranceProps) {
-  const progress = useRef(new Animated.Value(0)).current;
+  const progress = useMemo(() => new Animated.Value(0), []);
   const reducedMotion = useReducedMotionPreference();
 
   useEffect(() => {
@@ -82,7 +82,7 @@ type MotionPressableProps = {
 export function MotionPressable({
   children, onPress, style, disabled = false, accessibilityLabel, accessibilityRole = 'button',
 }: MotionPressableProps) {
-  const scale = useRef(new Animated.Value(1)).current;
+  const scale = useMemo(() => new Animated.Value(1), []);
   const reducedMotion = useReducedMotionPreference();
 
   function animateScale(value: number) {
@@ -333,7 +333,7 @@ export function KlippAccordion({
   title, subtitle, children, defaultExpanded = false, accessibilityLabel,
 }: KlippAccordionProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const progress = useRef(new Animated.Value(defaultExpanded ? 1 : 0)).current;
+  const progress = useMemo(() => new Animated.Value(defaultExpanded ? 1 : 0), []);
   const reducedMotion = useReducedMotionPreference();
 
   useEffect(() => {
