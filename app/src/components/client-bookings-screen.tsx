@@ -139,8 +139,7 @@ export function ClientBookingsScreen() {
           if (!active) return;
           if (messagesError) setError(messagesError.message);
           else setMessages((current) => ({ ...current, [requestedBookingId]: (data ?? []) as BookingMessage[] }));
-        })
-        .catch((cause: unknown) => {
+        }, (cause: unknown) => {
           if (active) setError(cause instanceof Error ? cause.message : 'No pudimos cargar el chat de esta reserva.');
         });
     });
@@ -201,8 +200,7 @@ export function ClientBookingsScreen() {
           else if (typeof data?.latitude === 'number' && typeof data.longitude === 'number') {
             setTracking((current) => ({ ...current, [booking.id]: { latitude: data.latitude, longitude: data.longitude } }));
           }
-        })
-        .catch((cause: unknown) => {
+        }, (cause: unknown) => {
           setError(cause instanceof Error ? cause.message : 'No pudimos actualizar la ubicación del profesional.');
         });
       return channel;
