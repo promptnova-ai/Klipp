@@ -210,6 +210,7 @@ export function AdminScreen() {
     if (item.key === 'verification') return isSuperAdmin || permissions.includes('verification.review');
     if (item.key === 'accounts') return isSuperAdmin || permissions.includes('accounts.read');
     if (item.key === 'issues') return isSuperAdmin || permissions.includes('support.manage');
+    if (item.key === 'support') return isSuperAdmin || permissions.includes('support.manage');
     if (item.key === 'configuration') return isSuperAdmin || permissions.includes('catalog.manage');
     return false;
   });
