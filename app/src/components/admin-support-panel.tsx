@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -131,25 +131,17 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const selectedRef = useRef<ConversationRow | null>(selected);
-  selectedRef.current = selected;
   const selectedConversationId = selected?.conversation_id;
 
   const loadConversations = useCallback(async () => {
-    if (!canManage) return;
+    if (!canManage) return [] as ConversationRow[];
     const { data, error: listError } = await supabase.rpc('admin_list_support_conversations', {
       p_status: filter === 'all' ? null : filter,
       p_search: search.trim() || null,
     });
     if (listError) throw listError;
-    const rows = (data ?? []) as ConversationRow[];
-    setConversations(rows);
-    if (selectedConversationId) {
-      const current = rows.find((row) => row.conversation_id === selectedConversationId);
-      if (current) setSelected(current);
-      else if (filter !== 'all') setSelected(null);
-    }
-  }, [canManage, filter, search, selectedConversationId]);
+    return (data ?? []) as ConversationRow[];
+  }, [canManage, filter, search]);
 
   const loadDetail = useCallback(async (conversation: ConversationRow) => {
     setDetailLoading(true);
@@ -183,24 +175,33 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
 
   useEffect(() => {
     let mounted = true;
-    void loadConversations()
-      .catch((cause) => { if (mounted) setError(cause instanceof Error ? cause.message : 'No pudimos cargar la bandeja.'); })
+    loadConversations()
+      .then((rows) => {
+        if (!mounted) return;
+        setConversations(rows);
+        if (selectedConversationId) {
+          const current = rows.find((row) => row.conversation_id === selectedConversationId);
+          if (current) setSelected(current);
+          else if (filter !== 'all') setSelected(null);
+        }
+      })
+      .catch((cause) => {
+        if (mounted) setError(cause instanceof Error ? cause.message : 'No pudimos cargar la bandeja.');
+      })
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
-  }, [loadConversations]);
+  }, [loadConversations, selectedConversationId, filter]);
 
   useEffect(() => {
-    if (!selectedConversationId) return;
-    const initialSelected = selectedRef.current;
-    if (!initialSelected) return;
-    void loadDetail(initialSelected);
+    if (!selected) return;
+    void loadDetail(selected);
     const channel = supabase
-      .channel(`support-admin-${selectedConversationId}`)
+      .channel(`support-admin-${selected.conversation_id}`)
       .on('postgres_changes', {
         event: 'INSERT',
         schema: 'public',
         table: 'support_messages',
-        filter: `conversation_id=eq.${selectedConversationId}`,
+        filter: `conversation_id=eq.${selected.conversation_id}`,
       }, () => {
         const latestSelected = selectedRef.current;
         if (latestSelected?.conversation_id === selectedConversationId) void loadDetail(latestSelected);
@@ -209,11 +210,17 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
         event: 'UPDATE',
         schema: 'public',
         table: 'support_conversations',
-        filter: `id=eq.${selectedConversationId}`,
-      }, () => { void loadConversations(); })
+        filter: `id=eq.${selected.conversation_id}`,
+      }, () => {
+        void loadConversations().then((rows) => {
+          setConversations(rows);
+          const current = rows.find((row) => row.conversation_id === selected.conversation_id);
+          if (current) setSelected(current);
+        }).catch((cause) => setError(cause instanceof Error ? cause.message : 'No pudimos actualizar la bandeja.'));
+      })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [selectedConversationId, loadDetail, loadConversations]);
+  }, [selected, loadDetail, loadConversations]);
 
   const loadKnowledgeArticles = useCallback(async () => {
     const { data, error: articleError } = await supabase.from('support_knowledge_articles')
@@ -294,8 +301,13 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
     try {
       await operation();
       setNotice(success);
-      await loadConversations();
-      if (selected) await loadDetail(selected);
+      const rows = await loadConversations();
+      setConversations(rows);
+      if (selected) {
+        const current = rows.find((row) => row.conversation_id === selected.conversation_id);
+        if (current) setSelected(current);
+        await loadDetail(selected);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo completar la acción.');
     } finally {
