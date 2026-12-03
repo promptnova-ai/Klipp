@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as Location from 'expo-location';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { LocationPicker } from '@/components/location-picker';
 import { KlippColors } from '@/lib/brand';
-import { KlippAccordion } from '@/components/ui-primitives';
+import { EmptyState, KlippAccordion, KlippTextField, PrimaryButton, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import type { Address } from '@/lib/types';
 
@@ -119,40 +119,72 @@ export function ClientAddressesScreen() {
   return (
     <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor={KlippColors.blueDark} />} keyboardShouldPersistTaps="handled">
       <BrandScreenHeader eyebrow="TU CUENTA" title="Mis direcciones" subtitle="Guarda ubicaciones con GPS para tus próximos servicios." />
-      {addresses.length === 0 && <Text style={styles.body}>Todavía no has guardado una dirección.</Text>}
+      {addresses.length === 0 && (
+        <EmptyState
+          title="Todavía no tienes direcciones"
+          description="Guarda tu casa o trabajo una vez y podrás seleccionarlos en tus próximas reservas."
+        />
+      )}
       {addresses.map((address) => (
-        <View key={address.id} style={styles.addressCard}>
+        <SurfaceCard key={address.id} style={styles.addressCard}>
           <Text style={styles.cardTitle}>{address.label || 'Dirección'}</Text>
           {!!address.street && <Text style={styles.body}>{address.street}</Text>}
           {!!address.references_text && <Text style={styles.body}>Referencias: {address.references_text}</Text>}
-        </View>
+        </SurfaceCard>
       ))}
 
       <KlippAccordion title="Añadir dirección" subtitle="Guarda una ubicación con GPS para futuras reservas." defaultExpanded>
         <View style={{ gap: 12 }}>
-        <Text style={styles.label}>Nombre para identificarla</Text>
-        <TextInput onChangeText={setLabel} placeholder="Casa, trabajo..." placeholderTextColor={KlippColors.hint} style={styles.input} value={label} />
+        <KlippTextField
+          label="Nombre para identificarla"
+          value={label}
+          onChangeText={setLabel}
+          placeholder="Casa, trabajo..."
+          maxLength={50}
+        />
         <Text style={styles.label}>Ubicación del servicio</Text>
         {coordinate ? (
           <>
             <LocationPicker coordinate={coordinate} onChange={setCoordinate} />
-            <TextInput onChangeText={setStreet} placeholder="Dirección aproximada" placeholderTextColor={KlippColors.hint} style={styles.input} value={street} />
-            <Pressable accessibilityRole="button" onPress={() => void locateCurrentPosition()} style={styles.locationButton}>
-              <Text style={styles.locationButtonText}>Usar mi ubicación actual</Text>
-            </Pressable>
+            <KlippTextField
+              label="Dirección aproximada"
+              value={street}
+              onChangeText={setStreet}
+              placeholder="Calle, sector y ciudad"
+            />
+            <PrimaryButton
+              title="Usar mi ubicación actual"
+              variant="secondary"
+              onPress={() => void locateCurrentPosition()}
+              style={{ width: '100%' }}
+            />
           </>
         ) : (
-          <Pressable accessibilityRole="button" onPress={() => void locateCurrentPosition()} style={styles.locationButton}>
-            <Text style={styles.locationButtonText}>Compartir ubicación para continuar</Text>
-          </Pressable>
+          <PrimaryButton
+            title="Compartir ubicación para continuar"
+            variant="secondary"
+            onPress={() => void locateCurrentPosition()}
+            style={{ width: '100%' }}
+          />
         )}
-        <Text style={styles.label}>Indicaciones / Punto de referencia</Text>
-        <TextInput multiline onChangeText={setReferences} placeholder="Puntos de referencia para llegar" placeholderTextColor={KlippColors.hint} style={[styles.input, styles.multiline]} value={references} />
+        <KlippTextField
+          label="Indicaciones / Punto de referencia"
+          multiline
+          maxLength={500}
+          onChangeText={setReferences}
+          placeholder="Puntos de referencia para llegar"
+          value={references}
+          inputStyle={{ minHeight: 82, textAlignVertical: 'top' }}
+        />
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         {notice && <Text accessibilityRole="status" style={styles.success}>{notice}</Text>}
-        <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveAddress()} style={[styles.button, saving && styles.disabled]}>
-          <Text style={styles.buttonText}>{saving ? 'Guardando...' : 'Guardar dirección'}</Text>
-        </Pressable>
+        <PrimaryButton
+          title={saving ? 'Guardando dirección…' : 'Guardar dirección'}
+          loading={saving}
+          disabled={saving}
+          onPress={() => void saveAddress()}
+          style={{ width: '100%' }}
+        />
         </View>
       </KlippAccordion>
     </ScrollView>
