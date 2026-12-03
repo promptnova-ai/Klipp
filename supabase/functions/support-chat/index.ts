@@ -105,6 +105,7 @@ Deno.serve(async (req: Request) => {
       .select("id")
       .in("sender_type", ["client", "pro"])
       .gte("created_at", new Date(Date.now() - 60_000).toISOString())
+      .eq("sender_id", user.id)
       .limit(9);
     if (rateError) throw rateError;
     if ((recentClientMessages ?? []).length >= 8) return jsonResponse({ error: "Please wait before sending another message" }, 429);
@@ -261,7 +262,7 @@ Deno.serve(async (req: Request) => {
       await adminClient.from("support_conversations")
         .update({ updated_at: new Date().toISOString(), last_message_at: new Date().toISOString() })
         .eq("id", conversationId)
-        .eq("client_id", user.id);
+        .eq("requester_id", user.id);
     }
 
     return jsonResponse({ answer, handoffRequested: handedOff, status: handedOff ? "in_review" : "open" });
