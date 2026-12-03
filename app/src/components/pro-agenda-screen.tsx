@@ -167,15 +167,19 @@ export function ProAgendaScreen() {
             distanceInterval: 10,
             timeInterval: 5000,
           }, async ({ coords }) => {
-            const { data: published, error: publishError } = await supabase.rpc('publish_pro_location', {
-              p_booking_id: bookingId,
-              p_latitude: coords.latitude,
-              p_longitude: coords.longitude,
-            });
-            if (publishError && active) setError(publishError.message);
-            if (published === false) {
-              subscription?.remove();
-              if (active) await loadBookings();
+            try {
+              const { data: published, error: publishError } = await supabase.rpc('publish_pro_location', {
+                p_booking_id: bookingId,
+                p_latitude: coords.latitude,
+                p_longitude: coords.longitude,
+              });
+              if (publishError && active) setError(publishError.message);
+              if (published === false) {
+                subscription?.remove();
+                if (active) await loadBookings();
+              }
+            } catch (cause) {
+              if (active) setError(cause instanceof Error ? cause.message : 'No pudimos compartir tu ubicación. Comprueba tu conexión.');
             }
           });
           if (active) subscriptions.push(subscription);
