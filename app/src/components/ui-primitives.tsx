@@ -434,10 +434,10 @@ export function EmptyState({ title, description, action, icon }: EmptyStateProps
   );
 }
 
-type SkeletonBlockProps = { width?: number | string; height?: number; radius?: number };
+type SkeletonBlockProps = { width?: number | '100%' | '80%' | '75%' | '50%' | '25%'; height?: number; radius?: number };
 
 export function SkeletonBlock({ width = '100%', height = 16, radius = KlippShape.control }: SkeletonBlockProps) {
-  return <View accessibilityLabel="Cargando contenido" style={[styles.skeleton, { width: width as number | string, height, borderRadius: radius }]} />;
+  return <View accessibilityLabel="Cargando contenido" style={[styles.skeleton, { width, height, borderRadius: radius }]} />;
 }
 
 const styles = StyleSheet.create({
