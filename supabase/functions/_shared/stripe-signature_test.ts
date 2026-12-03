@@ -27,11 +27,11 @@ Deno.test("rejects a stale Stripe signature", async () => {
 });
 
 Deno.test("rejects a modified request body", async () => {
-  const secret = "whsec_test_secret";
+  const secret = "whsec_dGVzdF9zZWNyZXQ=";
   const timestamp = 1_800_000_000;
   const key = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(secret),
+    new Uint8Array([116, 101, 115, 116, 95, 115, 101, 99, 114, 101, 116]),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
