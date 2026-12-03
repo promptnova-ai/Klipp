@@ -183,7 +183,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                         autoCapitalize="words"
                         onChangeText={setFullName}
                         placeholder="Tu nombre y apellido"
-                        placeholderTextColor="#8A94A6"
+                        placeholderTextColor={KlippColors.muted}
                         style={styles.input}
                         value={fullName}
                       />
@@ -235,7 +235,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                     keyboardType="email-address"
                     onChangeText={setEmail}
                     placeholder="nombre@correo.com"
-                    placeholderTextColor="#8A94A6"
+                    placeholderTextColor={KlippColors.muted}
                     style={styles.input}
                     value={email}
                   />
@@ -246,7 +246,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                     autoComplete={isRegister ? 'new-password' : 'current-password'}
                     onChangeText={setPassword}
                     placeholder={isRegister ? 'Mínimo 6 caracteres' : 'Tu contraseña'}
-                    placeholderTextColor="#8A94A6"
+                    placeholderTextColor={KlippColors.muted}
                     secureTextEntry
                     style={styles.input}
                     value={password}
