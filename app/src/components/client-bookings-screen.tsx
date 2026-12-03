@@ -56,12 +56,15 @@ export function ClientBookingsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [sendingMessageId, setSendingMessageId] = useState<string | null>(null);
+  const sendingMessageLock = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const loadBookings = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) { setBookings([]); setLoading(false); return; }
     setError(null);
+    try {
     const { data, error: queryError } = await supabase
       .from('bookings')
       .select('id, client_id, pro_id, service_type_id, pricing_tier_id, pro_service_id, address_id, client_lat, client_lng, address_text, landmark_notes, assignment_mode, status, scheduled_start, est_minutes, price_dop, commission_pct, commission_dop, pro_payout_dop, notes, created_at, accepted_at, en_route_at, arrived_at, started_at, completed_at, confirmed_at, cancelled_at, cancelled_by, cancel_reason, service_types(name), pricing_tiers(label), addresses(label, street, references_text)')
@@ -109,7 +112,11 @@ export function ClientBookingsScreen() {
     setQueueInfo(Object.fromEntries(queueResults.flatMap((result) =>
       'info' in result && result.info ? [[result.bookingId, result.info]] : [],
     )));
-    setLoading(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar tus reservas. Comprueba tu conexión e inténtalo de nuevo.');
+    } finally {
+      setLoading(false);
+    }
   }, [userId]);
 
   useFocusEffect(useCallback(() => { void loadBookings(); }, [loadBookings]));
@@ -226,40 +233,54 @@ export function ClientBookingsScreen() {
 
   async function refresh() {
     setRefreshing(true);
-    await loadBookings();
-    setRefreshing(false);
+    try {
+      await loadBookings();
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   async function confirmService(bookingId: string) {
+    if (busyId) return;
     setBusyId(bookingId);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('advance_booking', { p_booking_id: bookingId, p_new_status: 'confirmed' });
-    if (rpcError) setError(rpcError.message);
-    else {
-      setNotice('Servicio confirmado.');
-      await loadBookings();
+    try {
+      const { error: rpcError } = await supabase.rpc('advance_booking', { p_booking_id: bookingId, p_new_status: 'confirmed' });
+      if (rpcError) setError(rpcError.message);
+      else {
+        setNotice('Servicio confirmado.');
+        await loadBookings();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos confirmar el servicio. Actualiza la reserva antes de volver a intentarlo.');
+    } finally {
+      setBusyId(null);
     }
-    setBusyId(null);
   }
 
   async function submitReview(booking: ClientBooking) {
-    if (!session?.user.id || !booking.pro_id) return;
+    if (!session?.user.id || !booking.pro_id || busyId) return;
     const rating = ratings[booking.id] ?? 5;
     setBusyId(booking.id);
     setError(null);
-    const { error: reviewError } = await supabase.from('reviews').insert({
-      booking_id: booking.id,
-      client_id: session.user.id,
-      pro_id: booking.pro_id,
-      rating,
-      comment: comments[booking.id]?.trim() || null,
-    });
-    if (reviewError) setError(reviewError.message);
-    else {
-      setNotice('Gracias por compartir tu reseña.');
-      await loadBookings();
+    try {
+      const { error: reviewError } = await supabase.from('reviews').insert({
+        booking_id: booking.id,
+        client_id: session.user.id,
+        pro_id: booking.pro_id,
+        rating,
+        comment: comments[booking.id]?.trim() || null,
+      });
+      if (reviewError) setError(reviewError.message);
+      else {
+        setNotice('Gracias por compartir tu reseña.');
+        await loadBookings();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos enviar tu reseña. Actualiza la reserva antes de volver a intentarlo.');
+    } finally {
+      setBusyId(null);
     }
-    setBusyId(null);
   }
 
   async function toggleChat(bookingId: string) {
@@ -268,33 +289,48 @@ export function ClientBookingsScreen() {
       return;
     }
     setOpenChatId(bookingId);
-    const { data, error: messagesError } = await supabase
-      .from('messages')
-      .select('id, booking_id, sender_id, body, created_at')
-      .eq('booking_id', bookingId)
-      .order('created_at', { ascending: true })
-      .limit(20);
-    if (messagesError) setError(messagesError.message);
-    else setMessages((current) => ({ ...current, [bookingId]: (data ?? []) as BookingMessage[] }));
+    setError(null);
+    try {
+      const { data, error: messagesError } = await supabase
+        .from('messages')
+        .select('id, booking_id, sender_id, body, created_at')
+        .eq('booking_id', bookingId)
+        .order('created_at', { ascending: true })
+        .limit(20);
+      if (messagesError) setError(messagesError.message);
+      else setMessages((current) => ({ ...current, [bookingId]: (data ?? []) as BookingMessage[] }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar la conversación.');
+    }
   }
 
   async function sendMessage(bookingId: string) {
-    if (!session?.user.id) return;
+    if (!session?.user.id || sendingMessageLock.current.has(bookingId)) return;
     const body = messageDrafts[bookingId]?.trim();
     if (!body) return;
-    const { data, error: sendError } = await supabase
-      .from('messages')
-      .insert({ booking_id: bookingId, sender_id: session.user.id, body })
-      .select('id, booking_id, sender_id, body, created_at')
-      .single();
-    if (sendError) setError(sendError.message);
-    else {
-      setMessageDrafts((current) => ({ ...current, [bookingId]: '' }));
-      setMessages((current) => {
-        const currentMessages = current[bookingId] ?? [];
-        if (currentMessages.some((item) => item.id === data.id)) return current;
-        return { ...current, [bookingId]: [...currentMessages, data as BookingMessage].slice(-20) };
-      });
+    sendingMessageLock.current.add(bookingId);
+    setSendingMessageId(bookingId);
+    setError(null);
+    try {
+      const { data, error: sendError } = await supabase
+        .from('messages')
+        .insert({ booking_id: bookingId, sender_id: session.user.id, body })
+        .select('id, booking_id, sender_id, body, created_at')
+        .single();
+      if (sendError) setError(sendError.message);
+      else if (data) {
+        setMessageDrafts((current) => ({ ...current, [bookingId]: '' }));
+        setMessages((current) => {
+          const currentMessages = current[bookingId] ?? [];
+          if (currentMessages.some((item) => item.id === data.id)) return current;
+          return { ...current, [bookingId]: [...currentMessages, data as BookingMessage].slice(-20) };
+        });
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos enviar el mensaje. Comprueba la conversación antes de repetirlo.');
+    } finally {
+      sendingMessageLock.current.delete(bookingId);
+      setSendingMessageId((current) => current === bookingId ? null : current);
     }
   }
 
@@ -370,7 +406,7 @@ export function ClientBookingsScreen() {
                     <Text style={styles.tier}>★ {Number(pro.rating_avg).toFixed(1)} · {pro.transport_type || 'En camino'}</Text>
                   </View>
                 </View>}
-                <PrimaryButton title="Ver seguimiento en vivo" onPress={() => router.push({ pathname: '/tracking', params: { bookingId: booking.id } })} />
+                <PrimaryButton title="Ver seguimiento en vivo" onPress={() => router.push({ pathname: '/(client)/tracking', params: { bookingId: booking.id } })} />
                 <View style={styles.contactActions}>
                   <PrimaryButton title={openChatId === booking.id ? 'Cerrar chat' : 'Abrir chat en Klipp'} variant="secondary" onPress={() => void toggleChat(booking.id)} />
                 </View>
@@ -483,8 +519,9 @@ export function ClientBookingsScreen() {
           )}
           {openChatId && (
             <PrimaryButton
-              title="Enviar mensaje"
-              disabled={!messageDrafts[openChatId]?.trim()}
+              title={sendingMessageId === openChatId ? 'Enviando…' : 'Enviar mensaje'}
+              loading={sendingMessageId === openChatId}
+              disabled={!messageDrafts[openChatId]?.trim() || sendingMessageId === openChatId}
               onPress={() => void sendMessage(openChatId)}
             />
           )}
