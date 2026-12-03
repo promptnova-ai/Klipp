@@ -182,6 +182,8 @@ export function PrimaryButton({
         styles.button, isPrimary && styles.buttonPrimary,
         variant === 'secondary' && styles.buttonSecondary,
         variant === 'quiet' && styles.buttonQuiet,
+        accentColor && variant === 'secondary' ? { borderColor: accentColor } : null,
+        accentColor && (variant === 'secondary' || variant === 'quiet') ? { color: accentColor } : null,
         isDanger && styles.buttonDanger,
         accentColor && isPrimary && { backgroundColor: accentColor, shadowColor: accentColor },
         (disabled || loading) && styles.buttonDisabled, style,
@@ -192,6 +194,7 @@ export function PrimaryButton({
             styles.buttonText,
             (isPrimary || isDanger) && styles.buttonTextOnColor,
             variant === 'quiet' && styles.buttonTextQuiet,
+            accentColor && (variant === 'secondary' || variant === 'quiet') ? { color: accentColor } : null,
           ]}>{title}</Text>}
     </MotionPressable>
   );
@@ -345,11 +348,13 @@ type KlippSelectProps = {
   placeholder?: string;
   disabled?: boolean;
   helperText?: string;
+  accentColor?: string;
+  accentSoftColor?: string;
 };
 
 /** Accessible native dropdown using the same bottom-sheet pattern on touch devices. */
 export function KlippSelect({
-  label, value, options, onChange, placeholder = 'Selecciona una opción', disabled = false, helperText,
+  label, value, options, onChange, placeholder = 'Selecciona una opción', disabled = false, helperText, accentColor, accentSoftColor,
 }: KlippSelectProps) {
   const [visible, setVisible] = useState(false);
   const selected = options.find((option) => option.value === value);
@@ -363,11 +368,11 @@ export function KlippSelect({
         accessibilityState={{ disabled, expanded: visible }}
         disabled={disabled}
         onPress={() => setVisible(true)}
-        style={[styles.selectTrigger, disabled && styles.buttonDisabled]}>
+        style={[styles.selectTrigger, accentColor ? { borderColor: accentColor } : null, disabled && styles.buttonDisabled]}>
         <Text style={[styles.selectValue, !selected && styles.selectPlaceholder]}>
           {selected?.label ?? placeholder}
         </Text>
-        <Text style={styles.selectChevron}>⌄</Text>
+        <Text style={[styles.selectChevron, accentColor ? { color: accentColor } : null]}>⌄</Text>
       </Pressable>
       {helperText ? <Text style={styles.fieldHelper}>{helperText}</Text> : null}
       <KlippBottomSheet visible={visible} onClose={() => setVisible(false)} maxHeight={460} accessibilityLabel={label}>
@@ -384,9 +389,9 @@ export function KlippSelect({
                   onChange(option.value);
                   setVisible(false);
                 }}
-                style={[styles.selectOption, active && styles.selectOptionSelected]}>
-                <Text style={[styles.selectOptionText, active && styles.selectOptionTextSelected]}>{option.label}</Text>
-                {active ? <Text style={styles.selectCheck}>✓</Text> : null}
+                style={[styles.selectOption, active && styles.selectOptionSelected, active && accentColor ? { borderColor: accentColor } : null, active && accentSoftColor ? { backgroundColor: accentSoftColor } : null]}>
+                <Text style={[styles.selectOptionText, active && styles.selectOptionTextSelected, active && accentColor ? { color: accentColor } : null]}>{option.label}</Text>
+                {active ? <Text style={[styles.selectCheck, accentColor ? { color: accentColor } : null]}>✓</Text> : null}
               </Pressable>
             );
           })}
