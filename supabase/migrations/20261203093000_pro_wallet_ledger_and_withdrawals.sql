@@ -40,7 +40,7 @@ create table if not exists public.pro_wallet_withdrawals (
   processed_at timestamptz
 );
 
-create index if not exists public.pro_wallet_withdrawals_pro_created_idx
+create index if not exists pro_wallet_withdrawals_pro_created_idx
   on public.pro_wallet_withdrawals (pro_id, created_at desc);
 
 create table if not exists public.pro_wallet_ledger (
@@ -58,11 +58,11 @@ create table if not exists public.pro_wallet_ledger (
   created_at timestamptz not null default now()
 );
 
-create index if not exists public.pro_wallet_ledger_pro_created_idx
+create index if not exists pro_wallet_ledger_pro_created_idx
   on public.pro_wallet_ledger (pro_id, created_at desc);
-create index if not exists public.pro_wallet_ledger_booking_idx
+create index if not exists pro_wallet_ledger_booking_idx
   on public.pro_wallet_ledger (booking_id);
-create index if not exists public.pro_wallet_ledger_payment_idx
+create index if not exists pro_wallet_ledger_payment_idx
   on public.pro_wallet_ledger (payment_id);
 
 alter table public.pro_wallet_config enable row level security;
@@ -199,13 +199,13 @@ $$;
 revoke all on function private.sync_pro_wallet_source()
   from public, anon, authenticated;
 
-drop trigger if exists public.payments_sync_pro_wallet on public.payments;
-create trigger public.payments_sync_pro_wallet
+drop trigger if exists payments_sync_pro_wallet on public.payments;
+create trigger payments_sync_pro_wallet
   after insert or update of status on public.payments
   for each row execute function private.sync_pro_wallet_source();
 
-drop trigger if exists public.bookings_sync_pro_wallet on public.bookings;
-create trigger public.bookings_sync_pro_wallet
+drop trigger if exists bookings_sync_pro_wallet on public.bookings;
+create trigger bookings_sync_pro_wallet
   after update of status on public.bookings
   for each row execute function public.sync_pro_wallet_source();
 
