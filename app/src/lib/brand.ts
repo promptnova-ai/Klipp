@@ -44,7 +44,7 @@ export const KlippColors = {
   teal: '#FF7058',
   tealDark: '#E65C45',
   gold: '#FF7058',
-  goldLight: '#FFF0EC',
+  goldLight: '#FFF4DB',
   canvas: '#F7F5F0',
   input: '#F1EFE9',
   hint: '#72778A',
