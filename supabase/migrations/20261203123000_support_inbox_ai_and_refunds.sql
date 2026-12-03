@@ -43,7 +43,7 @@ WHERE requester_id IS NULL;
 ALTER TABLE public.support_conversations
   ALTER COLUMN requester_id SET NOT NULL;
 
-DO $$$
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
@@ -127,7 +127,7 @@ CREATE OR REPLACE FUNCTION public.refresh_support_knowledge_search_vector()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public
-AS $$$
+AS $$
 BEGIN
   NEW.search_vector :=
     setweight(to_tsvector('spanish', coalesce(NEW.title, '')), 'A') ||
@@ -297,7 +297,7 @@ CREATE OR REPLACE FUNCTION public.support_create_conversation(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth
-AS $$$
+AS $$
 DECLARE
   v_role text;
   v_conversation_id uuid;
@@ -335,7 +335,7 @@ CREATE OR REPLACE FUNCTION public.support_send_message(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth
-AS $$$
+AS $$
 DECLARE
   v_conversation public.support_conversations%rowtype;
   v_is_staff boolean;
@@ -386,7 +386,7 @@ CREATE OR REPLACE FUNCTION public.support_escalate_conversation(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth
-AS $$$
+AS $$
 DECLARE
   v_requester uuid;
 BEGIN
@@ -438,7 +438,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth
-AS $$$
+AS $$
 BEGIN
   IF NOT (public.is_super_admin() OR public.has_admin_permission('support.manage')) THEN
     RAISE EXCEPTION 'permission denied: support.manage';
@@ -480,7 +480,7 @@ CREATE OR REPLACE FUNCTION public.admin_assign_support_conversation(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth
-AS $$$
+AS $$
 BEGIN
   IF NOT (public.is_super_admin() OR public.has_admin_permission('support.manage')) THEN
     RAISE EXCEPTION 'permission denied: support.manage';
@@ -515,7 +515,7 @@ CREATE OR REPLACE FUNCTION public.admin_update_support_conversation(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth
-AS $$$
+AS $$
 DECLARE
   v_previous text;
 BEGIN
@@ -561,7 +561,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth
-AS $$$
+AS $$
 BEGIN
   IF NOT (public.is_super_admin() OR public.has_admin_permission('support.manage')) THEN
     RAISE EXCEPTION 'permission denied: support.manage';
@@ -638,7 +638,7 @@ CREATE OR REPLACE FUNCTION public.admin_create_support_refund(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth
-AS $$$
+AS $$
 DECLARE
   v_conversation public.support_conversations%rowtype;
   v_payment public.payments%rowtype;
@@ -722,13 +722,13 @@ GRANT EXECUTE ON FUNCTION public.admin_update_support_conversation(uuid,text,tex
 GRANT EXECUTE ON FUNCTION public.admin_list_support_payments(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_create_support_refund(uuid,uuid,bigint,text,text,text) TO authenticated;
 
-DO $$$
+DO $$
 BEGIN
   ALTER PUBLICATION supabase_realtime ADD TABLE public.support_conversations;
 EXCEPTION WHEN duplicate_object THEN NULL;
 WHEN undefined_object THEN NULL;
 END $$;
-DO $$$
+DO $$
 BEGIN
   ALTER PUBLICATION supabase_realtime ADD TABLE public.support_messages;
 EXCEPTION WHEN duplicate_object THEN NULL;
@@ -773,14 +773,14 @@ SET title = EXCLUDED.title,
 -- prepare_stripe_refund is already part of the Connect ledger migration in QA.
 -- Extend its authorization for the dedicated sensitive support refund permission without changing
 -- its proportional transfer-reversal accounting or reconciliation safeguards.
-DO $$$
+DO $$
 BEGIN
   IF to_regprocedure('public.prepare_stripe_refund(uuid)') IS NOT NULL THEN
     EXECUTE $fn$
       CREATE OR REPLACE FUNCTION public.prepare_stripe_refund(p_refund_request_id uuid)
       RETURNS TABLE(refund_id uuid, payment_intent_id text, amount_minor bigint, currency_code text, transfer_id text, transfer_reversal_amount_minor bigint, booking_id uuid)
       LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
-      AS $$body$
+      AS $body$
       DECLARE
         v_refund public.stripe_refund_requests%rowtype;
         v_payment public.payments%rowtype;
