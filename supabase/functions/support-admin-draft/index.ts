@@ -102,6 +102,11 @@ Deno.serve(async (req: Request) => {
     }
 
     const safeLatestMessage = redactSensitiveText(latestMessage.content);
+    const sensitiveCase = /reembolso|devoluci[oó]n|devolver dinero|revers(?:o|ar)|contracargo|chargeback|cobro duplicado|cargo no reconocido|pago no autorizado|fraude|estafa|acoso|amenaza|agresi[oó]n|accidente|lesi[oó]n|dañ[oó]|disputa|compensaci[oó]n/i.test(latestMessage.content);
+    if (sensitiveCase) {
+      return jsonResponse({ error: "This message requires a human-written response because it may involve payment, fraud or safety." }, 409);
+    }
+
     const { data: matchedKnowledge, error: knowledgeError } = await userClient
       .from("support_knowledge_articles")
       .select("title, content, category")
