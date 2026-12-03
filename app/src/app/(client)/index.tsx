@@ -442,7 +442,7 @@ export default function ClientHomeScreen() {
 
       <View style={styles.trustRow}>
         <View style={styles.trustIcon}>
-          <SymbolView name={{ ios: 'checkmark.shield.fill', android: 'verified_user', web: 'verified_user' }} tintColor={KlippColors.tealDark} size={19} />
+          <SymbolView name={{ ios: 'checkmark.shield.fill', android: 'verified_user', web: 'verified_user' }} tintColor={KlippColors.success} size={19} />
         </View>
         <View style={styles.trustCopy}>
           <Text style={styles.trustTitle}>Tu tranquilidad es primero</Text>
@@ -484,7 +484,7 @@ export default function ClientHomeScreen() {
                 <View style={styles.benefitList}>
                   {['Profesionales verificados', 'Precio confirmado antes del pago', 'Seguimiento desde Klipp'].map((benefit) => (
                     <View key={benefit} style={styles.benefit}>
-                      <SymbolView name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }} tintColor={KlippColors.tealDark} size={18} />
+                      <SymbolView name={{ ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' }} tintColor={KlippColors.success} size={18} />
                       <Text style={styles.benefitText}>{benefit}</Text>
                     </View>
                   ))}
@@ -603,11 +603,11 @@ const styles = StyleSheet.create({
   skeletonLine: { width: '90%', height: 10, borderRadius: 5, backgroundColor: KlippColors.border },
   skeletonTitle: { width: '55%', height: 13 },
   skeletonShort: { width: '40%' },
-  trustRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 16, backgroundColor: KlippColors.surfaceTeal },
-  trustIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: KlippColors.surfaceTeal, alignItems: 'center', justifyContent: 'center' },
+  trustRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 16, backgroundColor: KlippColors.surfaceMint },
+  trustIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: KlippColors.surfaceMint, alignItems: 'center', justifyContent: 'center' },
   trustCopy: { flex: 1, gap: 3 },
-  trustTitle: { color: KlippColors.tealDark, fontSize: 14, fontWeight: '700' },
-  trustText: { color: KlippColors.tealDark, fontSize: 12, lineHeight: 18 },
+  trustTitle: { color: KlippColors.success, fontSize: 14, fontWeight: '700' },
+  trustText: { color: KlippColors.success, fontSize: 12, lineHeight: 18 },
   modalRoot: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,23,42,0.42)' },
   modalBackdrop: { ...StyleSheet.absoluteFill },
   detailSheet: { maxHeight: '92%', paddingTop: 10, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: KlippColors.canvas },
@@ -626,7 +626,7 @@ const styles = StyleSheet.create({
   equipmentItems: { marginTop: 4, gap: 9 },
   equipmentItemsTitle: { color: KlippColors.navy, fontSize: 13, fontWeight: '700' },
   equipmentItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  equipmentBullet: { color: KlippColors.tealDark, fontSize: 15, fontWeight: '800' },
+  equipmentBullet: { color: KlippColors.success, fontSize: 15, fontWeight: '800' },
   equipmentItemCopy: { flex: 1, gap: 2 },
   equipmentItemName: { color: KlippColors.navy, fontSize: 12, fontWeight: '700' },
   equipmentItemDetails: { color: KlippColors.muted, fontSize: 11, lineHeight: 16 },
