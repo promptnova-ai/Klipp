@@ -366,9 +366,9 @@ BEGIN
 
   UPDATE public.support_conversations
   SET updated_at = now(), last_message_at = now(),
-      status = CASE WHEN p_is_internal THEN status WHEN v_is_staff THEN 'open' ELSE status END,
-      handoff_requested = CASE WHEN p_is_internal THEN handoff_requested WHEN v_is_staff THEN false ELSE handoff_requested END,
-      needs_human = CASE WHEN p_is_internal THEN needs_human WHEN v_is_staff THEN false ELSE needs_human END,
+      status = CASE WHEN p_is_internal THEN status WHEN v_is_staff THEN 'in_review' ELSE status END,
+      handoff_requested = CASE WHEN p_is_internal THEN handoff_requested WHEN v_is_staff THEN true ELSE handoff_requested END,
+      needs_human = CASE WHEN p_is_internal THEN needs_human WHEN v_is_staff THEN true ELSE needs_human END,
       resolved_at = CASE WHEN v_is_staff AND NOT p_is_internal THEN NULL ELSE resolved_at END,
       resolved_by = CASE WHEN v_is_staff AND NOT p_is_internal THEN NULL ELSE resolved_by END,
       resolution_note = CASE WHEN v_is_staff AND NOT p_is_internal THEN NULL ELSE resolution_note END
