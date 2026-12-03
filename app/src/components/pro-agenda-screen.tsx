@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
-import { ActivityIndicator, AppState, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { KlippColors } from '@/lib/brand';
+import { KlippConfirmDialog } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
 import { getProLocationTaskError, updateActiveProTrackingBookings } from '@/lib/pro-location-task';
@@ -378,26 +379,16 @@ export function ProAgendaScreen() {
 
   return (
     <>
-      <Modal
-        animationType="fade"
-        transparent
+      <KlippConfirmDialog
         visible={equipmentConfirmationBooking !== null}
-        onRequestClose={() => { if (!busyId) setEquipmentConfirmationBooking(null); }}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.equipmentModal}>
-            <Text style={styles.modalTitle}>Confirmar equipamiento</Text>
-            <Text style={styles.modalMessage}>¿Confirmas que tienes contigo todas las herramientas, equipos, productos y materiales necesarios para realizar este servicio? Klipp no espera que utilices materiales del cliente.</Text>
-            <View style={styles.modalActions}>
-              <Pressable accessibilityRole="button" disabled={busyId !== null} onPress={() => setEquipmentConfirmationBooking(null)} style={styles.modalSecondary}>
-                <Text style={styles.modalSecondaryText}>Ahora no</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" disabled={busyId !== null} onPress={() => void confirmEquipmentAndStart()} style={[styles.modalPrimary, busyId !== null && styles.disabled]}>
-                <Text style={styles.modalPrimaryText}>{busyId === equipmentConfirmationBooking?.id ? 'Confirmando…' : 'Sí, confirmo'}</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+        title="Confirmar equipamiento"
+        description="¿Confirmas que tienes contigo todas las herramientas, equipos, productos y materiales necesarios para realizar este servicio? Klipp no espera que utilices materiales del cliente."
+        cancelLabel="Ahora no"
+        confirmLabel={busyId === equipmentConfirmationBooking?.id ? 'Confirmando…' : 'Sí, confirmo'}
+        busy={busyId !== null}
+        onCancel={() => { if (!busyId) setEquipmentConfirmationBooking(null); }}
+        onConfirm={() => void confirmEquipmentAndStart()}
+      />
       <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor={KlippColors.blueDark} />}>
       <BrandScreenHeader role="pro" eyebrow="ESPACIO PROFESIONAL" title="Mi agenda" subtitle="Servicios confirmados y en curso." />
       <View style={styles.presenceCard}>
