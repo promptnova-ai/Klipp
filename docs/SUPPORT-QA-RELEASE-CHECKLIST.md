@@ -43,7 +43,7 @@ Use dedicated QA client, professional and admin accounts with no real customer d
 2. Call `support-admin-draft` as a client, professional, unauthenticated caller, and admin without `support.manage`; expect 401/403 and no draft.
 3. Generate a draft when the latest public message is from the requester and a published knowledge article matches; confirm the function returns the draft and source article titles without inserting a message.
 4. Confirm internal notes are excluded from model context and PII patterns are redacted before the OpenAI request.
-5. Confirm payment and safety categories are blocked from AI drafting and remain human-handled.
+5. Confirm payment and safety categories, plus sensitive payment/fraud/safety keywords in any other category, are blocked from AI drafting and remain human-handled.
 6. Confirm no matching published article returns a controlled 422 response instead of a speculative answer.
 7. Edit the suggested text, then send it manually. Verify the resulting `support_messages` row has the authenticated agent's `sender_id`, `sender_type = 'admin'`, and timestamp. This message record is the attribution trail for who approved and sent the final wording.
 8. Confirm generating, discarding or inserting a draft does not change ticket status, assign the ticket, resolve it, or send a message.
