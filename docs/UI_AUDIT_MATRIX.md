@@ -8,8 +8,8 @@ The second interaction pass also standardizes the client/professional chat surfa
 
 | Area | Route / screen | UI treatment in this pass | Status / next validation |
 |---|---|---|---|
-| Auth | /(auth)/login | Shared Klipp fields and submit action; password visibility control; role-aware auth shell | Apple/Google remain separate provider integration; validate keyboard and recovery flow |
-| Auth | /(auth)/register | Shared fields and submit action; client/professional role choice retained | Validate keyboard, errors, confirmation email and narrow widths |
+| Auth | /(auth)/login | Shared Klipp fields, password visibility, email/password and Apple/Google OAuth actions | Configure Supabase provider credentials/redirect allowlists; validate web + iOS + Android callbacks, keyboard and recovery flow |
+| Auth | /(auth)/register | Shared fields and submit action; client/professional role choice retained; Apple/Google OAuth offered only for client registration | Validate provider callback, profile role creation, keyboard, errors, confirmation email and narrow widths |
 | Auth / PRO | /(auth)/pro-register | Existing 4-step wizard retained; animated step transition and tokenized states; transport choice now uses KlippSelect | Validate picker, keyboard and all step branches |
 | Session | / | Existing role-aware session redirect retained | Test signed-out, client, PRO and admin destinations |
 | Client | /(client) | Search/category discovery retained; service detail uses shared bottom sheet | Validate sheet sizing, safe area and booking selection |
@@ -53,3 +53,8 @@ Test at minimum:
 - Confirm web export and TypeScript checks through GitHub Actions on the draft PR.
 - Validate the iOS and Android native builds before considering a direct RootNative package dependency.
 - Social sign-in providers and payment UX remain separate integration work; this visual pass must not imply OAuth or Stripe is configured.
+
+
+## Social authentication follow-up
+
+Apple and Google OAuth client flows are wired in the follow-up branch. See [AUTH_SOCIAL_PROVIDER_SETUP.md](./AUTH_SOCIAL_PROVIDER_SETUP.md) for provider configuration and the web/native QA matrix. The application code alone does not activate either provider: Supabase credentials, callback allowlists and Apple/Google developer-console setup remain external release prerequisites.
