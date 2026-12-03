@@ -1,6 +1,6 @@
 # Klipp full-app UI audit matrix
 
-This matrix is the review checklist for the RootNative-inspired visual pass. "Updated" means the shared visual system or a route-specific interaction has been applied; it does not mean that final iOS/Android screenshot QA has passed.
+This matrix is the review checklist for the RootNative-inspired visual pass. "Updated" means the shared visual system or a route-specific interaction has been applied; it does not mean that final iOS/Android screenshot QA has passed. The follow-up consistency pass now uses the shared role-aware controls for the main client, PRO and admin forms and actions.
 
 The second interaction pass also standardizes the client/professional chat surfaces, account sign-out confirmation, notification preferences, saved-address controls, authentication fields, PRO request cards and admin order detail disclosure. Functional data and booking transitions were kept in their existing handlers.
 
@@ -32,6 +32,10 @@ The second interaction pass also standardizes the client/professional chat surfa
 - Shared role header removes redundant nested page gutters by default; inset is available for layouts such as Account that do not provide page padding.
 - Screen entrances and press feedback respect operating-system reduced-motion.
 - The admin page uses the same horizontal segmented-control contract as other section switches.
+- Client search, category filters, service selection, booking date/time/professional choices and review controls use shared search, chip, choice, field and button primitives.
+- PRO onboarding, profile, availability and agenda use shared teal-accented fields, choices, selectors, switches, status badges and action buttons.
+- Admin catalog, permissions, account roles, order interventions and issue forms use shared violet-accented selectors, fields, status badges and action buttons.
+- Notification preference switches and notification rows use shared accessible controls and reduced-motion press feedback.
 - Legacy web tabs and route redirects are retained until their live usage is verified; do not remove them based only on filename.
 
 ## Cross-platform visual QA checklist
@@ -50,6 +54,13 @@ Test at minimum:
 ## Outstanding review
 
 - No device screenshot comparison is claimed by this branch yet. Capture approved screenshots after CI succeeds and compare the same viewport before/after.
-- Confirm web export and TypeScript checks through GitHub Actions on the draft PR.
+- Confirm web export, TypeScript and targeted lint checks through GitHub Actions on the draft PR; the expanded workflow includes the PRO profile, agenda, requests and admin operations routes.
 - Validate the iOS and Android native builds before considering a direct RootNative package dependency.
 - Social sign-in providers and payment UX remain separate integration work; this visual pass must not imply OAuth or Stripe is configured.
+
+
+## Follow-up consistency pass — 2026-12-03
+
+The second visual pass removed remaining ad hoc text fields and standard action buttons from the principal route components. Shared search, choice cards, role-accented selectors, switch rows, confirmations, status pills and surface cards now cover Client discovery/booking/reviews/tracking, PRO onboarding/profile/agenda/requests, Notifications and Administration. The two intentional long-press/swipe offer gestures remain custom because their interaction semantics are essential to the PRO response flow.
+
+This is source-level coverage, not a claim that every device viewport or native gesture has been accepted. The expanded GitHub Actions workflow runs targeted lint on the changed screen families plus TypeScript and web export. Screenshot comparison and real-device QA remain release gates.
