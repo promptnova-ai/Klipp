@@ -375,6 +375,19 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
     }, `Estado actualizado: ${statusText(status)}.`);
   }
 
+  async function updatePriority(priority: ConversationRow['priority']) {
+    if (!selected || selected.status === 'resolved') return;
+    await run(`priority:${priority}`, async () => {
+      const { error: priorityError } = await supabase.rpc('admin_update_support_conversation', {
+        p_conversation_id: selected.conversation_id,
+        p_status: selected.status,
+        p_resolution_note: null,
+        p_priority: priority,
+      });
+      if (priorityError) throw priorityError;
+    }, 'Prioridad actualizada.');
+  }
+
   async function confirmRefund() {
     if (!refundTarget || !selected || !canRefund || !profile?.id) return;
     const amount = Number(refundAmount.trim().replace(',', '.'));
@@ -548,6 +561,27 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                   </View>
                   <StatusPill label={statusText(selected.status)} tone={selected.needs_human ? 'warning' : 'info'} />
                 </View>
+                <View style={styles.priorityRow}>
+                  <Text style={styles.fieldLabel}>Prioridad</Text>
+                  {(['low', 'normal', 'high', 'urgent'] as const).map((priority) => (
+                    <Pressable
+                      key={priority}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: selected.priority === priority }}
+                      disabled={Boolean(busy) || selected.status === 'resolved'}
+                      onPress={() => void updatePriority(priority)}
+                      style={[
+                        styles.priorityChip,
+                        selected.priority === priority && styles.priorityChipActive,
+                        (Boolean(busy) || selected.status === 'resolved') && styles.disabled,
+                      ]}
+                    >
+                      <Text style={[styles.priorityText, selected.priority === priority && styles.priorityTextActive]}>
+                        {priority === 'low' ? 'Baja' : priority === 'normal' ? 'Normal' : priority === 'high' ? 'Alta' : 'Urgente'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
                 <View style={styles.actionRow}>
                   <PrimaryButton title={busy === 'assign' ? 'Asignando…' : 'Asignarme'} variant="secondary" disabled={Boolean(busy)} onPress={() => void assignToMe()} style={styles.actionButton} />
                   {selected.status !== 'in_review' && <PrimaryButton title="Atención humana" variant="quiet" disabled={Boolean(busy)} onPress={() => void updateStatus('in_review')} style={styles.actionButton} />}
@@ -581,6 +615,20 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                       <Pressable onPress={() => setInternalNote(false)} style={[styles.toggle, !internalNote && styles.toggleActive]}><Text style={[styles.toggleText, !internalNote && styles.toggleTextActive]}>Respuesta</Text></Pressable>
                       <Pressable onPress={() => setInternalNote(true)} style={[styles.toggle, internalNote && styles.toggleInternal]}><Text style={[styles.toggleText, internalNote && styles.toggleTextActive]}>Nota interna</Text></Pressable>
                     </View>
+                    {!internalNote && (
+                      <View style={styles.quickReplyRow}>
+                        {quickReplies.map((reply) => (
+                          <Pressable
+                            key={reply.label}
+                            accessibilityRole="button"
+                            onPress={() => setDraft(reply.text)}
+                            style={styles.quickReplyChip}
+                          >
+                            <Text style={styles.quickReplyText}>{reply.label}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    )}
                     <TextInput
                       value={draft}
                       onChangeText={setDraft}
@@ -749,6 +797,14 @@ const styles = StyleSheet.create({
   detailHeaderCopy: { gap: 3 },
   muted: { color: KlippColors.muted, fontSize: 10, lineHeight: 15 },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  priorityRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  priorityChip: { paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: '#FFFFFF' },
+  priorityChipActive: { backgroundColor: '#EDEAFB', borderColor: RoleThemes.admin.accentStrong },
+  priorityText: { color: KlippColors.muted, fontSize: 10, fontWeight: '800' },
+  priorityTextActive: { color: RoleThemes.admin.accentStrong },
+  quickReplyRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  quickReplyChip: { paddingHorizontal: 9, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: '#FFFFFF' },
+  quickReplyText: { color: RoleThemes.admin.accentStrong, fontSize: 10, fontWeight: '800' },
   actionButton: { flexGrow: 1, minWidth: 70 },
   messageList: { maxHeight: 340, minHeight: 150, paddingVertical: 4 },
   messageCard: { padding: 10, borderRadius: 12, backgroundColor: '#F5F6F8', marginBottom: 7, gap: 5 },
