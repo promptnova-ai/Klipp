@@ -312,7 +312,7 @@ begin
       from (
         select (created_at at time zone 'America/Santo_Domingo')::date::text as day_key,
           sum(case when direction = 'credit' then amount_dop else -amount_dop end) as amount_dop,
-          count(*) filter (where entry_type = 'earning_credit')::integer as count_earnings
+          (count(*) filter (where entry_type = 'earning_credit') - count(*) filter (where entry_type = 'refund_reversal'))::integer as count_earnings
         from public.pro_wallet_ledger
         where pro_id = v_pro_id
           and entry_type in ('earning_credit','refund_reversal')
