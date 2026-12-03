@@ -40,7 +40,7 @@ create table if not exists public.pro_wallet_withdrawals (
   processed_at timestamptz
 );
 
-create index if not exists pro_wallet_withdrawals_pro_created_idx
+create index if not exists public.pro_wallet_withdrawals_pro_created_idx
   on public.pro_wallet_withdrawals (pro_id, created_at desc);
 
 create table if not exists public.pro_wallet_ledger (
@@ -58,11 +58,11 @@ create table if not exists public.pro_wallet_ledger (
   created_at timestamptz not null default now()
 );
 
-create index if not exists pro_wallet_ledger_pro_created_idx
+create index if not exists public.pro_wallet_ledger_pro_created_idx
   on public.pro_wallet_ledger (pro_id, created_at desc);
-create index if not exists pro_wallet_ledger_booking_idx
+create index if not exists public.pro_wallet_ledger_booking_idx
   on public.pro_wallet_ledger (booking_id);
-create index if not exists pro_wallet_ledger_payment_idx
+create index if not exists public.pro_wallet_ledger_payment_idx
   on public.pro_wallet_ledger (payment_id);
 
 alter table public.pro_wallet_config enable row level security;
@@ -86,11 +86,15 @@ comment on column public.pro_payout_accounts.beneficiary_ref is
 comment on column public.pro_payout_accounts.verified_at is
   'Set only by trusted backend after payout-provider beneficiary verification.';
 
-create or replace function public.refresh_pro_wallet_for_booking(p_booking_id uuid)
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated, service_role;
+
+create or replace function private.refresh_pro_wallet_for_booking(p_booking_id uuid)
 returns void
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_booking public.bookings%rowtype;
@@ -159,40 +163,40 @@ begin
 end;
 $$;
 
-revoke all on function public.refresh_pro_wallet_for_booking(uuid)
+revoke all on function private.refresh_pro_wallet_for_booking(uuid)
   from public, anon, authenticated;
-grant execute on function public.refresh_pro_wallet_for_booking(uuid) to service_role;
+grant execute on function private.refresh_pro_wallet_for_booking(uuid) to service_role;
 
-create or replace function public.sync_pro_wallet_source()
+create or replace function private.sync_pro_wallet_source()
 returns trigger
 language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
 begin
-  if tg_table_name = 'payments' then
-    perform public.refresh_pro_wallet_for_booking(new.booking_id);
+  if tg_table_name = 'public.payments' then
+    perform private.refresh_pro_wallet_for_booking(new.booking_id);
   else
-    perform public.refresh_pro_wallet_for_booking(new.id);
+    perform private.refresh_pro_wallet_for_booking(new.id);
   end if;
   return new;
 end;
 $$;
 
-revoke all on function public.sync_pro_wallet_source()
+revoke all on function private.sync_pro_wallet_source()
   from public, anon, authenticated;
 
-drop trigger if exists payments_sync_pro_wallet on public.payments;
-create trigger payments_sync_pro_wallet
+drop trigger if exists public.payments_sync_pro_wallet on public.payments;
+create trigger public.payments_sync_pro_wallet
   after insert or update of status on public.payments
-  for each row execute function public.sync_pro_wallet_source();
+  for each row execute function private.sync_pro_wallet_source();
 
-drop trigger if exists bookings_sync_pro_wallet on public.bookings;
-create trigger bookings_sync_pro_wallet
+drop trigger if exists public.bookings_sync_pro_wallet on public.bookings;
+create trigger public.bookings_sync_pro_wallet
   after update of status on public.bookings
   for each row execute function public.sync_pro_wallet_source();
 
-create or replace function public.get_my_pro_wallet()
+create or replace function private.get_my_pro_wallet()
 returns jsonb
 language plpgsql
 security definer
@@ -294,10 +298,23 @@ begin
 end;
 $$;
 
+revoke all on function private.get_my_pro_wallet() from public, anon;
+grant execute on function private.get_my_pro_wallet() to authenticated;
+
+
+
+-- Exposed wrappers are SECURITY INVOKER; privileged implementations live in
+-- the non-exposed private schema and enforce auth.uid() ownership themselves.
+create or replace function public.get_my_pro_wallet()
+returns jsonb
+language sql
+security invoker
+set search_path = ''
+as $ select private.get_my_pro_wallet(); $;
 revoke all on function public.get_my_pro_wallet() from public, anon;
 grant execute on function public.get_my_pro_wallet() to authenticated;
 
-create or replace function public.request_pro_wallet_withdrawal(
+create or replace function private.request_pro_wallet_withdrawal(
   p_amount_dop numeric,
   p_idempotency_key text default null
 )
@@ -385,12 +402,26 @@ begin
 end;
 $$;
 
-revoke all on function public.request_pro_wallet_withdrawal(numeric, text)
+revoke all on function private.request_pro_wallet_withdrawal(numeric, text)
   from public, anon;
-grant execute on function public.request_pro_wallet_withdrawal(numeric, text)
+grant execute on function private.request_pro_wallet_withdrawal(numeric, text)
   to authenticated;
 
-create or replace function public.finalize_pro_wallet_withdrawal(
+
+
+create or replace function public.request_pro_wallet_withdrawal(
+  p_amount_dop numeric,
+  p_idempotency_key text default null
+)
+returns uuid
+language sql
+security invoker
+set search_path = ''
+as $ select private.request_pro_wallet_withdrawal(p_amount_dop, p_idempotency_key); $;
+revoke all on function public.request_pro_wallet_withdrawal(numeric, text) from public, anon;
+grant execute on function public.request_pro_wallet_withdrawal(numeric, text) to authenticated;
+
+create or replace function private.finalize_pro_wallet_withdrawal(
   p_withdrawal_id uuid,
   p_success boolean,
   p_provider text default null,
@@ -442,7 +473,7 @@ begin
 end;
 $$;
 
-revoke all on function public.finalize_pro_wallet_withdrawal(uuid, boolean, text, text, text)
+revoke all on function private.finalize_pro_wallet_withdrawal(uuid, boolean, text, text, text)
   from public, anon, authenticated;
-grant execute on function public.finalize_pro_wallet_withdrawal(uuid, boolean, text, text, text)
+grant execute on function private.finalize_pro_wallet_withdrawal(uuid, boolean, text, text, text)
   to service_role;
