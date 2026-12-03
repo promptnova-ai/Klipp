@@ -264,6 +264,34 @@ export function SupportScreen() {
     }
   }
 
+  async function confirmResolved() {
+    if (!conversation || resolving || conversation.status !== 'open' || conversation.handoff_requested) return;
+    setResolving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const { data, error: resolveError } = await supabase.functions.invoke('support-chat', {
+        body: { conversationId: conversation.id, action: 'resolve' },
+      });
+      if (resolveError) throw resolveError;
+      if (data?.status !== 'resolved') throw new Error(data?.error ?? 'No se pudo cerrar la consulta.');
+      applyConversationSnapshot(await loadConversation());
+      setNotice('¡Perfecto! Hemos cerrado esta consulta. Puedes volver a escribirnos cuando lo necesites.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cerrar la consulta.');
+    } finally {
+      setResolving(false);
+    }
+  }
+
+  const latestMessage = messages[messages.length - 1];
+  const canConfirmResolved = Boolean(
+    conversation
+    && conversation.status === 'open'
+    && !conversation.handoff_requested
+    && latestMessage?.sender_type === 'assistant',
+  );
+
   return (
     <KeyboardAvoidingView
       style={[styles.root, { backgroundColor: theme.canvas }]}
