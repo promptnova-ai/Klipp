@@ -76,8 +76,11 @@ export function ClientAddressesScreen() {
 
   async function refresh() {
     setRefreshing(true);
-    await loadAddresses();
-    setRefreshing(false);
+    try {
+      await loadAddresses();
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   async function saveAddress() {
@@ -92,15 +95,22 @@ export function ClientAddressesScreen() {
     setSaving(true);
     setError(null);
     setNotice(null);
-    const { data: addressId, error: saveError } = await supabase.rpc('save_address_at_location', {
-      p_lat: coordinate.latitude,
-      p_lng: coordinate.longitude,
-      p_address_text: street.trim() || null,
-      p_landmark_notes: references.trim(),
-    });
-    if (saveError) setError(saveError.message);
-    else if (typeof addressId !== 'string') setError('No recibimos el identificador de la dirección guardada.');
-    else {
+    try {
+      const { data: addressId, error: saveError } = await supabase.rpc('save_address_at_location', {
+        p_lat: coordinate.latitude,
+        p_lng: coordinate.longitude,
+        p_address_text: street.trim() || null,
+        p_landmark_notes: references.trim(),
+      });
+      if (saveError) {
+        setError(saveError.message);
+        return;
+      }
+      if (typeof addressId !== 'string') {
+        setError('No recibimos la confirmación de la dirección guardada. Actualiza la lista antes de volver a intentarlo.');
+        await loadAddresses();
+        return;
+      }
       const labelValue = label.trim();
       const { error: labelError } = labelValue
         ? await supabase.from('addresses').update({ label: labelValue }).eq('id', addressId).eq('client_id', session.user.id)
@@ -110,8 +120,12 @@ export function ClientAddressesScreen() {
       if (!labelError) setNotice('Dirección guardada.');
       await loadAddresses();
       if (labelError) setError(`La ubicación se guardó, pero no se pudo actualizar su nombre: ${labelError.message}`);
+    } catch {
+      setError('No pudimos confirmar el guardado. Actualiza la lista de direcciones antes de repetir la operación.');
+      try { await loadAddresses(); } catch { /* Keep the original save error visible. */ }
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   if (loading) return <View style={styles.centered}><ActivityIndicator color={KlippColors.blueDark} /><Text style={styles.body}>Cargando direcciones...</Text></View>;
