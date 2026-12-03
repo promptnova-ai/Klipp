@@ -27,7 +27,7 @@ type Conversation = {
 };
 type BookingReference = { id: string; status: string; scheduled_start: string; price_dop: number; created_at: string };
 type SupportMessage = {
-  id: string;
+  id: string | number;
   sender_id: string | null;
   sender_type: 'client' | 'pro' | 'admin' | 'assistant' | 'system';
   content: string;
@@ -81,7 +81,7 @@ export function SupportScreen() {
         .from('support_conversations')
         .select('id, subject, category, status, booking_id, handoff_requested, assigned_admin_id, last_message_at')
         .eq('requester_id', userId)
-        .neq('status', 'closed')
+        .neq('status', 'resolved')
         .order('last_message_at', { ascending: false })
         .limit(1)
         .maybeSingle(),
@@ -188,8 +188,8 @@ export function SupportScreen() {
         activeConversation = {
           id: createdId,
           subject: body.slice(0, 120),
-          category: 'general',
-          status: 'bot_active',
+          category,
+          status: 'open',
           booking_id: selectedBookingId,
           handoff_requested: false,
           assigned_admin_id: null,
@@ -260,7 +260,7 @@ export function SupportScreen() {
       </View>
 
       <View style={styles.statusRow}>
-        <View style={[styles.liveDot, { backgroundColor: conversation?.needs_human ? KlippColors.warning : KlippColors.success }]} />
+        <View style={[styles.liveDot, { backgroundColor: conversation?.handoff_requested ? KlippColors.warning : KlippColors.success }]} />
         <Text style={styles.statusText}>{conversationState}</Text>
         {conversation && <Text style={styles.subjectText} numberOfLines={1}>{conversation.subject}</Text>}
       </View>
@@ -273,7 +273,7 @@ export function SupportScreen() {
           style={styles.chat}
           contentContainerStyle={styles.chatContent}
           data={messages}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => String(item.id)}
           ListHeaderComponent={!conversation ? (
             <View style={styles.welcomeCard}>
               <Text style={styles.welcomeTitle}>Hola, soy el asistente de Klipp</Text>
