@@ -367,7 +367,11 @@ export function KlippAccordion({
         </View>
         <Animated.Text style={[styles.accordionChevron, { transform: [{ rotate }] }]}>⌄</Animated.Text>
       </Pressable>
-      <Animated.View pointerEvents={expanded ? 'auto' : 'none'} style={[styles.accordionBody, { maxHeight, opacity }]}>
+      <Animated.View
+        pointerEvents={expanded ? 'auto' : 'none'}
+        accessibilityElementsHidden={!expanded}
+        importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}
+        style={[styles.accordionBody, { maxHeight, opacity }]}>
         <View style={styles.accordionInner}>{children}</View>
       </Animated.View>
     </View>
