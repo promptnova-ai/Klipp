@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
   showcaseDescription: { color: KlippColors.muted, fontSize: 14, lineHeight: 22, maxWidth: 470 },
   showcaseHighlights: { gap: 12, marginTop: 8 },
   showcaseHighlight: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  showcaseHighlightIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: KlippColors.surfaceTeal },
+  showcaseHighlightIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: KlippColors.surfaceCoral },
   showcaseHighlightCopy: { flex: 1, gap: 2 },
   showcaseHighlightTitle: { color: KlippColors.navy, fontSize: 12, fontWeight: '800' },
   showcaseHighlightDetail: { color: KlippColors.muted, fontSize: 11, lineHeight: 15 },
