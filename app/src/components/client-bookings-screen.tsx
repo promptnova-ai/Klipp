@@ -21,6 +21,8 @@ type QueueInfo = { previous_stops: number; previous_service_in_progress: boolean
 type BookingMessage = { id: number; booking_id: string; sender_id: string; body: string; created_at: string };
 type PaymentSummary = { id: string; booking_id: string; provider: string; amount_dop: number; status: 'pending' | 'held' | 'released' | 'refunded' | 'failed'; created_at: string; held_at: string | null; released_at: string | null };
 
+const chatAvailableStatuses: BookingStatus[] = ['scheduled', 'en_route', 'arrived', 'in_progress'];
+
 const statusLabels: Record<BookingStatus, string> = {
   requested: 'Solicitud enviada',
   awaiting_payment: 'Pago pendiente',
@@ -209,8 +211,8 @@ export function ClientBookingsScreen() {
   }, [bookings]);
 
   useEffect(() => {
-    const activeBookings = bookings.filter((booking) => booking.status === 'en_route');
-    const channels = activeBookings.map((booking) => supabase
+    const chatBookings = bookings.filter((booking) => Boolean(booking.pro_id) && chatAvailableStatuses.includes(booking.status));
+    const channels = chatBookings.map((booking) => supabase
       .channel(`booking-messages:${booking.id}`)
       .on('postgres_changes', {
         event: 'INSERT',
@@ -417,6 +419,9 @@ export function ClientBookingsScreen() {
                 <Text style={styles.body}>Toda la comunicación se realiza dentro de Klipp. No necesitas compartir tu número de teléfono.</Text>
 
               </View>
+            )}
+            {booking.status !== 'en_route' && booking.pro_id && chatAvailableStatuses.includes(booking.status) && (
+              <PrimaryButton title={openChatId === booking.id ? 'Cerrar chat' : 'Abrir chat en Klipp'} variant="secondary" onPress={() => void toggleChat(booking.id)} />
             )}
             {booking.status === 'in_progress' && (
               <View style={styles.queueBanner}>
