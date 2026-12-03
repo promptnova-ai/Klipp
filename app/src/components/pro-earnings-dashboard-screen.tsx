@@ -325,7 +325,7 @@ export function ProEarningsDashboardScreen() {
             <View style={styles.serviceAmount}>
               <Text style={styles.serviceMoney}>{transaction.direction === 'debit' ? '−' : '+'}{formatDop(Number(transaction.amount_dop || 0))}</Text>
               <Text style={[styles.serviceStatus, transaction.direction === 'credit' ? styles.confirmedStatus : styles.pendingStatus]}>
-                {transaction.entry_type === 'earning_credit' ? 'Ganancia' : transaction.entry_type === 'withdrawal_hold' ? 'Retirada solicitada' : transaction.entry_type === 'withdrawal_release' ? 'Fondos devueltos' : transaction.entry_type === 'refund_reversal' ? 'Reembolso' : 'Ajuste'}
+                {transaction.entry_type === 'earning_credit' ? 'Ganancia' : transaction.entry_type === 'withdrawal_hold' && transaction.withdrawal_status === 'paid' ? 'Retirada pagada' : transaction.entry_type === 'withdrawal_hold' && transaction.withdrawal_status === 'failed' ? 'Retirada fallida' : transaction.entry_type === 'withdrawal_hold' ? 'Retirada solicitada' : transaction.entry_type === 'withdrawal_release' ? 'Fondos devueltos' : transaction.entry_type === 'refund_reversal' ? 'Reembolso' : 'Ajuste'}
               </Text>
             </View>
           </View>
