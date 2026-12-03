@@ -3,24 +3,23 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   --font-rounded: Inter, ui-sans-serif, system-ui, sans-serif;
   --font-serif: Georgia, "Times New Roman", serif;
-
-  /* Official Klipp brand palette */
   --klipp-blue: #087EFA;
+  --klipp-blue-strong: #0668D5;
   --klipp-teal: #00C9B7;
   --klipp-coral: #FF6B57;
   --klipp-navy: #10213B;
-
-  /* Shared premium surfaces */
-  --app-background: #F7F9FC;
+  --app-background: #F6F8FB;
   --app-surface: #FFFFFF;
-  --app-input: #F3F6FA;
+  --app-surface-muted: #F7F9FC;
+  --app-input: #F5F7FA;
   --app-hint: #8793A5;
-  --app-border: #E8EDF3;
+  --app-border: #E7ECF2;
   --app-muted: #64748B;
-  --app-radius-control: 14px;
-  --app-radius-card: 20px;
+  --app-danger: #B42318;
+  --app-radius-control: 15px;
+  --app-radius-card: 22px;
+  --app-focus: rgba(8, 126, 250, 0.24);
 }
-
 html, body {
   min-height: 100%;
   background: var(--app-background);
@@ -29,29 +28,37 @@ html, body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-
-*, *::before, *::after {
-  box-sizing: border-box;
-}
-
+*, *::before, *::after { box-sizing: border-box; }
 input, textarea, select {
-  border: 1px solid transparent;
+  border: 1px solid var(--app-border);
   border-radius: var(--app-radius-control);
   background: var(--app-input);
   color: var(--klipp-navy);
   font: inherit;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
 }
-
 input:focus, textarea:focus, select:focus {
-  outline: 2px solid color-mix(in srgb, var(--klipp-blue) 30%, transparent);
-  outline-offset: 1px;
+  outline: 0;
+  border-color: var(--klipp-blue);
+  box-shadow: 0 0 0 3px var(--app-focus);
+  background: var(--app-surface);
 }
-
-input::placeholder, textarea::placeholder {
-  color: var(--app-hint);
-}
-
+input::placeholder, textarea::placeholder { color: var(--app-hint); }
 button {
   font: inherit;
   border-radius: var(--app-radius-control);
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="tab"]:focus-visible {
+  outline: 3px solid var(--app-focus);
+  outline-offset: 3px;
+}
+::selection { color: #FFFFFF; background: var(--klipp-blue-strong); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
