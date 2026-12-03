@@ -65,8 +65,17 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'booking not found';
   END IF;
-  IF v_booking.status <> 'awaiting_payment' OR v_booking.pro_id IS NULL THEN
-    RAISE EXCEPTION 'booking is not ready for payment';
+  IF v_booking.status <> 'awaiting_payment'
+     OR v_booking.pro_id IS NULL
+     OR v_booking.accepted_at IS NULL
+     OR NOT EXISTS (
+       SELECT 1
+       FROM public.booking_requests br
+       WHERE br.booking_id = v_booking.id
+         AND br.pro_id = v_booking.pro_id
+         AND br.status = 'accepted'
+     ) THEN
+    RAISE EXCEPTION 'booking is not ready for payment or has no accepted professional';
   END IF;
   IF v_booking.price_dop IS NULL OR v_booking.price_dop <= 0 THEN
     RAISE EXCEPTION 'booking price is invalid';
