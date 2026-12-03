@@ -87,3 +87,24 @@ Revisión estática del repositorio `main`, lectura de configuración/migracione
 - No se activaron pagos ni se generaron cobros; la documentación AZUL confirma que faltan afiliación, credenciales, homologación y pruebas de callbacks.
 - No se fusionó PR #40 (rediseño) ni PR #41 (estabilización). PR #41 sigue Draft deliberadamente hasta completar diff de esquema, pruebas negativas de autorización y aceptación E2E en dispositivos.
 - No se cambió Auth, RLS, grants, extensiones ni migraciones en producción.
+
+
+### Comparación semántica del esquema efectivo (consulta read-only)
+Se comparó el inventario real de objetos de `public` en ambos proyectos, no sólo el historial de migraciones:
+
+| Objeto | Producción | QA |
+|---|---:|---:|
+| Tablas | 40 | 51 |
+| Vistas | 1 | 1 |
+| Columnas | 304 | 447 |
+| Políticas RLS | 52 | 60 |
+| Funciones públicas | 89 | 132 |
+| Triggers | 27 | 37 |
+
+- QA tiene 12 tablas que no aparecen en producción: `booking_creation_idempotency`, tablas de Stripe Connect/webhooks/disputas/ledger/refunds/transfers y tablas de soporte. Producción conserva `booking_offers`, que no aparece en QA.
+- QA incorpora campos de idempotencia de reserva, expiración/checkout, conciliación y reembolsos en `bookings` y `payments`, además de campos Stripe. Esos campos no están presentes en producción según el inventario consultado.
+- La inspección de funciones confirma que las funciones Stripe y de soporte asociadas a esa línea de cambios están en QA, no en producción. Por tanto, Stripe no está desplegado como integración funcional en producción aunque sí exista código/migraciones en QA.
+- La diferencia de políticas RLS (52 vs 60), funciones (89 vs 132) y triggers (27 vs 37) impide tratar QA como simple réplica de producción. Hay que decidir cuáles de esas funciones se desean llevar al producto, revisar su autorización y escribir migraciones nuevas y secuenciales sobre el esquema real de producción.
+- El diff de inventario no compara todavía todos los índices, constraints, grants, buckets de Storage, secretos ni cron jobs; por tanto, no es un diff de despliegue completo.
+
+**Conclusión técnica:** no existe una ruta segura de promoción automática de QA a producción. Antes de activar pagos o soporte nuevo, hace falta un plan de convergencia con migraciones pequeñas, pruebas de regresión y restauración probada.
