@@ -674,9 +674,13 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                       {refund.transfer_reversal_pending && (
                         <Text style={styles.paymentWarning}>El reembolso al cliente se completó, pero la reversión del importe transferido al profesional todavía necesita conciliación.</Text>
                       )}
-                      {refund.status === 'processing' && !refund.transfer_reversal_pending && (
+                      {(refund.status === 'processing' || refund.transfer_reversal_pending) && (
                         <PrimaryButton
-                          title={busy === `refund-check:${refund.refund_request_id}` ? 'Comprobando…' : 'Comprobar / reintentar conciliación'}
+                          title={busy === `refund-check:${refund.refund_request_id}`
+                            ? 'Comprobando…'
+                            : refund.transfer_reversal_pending
+                              ? 'Reintentar reversión al profesional'
+                              : 'Comprobar / reintentar devolución'}
                           variant="secondary"
                           disabled={Boolean(busy)}
                           onPress={() => void run(`refund-check:${refund.refund_request_id}`, async () => {
