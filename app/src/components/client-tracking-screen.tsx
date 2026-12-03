@@ -99,6 +99,7 @@ export function ClientTrackingScreen() {
     }
 
     setError(null);
+    try {
     const { data, error: bookingError } = await supabase
       .from('bookings')
       .select('id, pro_id, client_lat, client_lng, address_text, landmark_notes, status, scheduled_start, est_minutes, service_type_id, started_at, assignment_mode, service_types(name)')
@@ -159,7 +160,13 @@ export function ClientTrackingScreen() {
       setProfessional(null);
       setProfessionalAcceptanceRate(null);
     }
-    setLoading(false);
+    } catch (cause) {
+      if (isLatestRequest()) {
+        setError(cause instanceof Error ? cause.message : 'No pudimos cargar el seguimiento. Comprueba tu conexión e inténtalo de nuevo.');
+      }
+    } finally {
+      if (isLatestRequest()) setLoading(false);
+    }
   }, [bookingId, userId]);
 
   useEffect(() => {
