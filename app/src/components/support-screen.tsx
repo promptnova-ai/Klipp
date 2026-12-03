@@ -145,7 +145,7 @@ export function SupportScreen() {
       })
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
-  }, [loadConversation]);
+  }, [loadConversation, applyConversationSnapshot]);
 
   useEffect(() => {
     if (!conversation?.id) return;
@@ -242,7 +242,7 @@ export function SupportScreen() {
     } finally {
       setSending(false);
     }
-  }, [conversation, loadConversation, selectedBookingId, sending, userId]);
+  }, [applyConversationSnapshot, conversation, loadConversation, selectedBookingId, sending, userId]);
 
   async function requestHuman() {
     if (!conversation || escalating) return;
