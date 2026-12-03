@@ -310,6 +310,37 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
     [conversations],
   );
 
+  const supportMetrics = useMemo(() => {
+    const unresolved = conversations.filter((item) => item.status !== 'resolved');
+    const urgent = unresolved.filter((item) => item.priority === 'urgent' || item.priority === 'high');
+    const paymentCases = unresolved.filter((item) => /payment|pago|refund|devoluci/i.test(item.category));
+    const safetyCases = unresolved.filter((item) => /safety|seguridad/i.test(item.category));
+    const oldestOpenHours = unresolved.reduce((oldest, item) => {
+      const age = Math.max(0, (Date.now() - new Date(item.created_at).getTime()) / 3_600_000);
+      return Math.max(oldest, Number.isFinite(age) ? age : 0);
+    }, 0);
+    const priorities = [...unresolved]
+      .sort((left, right) => {
+        const score = (item: ConversationRow) =>
+          (item.priority === 'urgent' ? 100 : item.priority === 'high' ? 50 : 0)
+          + (item.needs_human || item.status === 'in_review' ? 30 : 0)
+          + (/payment|pago|refund|devoluci|safety|seguridad/i.test(item.category) ? 20 : 0)
+          + Math.min(24, Math.max(0, (Date.now() - new Date(item.created_at).getTime()) / 3_600_000));
+        return score(right) - score(left);
+      })
+      .slice(0, 3);
+    return {
+      total: conversations.length,
+      unresolved: unresolved.length,
+      resolved: conversations.filter((item) => item.status === 'resolved').length,
+      urgent: urgent.length,
+      paymentCases: paymentCases.length,
+      safetyCases: safetyCases.length,
+      oldestOpenHours,
+      priorities,
+    };
+  }, [conversations]);
+
   async function run(key: string, operation: () => Promise<void>, success: string) {
     if (busy) return;
     setBusy(key);
@@ -447,6 +478,43 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
         </View>
         <View style={styles.counter}><Text style={styles.counterValue}>{waitingCount}</Text><Text style={styles.counterLabel}>Por atender</Text></View>
       </View>
+
+      <SurfaceCard style={styles.metricsPanel}>
+        <View style={styles.metricsHeading}>
+          <View>
+            <Text style={styles.sectionTitle}>Pulso de soporte</Text>
+            <Text style={styles.muted}>Indicadores de los {supportMetrics.total} tickets cargados con el filtro actual</Text>
+          </View>
+          <StatusPill label="En vivo · bandeja" tone="neutral" />
+        </View>
+        <View style={styles.metricsGrid}>
+          <View style={styles.metricTile}><Text style={styles.metricValue}>{supportMetrics.unresolved}</Text><Text style={styles.metricLabel}>Pendientes</Text></View>
+          <View style={styles.metricTile}><Text style={styles.metricValue}>{supportMetrics.resolved}</Text><Text style={styles.metricLabel}>Resueltos</Text></View>
+          <View style={styles.metricTile}><Text style={styles.metricValue}>{supportMetrics.urgent}</Text><Text style={styles.metricLabel}>Alta / urgente</Text></View>
+          <View style={styles.metricTile}><Text style={styles.metricValue}>{supportMetrics.paymentCases}</Text><Text style={styles.metricLabel}>Pagos</Text></View>
+        </View>
+        <View style={styles.metricsFoot}>
+          <Text style={styles.muted}>Seguridad: {supportMetrics.safetyCases} · Mayor antigüedad pendiente: {supportMetrics.oldestOpenHours.toFixed(1)} h</Text>
+          <Text style={styles.metricsDisclaimer}>No representa tiempos medios de respuesta ni resolución; el cálculo se limita a los tickets devueltos por la bandeja.</Text>
+        </View>
+        {supportMetrics.priorities.length > 0 && (
+          <View style={styles.prioritySuggestions}>
+            <Text style={styles.fieldLabel}>Prioridades sugeridas por reglas</Text>
+            {supportMetrics.priorities.map((item) => (
+              <Pressable key={item.conversation_id} onPress={() => {
+                setSelected(item);
+                void loadDetail(item);
+              }} style={styles.prioritySuggestion}>
+                <View style={styles.prioritySuggestionCopy}>
+                  <Text numberOfLines={1} style={styles.prioritySuggestionTitle}>{item.subject}</Text>
+                  <Text style={styles.muted}>{item.priority.toUpperCase()} · {item.category.replaceAll('_', ' ')} · {item.needs_human ? 'Requiere persona' : statusText(item.status)}</Text>
+                </View>
+                <Text style={styles.prioritySuggestionAction}>Abrir ›</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </SurfaceCard>
 
       <Pressable onPress={() => void toggleKnowledge()} style={styles.knowledgeToggle}>
         <View style={styles.knowledgeToggleCopy}>
@@ -781,6 +849,19 @@ const styles = StyleSheet.create({
   counter: { minWidth: 68, alignItems: 'center', padding: 10, borderRadius: 16, backgroundColor: '#34314D' },
   counterValue: { color: '#FFFFFF', fontSize: 22, fontWeight: '900' },
   counterLabel: { color: '#D5D2E7', fontSize: 8, fontWeight: '800' },
+  metricsPanel: { padding: 14, gap: 11 },
+  metricsHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  metricTile: { flexGrow: 1, flexBasis: '22%', minWidth: 75, padding: 10, borderRadius: 12, backgroundColor: '#F5F6F8', gap: 3 },
+  metricValue: { color: KlippColors.navy, fontSize: 20, fontWeight: '900' },
+  metricLabel: { color: KlippColors.muted, fontSize: 9, fontWeight: '800' },
+  metricsFoot: { gap: 3 },
+  metricsDisclaimer: { color: KlippColors.muted, fontSize: 8, lineHeight: 12 },
+  prioritySuggestions: { gap: 7, borderTopWidth: 1, borderTopColor: KlippColors.border, paddingTop: 10 },
+  prioritySuggestion: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 9, borderRadius: 11, backgroundColor: '#F8F7FB' },
+  prioritySuggestionCopy: { flex: 1, gap: 3 },
+  prioritySuggestionTitle: { color: KlippColors.navy, fontSize: 10, fontWeight: '900' },
+  prioritySuggestionAction: { color: RoleThemes.admin.accentStrong, fontSize: 10, fontWeight: '900' },
   filterContent: { flexDirection: 'row', gap: 7, paddingVertical: 2 },
   filterChip: { paddingVertical: 8, paddingHorizontal: 13, borderRadius: 20, backgroundColor: '#F1F2F7', borderWidth: 1, borderColor: KlippColors.border },
   filterChipActive: { backgroundColor: '#332D50', borderColor: '#332D50' },
