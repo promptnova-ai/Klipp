@@ -265,7 +265,7 @@ export function SupportScreen() {
   }
 
   async function confirmResolved() {
-    if (!conversation || resolving || conversation.status !== 'open' || conversation.handoff_requested) return;
+    if (!conversation || resolving || sending || conversation.status !== 'open' || conversation.handoff_requested) return;
     setResolving(true);
     setError(null);
     setNotice(null);
@@ -289,6 +289,7 @@ export function SupportScreen() {
     conversation
     && conversation.status === 'open'
     && !conversation.handoff_requested
+    && !sending
     && latestMessage?.sender_type === 'assistant',
   );
 
@@ -416,7 +417,7 @@ export function SupportScreen() {
       {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
 
       {conversation && !conversation.handoff_requested && conversation.status !== 'resolved' && (
-        <Pressable style={styles.humanLink} onPress={() => void requestHuman()} disabled={escalating || resolving}>
+        <Pressable style={styles.humanLink} onPress={() => void requestHuman()} disabled={escalating || resolving || sending}>
           <Text style={[styles.humanLinkText, { color: theme.accentStrong }]}>{escalating ? 'Solicitando…' : 'Prefiero hablar con una persona'}</Text>
         </Pressable>
       )}
@@ -427,7 +428,7 @@ export function SupportScreen() {
             accessibilityRole="button"
             style={[styles.resolveButton, { backgroundColor: theme.accentStrong }, resolving && styles.sendDisabled]}
             onPress={() => void confirmResolved()}
-            disabled={resolving || escalating}
+            disabled={resolving || escalating || sending}
           >
             <Text style={styles.resolveButtonText}>{resolving ? 'Cerrando consulta…' : 'Sí, marcar como resuelto'}</Text>
           </Pressable>
