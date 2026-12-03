@@ -6,6 +6,7 @@ import { SymbolView } from 'expo-symbols';
 
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors, RoleThemes } from '@/lib/brand';
+import { KlippAccordion } from '@/components/ui-primitives';
 import { KlippMark } from '@/components/klipp-mark';
 import { supabase } from '../../lib/supabase';
 import {
@@ -373,16 +374,11 @@ export function NotificationsScreen() {
           </Pressable>
         )}
 
-        <View style={styles.preferencesCard}>
-          <View style={styles.sectionHeading}>
-            <View style={styles.sectionCopy}>
-              <Text style={styles.sectionTitle}>Tus preferencias</Text>
-              <Text style={styles.preferencesHint}>Decide qué avisos quieres recibir y por qué canal.</Text>
-            </View>
-            <View style={[styles.sectionIcon, { backgroundColor: roleTheme.accentSoft }]}>
-              <SymbolView name={{ ios: 'slider.horizontal.3', android: 'tune', web: 'tune' }} tintColor={roleTheme.accentStrong} size={19} />
-            </View>
-          </View>
+        <KlippAccordion
+          title="Tus preferencias"
+          subtitle="Configura qué avisos quieres recibir y por qué canal."
+          defaultExpanded={false}>
+          <View style={{ gap: 15 }}>
           {preferenceOptions.map(({ eventType, title, description }) => {
             const inAppKey = eventType + ':in_app_enabled';
             const pushKey = eventType + ':push_enabled';
@@ -425,7 +421,8 @@ export function NotificationsScreen() {
           {Platform.OS === 'web' && (
             <Text style={styles.webPushHint}>Los avisos push se pueden activar desde la aplicación instalada en iOS o Android. En esta web seguirás viendo los avisos dentro de Klipp.</Text>
           )}
-        </View>
+          </View>
+        </KlippAccordion>
 
         {Platform.OS !== 'web' && (
           <View style={styles.pushCard}>
