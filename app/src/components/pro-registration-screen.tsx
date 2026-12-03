@@ -413,6 +413,7 @@ export function ProRegistrationScreen() {
                     const selected = selectedServiceId === service.id;
                     return (
                       <KlippChoiceCard
+                        key={service.id}
                         title={service.name}
                         subtitle={service.description ?? undefined}
                         selected={selected}
