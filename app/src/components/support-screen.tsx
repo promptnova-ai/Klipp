@@ -115,12 +115,12 @@ export function SupportScreen() {
     };
   }, [userId]);
 
-  function applyConversationSnapshot(snapshot: Awaited<ReturnType<typeof loadConversation>>) {
+  const applyConversationSnapshot = useCallback((snapshot: Awaited<ReturnType<typeof loadConversation>>) => {
     setConversation(snapshot.conversation);
     setBookings(snapshot.bookings);
     setMessages(snapshot.messages);
     setSelectedBookingId(snapshot.conversation?.booking_id ?? null);
-  }
+  }, []);
 
   useEffect(() => {
     let mounted = true;
