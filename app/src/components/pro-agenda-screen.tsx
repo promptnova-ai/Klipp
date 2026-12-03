@@ -232,6 +232,8 @@ export function ProAgendaScreen() {
           if (!active) return;
           if (messagesError) setError(messagesError.message);
           else setChatMessages((data ?? []) as AgendaMessage[]);
+        }, (cause: unknown) => {
+          if (active) setError(cause instanceof Error ? cause.message : 'No pudimos cargar el chat de esta reserva.');
         });
     });
     return () => { active = false; };
