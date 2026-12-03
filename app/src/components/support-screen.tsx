@@ -20,10 +20,12 @@ type Conversation = {
   subject: string;
   category: string;
   status: string;
+  booking_id: string | null;
   needs_human: boolean;
   assigned_to: string | null;
   last_message_at: string;
 };
+type BookingReference = { id: string; status: string; scheduled_start: string; price_dop: number; created_at: string };
 type SupportMessage = {
   id: string;
   sender_id: string | null;
@@ -63,6 +65,8 @@ export function SupportScreen() {
   const role: KlippRole = profile?.role === 'pro' ? 'pro' : 'client';
   const theme = RoleThemes[role];
   const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [bookings, setBookings] = useState<BookingReference[]>([]);
+  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
@@ -75,16 +79,26 @@ export function SupportScreen() {
   const loadConversation = useCallback(async () => {
     if (!userId) return;
     setError(null);
-    const { data, error: loadError } = await supabase
-      .from('support_conversations')
-      .select('id, subject, category, status, needs_human, assigned_to, last_message_at')
-      .eq('requester_id', userId)
-      .neq('status', 'closed')
-      .order('last_message_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const [{ data, error: loadError }, { data: bookingRows, error: bookingsError }] = await Promise.all([
+      supabase
+        .from('support_conversations')
+        .select('id, subject, category, status, booking_id, needs_human, assigned_to, last_message_at')
+        .eq('requester_id', userId)
+        .neq('status', 'closed')
+        .order('last_message_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase.from('bookings')
+        .select('id, status, scheduled_start, price_dop, created_at')
+        .or(`client_id.eq.${userId},pro_id.eq.${userId}`)
+        .order('created_at', { ascending: false })
+        .limit(5),
+    ]);
     if (loadError) throw loadError;
+    if (bookingsError) throw bookingsError;
+    setBookings((bookingRows ?? []) as BookingReference[]);
     setConversation((data ?? null) as Conversation | null);
+    setSelectedBookingId(data?.booking_id ?? null);
     if (data) {
       const { data: rows, error: messageError } = await supabase
         .from('support_messages')
@@ -161,7 +175,7 @@ export function SupportScreen() {
         const { data: createdId, error: createError } = await supabase.rpc('support_create_conversation', {
           p_subject: body.slice(0, 120),
           p_category: 'general',
-          p_booking_id: null,
+          p_booking_id: selectedBookingId,
           p_initial_message: null,
         });
         if (createError) throw createError;
@@ -171,6 +185,7 @@ export function SupportScreen() {
           subject: body.slice(0, 120),
           category: 'general',
           status: 'bot_active',
+          booking_id: selectedBookingId,
           needs_human: false,
           assigned_to: null,
           last_message_at: new Date().toISOString(),
@@ -206,7 +221,7 @@ export function SupportScreen() {
     } finally {
       setSending(false);
     }
-  }, [conversation, loadConversation, sending, userId]);
+  }, [conversation, loadConversation, selectedBookingId, sending, userId]);
 
   async function requestHuman() {
     if (!conversation || escalating) return;
@@ -267,6 +282,31 @@ export function SupportScreen() {
             <View style={styles.welcomeCard}>
               <Text style={styles.welcomeTitle}>Hola, soy el asistente de Klipp</Text>
               <Text style={styles.welcomeBody}>Puedo guiarte por la aplicación y resolver preguntas habituales. Las incidencias de pagos y los casos especiales los revisa una persona del equipo.</Text>
+              {bookings.length > 0 && (
+                <View style={styles.bookingPicker}>
+                  <Text style={styles.topicHeading}>¿Tu consulta está relacionada con una reserva?</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setSelectedBookingId(null)}
+                    style={[styles.bookingChoice, !selectedBookingId && styles.bookingChoiceActive]}
+                  >
+                    <Text style={[styles.bookingChoiceTitle, !selectedBookingId && styles.bookingChoiceTitleActive]}>Sin reserva asociada</Text>
+                  </Pressable>
+                  {bookings.map((booking) => (
+                    <Pressable
+                      key={booking.id}
+                      accessibilityRole="button"
+                      onPress={() => setSelectedBookingId(booking.id)}
+                      style={[styles.bookingChoice, selectedBookingId === booking.id && styles.bookingChoiceActive]}
+                    >
+                      <Text style={[styles.bookingChoiceTitle, selectedBookingId === booking.id && styles.bookingChoiceTitleActive]}>Reserva {booking.id.slice(0, 8)} · {booking.status.replaceAll('_', ' ')}</Text>
+                      <Text style={[styles.bookingChoiceMeta, selectedBookingId === booking.id && styles.bookingChoiceMetaActive]}>
+                        {new Date(booking.scheduled_start).toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short' })} · {Number(booking.price_dop).toLocaleString('es-DO')} DOP
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
               <Text style={styles.topicHeading}>Accesos rápidos</Text>
               <View style={styles.topicGrid}>
                 {topics.map((topic) => (
@@ -368,6 +408,13 @@ const styles = StyleSheet.create({
   welcomeTitle: { color: KlippColors.navy, fontSize: 19, fontWeight: '900' },
   welcomeBody: { color: KlippColors.muted, fontSize: 12, lineHeight: 19 },
   topicHeading: { color: KlippColors.navy, fontSize: 12, fontWeight: '900', paddingTop: 6 },
+  bookingPicker: { gap: 7, paddingTop: 6 },
+  bookingChoice: { borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12, padding: 10, backgroundColor: '#FBFCFE', gap: 3 },
+  bookingChoiceActive: { backgroundColor: '#EEF3FF', borderColor: KlippColors.blue },
+  bookingChoiceTitle: { color: KlippColors.navy, fontSize: 10, fontWeight: '800' },
+  bookingChoiceTitleActive: { color: KlippColors.blueDark },
+  bookingChoiceMeta: { color: KlippColors.muted, fontSize: 9 },
+  bookingChoiceMetaActive: { color: KlippColors.blueDark },
   topicGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   topicCard: { width: '48%', minHeight: 70, padding: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 16, backgroundColor: '#FBFCFE', gap: 4 },
   topicIcon: { fontSize: 15, fontWeight: '900' },
