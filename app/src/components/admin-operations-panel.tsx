@@ -77,7 +77,6 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<TimelineEvent[]>([]);
   const [filter, setFilter] = useState<StatusFilter>('active');
-  const [loading, setLoading] = useState(true);
   const [timelineLoading, setTimelineLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
@@ -109,11 +108,12 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
     setUpdatedAt(new Date().toISOString());
   }, []);
 
+  const loading = updatedAt === null && error === null;
+
   useEffect(() => {
-    let active = true;
-    void Promise.resolve().then(() => loadBookings()).finally(() => { if (active) setLoading(false); });
+    void loadBookings();
     const interval = setInterval(() => { void loadBookings(); }, 15000);
-    return () => { active = false; clearInterval(interval); };
+    return () => clearInterval(interval);
   }, [loadBookings]);
 
   const selectedBooking = bookings.find((item) => item.booking_id === selectedId) ?? null;
