@@ -87,7 +87,7 @@ Deno.serve(async (req) => {
 
     const [{ data: conversation, error: conversationError }, { data: messages, error: messagesError }, { data: articles, error: articlesError }] = await Promise.all([
       userClient.from("support_conversations")
-        .select("id, requester_id, status, needs_human")
+        .select("id, requester_id, booking_id, status, needs_human")
         .eq("id", conversationId)
         .maybeSingle(),
       userClient.from("support_messages")
@@ -161,7 +161,40 @@ Deno.serve(async (req) => {
       return json({ mode: "human", escalated: true, reply });
     }
 
-    const matchingArticles = findArticles(latestUserMessage.body, articles ?? []);
+    let bookingContext = "";
+    if (conversation.booking_id) {
+      const { data: booking, error: bookingError } = await userClient.from("bookings")
+        .select("status, scheduled_start, price_dop")
+        .eq("id", conversation.booking_id)
+        .maybeSingle();
+      if (bookingError) throw bookingError;
+      if (booking) {
+        const statusDescriptions: Record<string, string> = {
+          requested: "Solicitud enviada; pendiente de aceptación por un profesional.",
+          awaiting_payment: "Un profesional ha aceptado; el cliente debe completar el pago para confirmar.",
+          scheduled: "Reserva confirmada y programada.",
+          en_route: "El profesional ha indicado que está en camino. El usuario puede abrir Reservas y seguir la ubicación en vivo.",
+          arrived: "El profesional ha indicado que llegó al domicilio.",
+          in_progress: "El servicio figura en curso.",
+          completed: "El profesional ha marcado el servicio como terminado; el cliente puede revisar y confirmar.",
+          confirmed: "Servicio confirmado por el cliente.",
+          cancelled: "Reserva cancelada.",
+          disputed: "Reserva con una incidencia registrada; requiere revisión del equipo.",
+          expired: "Solicitud expirada.",
+        };
+        bookingContext = [
+          `Estado actual de la reserva: ${statusDescriptions[booking.status] ?? "Estado no reconocido."}`,
+          `Fecha y hora programada: ${new Date(booking.scheduled_start).toLocaleString("es-DO", { dateStyle: "medium", timeStyle: "short" })}.`,
+          `Importe registrado en la reserva: ${Number(booking.price_dop).toLocaleString("es-DO")} DOP. Este dato no confirma que el pago se haya completado.`,
+        ].join("\\n");
+      }
+    }
+
+    let matchingArticles = findArticles(latestUserMessage.body, articles ?? []);
+    if (matchingArticles.length === 0 && conversation.booking_id) {
+      const reservationArticle = (articles ?? []).find((article) => article.slug === "seguir-reserva");
+      if (reservationArticle) matchingArticles = [{ ...reservationArticle, score: 1 }];
+    }
     if (matchingArticles.length === 0) {
       const { error } = await userClient.rpc("support_escalate_conversation", {
         p_conversation_id: conversationId,
