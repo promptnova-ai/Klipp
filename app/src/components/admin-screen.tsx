@@ -5,6 +5,7 @@ import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { AdminOperationsPanel } from '@/components/admin-operations-panel';
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors } from '@/lib/brand';
+import { KlippSegmentedControl } from '@/components/ui-primitives';
 import type { VerificationStatus } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
 
@@ -395,13 +396,12 @@ export function AdminScreen() {
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <BrandScreenHeader role="admin" eyebrow={isSuperAdmin ? 'ADMINISTRACIÓN · PROPIETARIO' : 'ESPACIO DE TRABAJO'} title={isSuperAdmin ? 'Panel de control' : 'Centro de operaciones'} subtitle={isSuperAdmin ? 'Gestiona el equipo, las cuentas y la operación de Klipp.' : 'Accede a las herramientas disponibles para tu puesto. Las opciones visibles dependen de tus permisos.'} />
-      <View style={styles.sectionTabs}>
-        {visibleSections.map((item) => (
-          <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{ selected: activeSection === item.key }} onPress={() => setSection(item.key)} style={[styles.sectionTab, activeSection === item.key && styles.sectionTabSelected]}>
-            <Text style={[styles.sectionTabText, activeSection === item.key && styles.sectionTabTextSelected]}>{item.title}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <KlippSegmentedControl
+        accessibilityLabel="Secciones de administración"
+        options={visibleSections.map((item) => ({ label: item.title, value: item.key }))}
+        value={activeSection}
+        onChange={(value) => setSection(value as AdminSection)}
+      />
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {visibleSections.length === 0 && <Text style={styles.empty}>Tu cuenta no tiene permisos para acceder a las secciones de administración.</Text>}
       {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
