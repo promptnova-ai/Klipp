@@ -177,6 +177,7 @@ export function PrimaryButton({
   return (
     <MotionPressable
       accessibilityLabel={title}
+      accessibilityState={{ busy: loading }}
       onPress={onPress}
       disabled={disabled || loading}
       style={[
@@ -283,6 +284,7 @@ export function KlippChip({
     <MotionPressable
       accessibilityRole={accessibilityRole}
       accessibilityLabel={label}
+      accessibilityState={{ selected }}
       onPress={onPress}
       disabled={disabled}
       style={[styles.chip, selected && styles.chipSelected, selected && accentColor ? { borderColor: accentColor } : null, selected && accentSoftColor ? { backgroundColor: accentSoftColor } : null, disabled && styles.buttonDisabled]}>
