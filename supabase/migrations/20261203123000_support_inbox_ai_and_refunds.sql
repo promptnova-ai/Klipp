@@ -1,84 +1,104 @@
--- Klipp support hub: user conversations, AI first line, staff inbox and auditable refunds.
--- Prepared on the feature branch only. Apply to QA after review; never deploy this migration blindly to production.
+-- Unified Klipp support inbox, AI knowledge base, staff workflow and Stripe refund controls.
+-- Compatible with the existing QA support/Stripe schema and creates the same foundation on a fresh project.
+-- Apply in QA first. Never apply to the production project without a separate migration review.
 
--- Payment metadata is intentionally provider-specific. Existing AZUL payments remain untouched.
-ALTER TABLE public.payments
-  ADD COLUMN IF NOT EXISTS stripe_payment_intent_id text,
-  ADD COLUMN IF NOT EXISTS stripe_charge_type text,
-  ADD COLUMN IF NOT EXISTS stripe_connected_account_id text,
-  ADD COLUMN IF NOT EXISTS refunded_amount_dop numeric(10,2) NOT NULL DEFAULT 0;
+-- Older deployments already have support_conversations/support_messages. Keep their public contracts
+-- (client_id, content, status=open|in_review|resolved) and extend them instead of creating parallel tables.
+CREATE TABLE IF NOT EXISTS public.support_conversations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  booking_id uuid REFERENCES public.bookings(id) ON DELETE SET NULL,
+  category text NOT NULL DEFAULT 'other' CHECK (category IN ('booking','professional','payment','safety','other')),
+  subject text NOT NULL CHECK (length(trim(subject)) BETWEEN 3 AND 160),
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','in_review','resolved')),
+  handoff_requested boolean NOT NULL DEFAULT false,
+  assigned_admin_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  resolution_note text,
+  resolved_at timestamptz,
+  resolved_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL
+);
+
+ALTER TABLE public.support_conversations
+  ADD COLUMN IF NOT EXISTS requester_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS requester_role text NOT NULL DEFAULT 'client',
+  ADD COLUMN IF NOT EXISTS needs_human boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS priority text NOT NULL DEFAULT 'normal',
+  ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'in_app',
+  ADD COLUMN IF NOT EXISTS last_message_at timestamptz NOT NULL DEFAULT now();
+
+UPDATE public.support_conversations c
+SET requester_id = coalesce(c.requester_id, c.client_id),
+    requester_role = CASE WHEN p.role::text = 'pro' THEN 'pro' ELSE 'client' END,
+    needs_human = c.needs_human OR c.handoff_requested,
+    last_message_at = greatest(c.last_message_at, c.updated_at)
+FROM public.profiles p
+WHERE p.id = c.client_id AND (c.requester_id IS NULL OR c.requester_role IS NULL);
+
+UPDATE public.support_conversations
+SET requester_id = client_id
+WHERE requester_id IS NULL;
+
+ALTER TABLE public.support_conversations
+  ALTER COLUMN requester_id SET NOT NULL;
 
 DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conrelid = 'public.payments'::regclass
-      AND conname = 'payments_stripe_charge_type_check'
+    WHERE conrelid = 'public.support_conversations'::regclass
+      AND conname = 'support_conversations_requester_role_check'
   ) THEN
-    ALTER TABLE public.payments
-      ADD CONSTRAINT payments_stripe_charge_type_check
-      CHECK (stripe_charge_type IS NULL OR stripe_charge_type IN ('platform', 'destination', 'direct', 'separate_transfer'));
+    ALTER TABLE public.support_conversations
+      ADD CONSTRAINT support_conversations_requester_role_check
+      CHECK (requester_role IN ('client','pro'));
   END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conrelid = 'public.payments'::regclass
-      AND conname = 'payments_refunded_amount_valid'
+    WHERE conrelid = 'public.support_conversations'::regclass
+      AND conname = 'support_conversations_priority_check'
   ) THEN
-    ALTER TABLE public.payments
-      ADD CONSTRAINT payments_refunded_amount_valid
-      CHECK (refunded_amount_dop >= 0 AND refunded_amount_dop <= amount_dop);
+    ALTER TABLE public.support_conversations
+      ADD CONSTRAINT support_conversations_priority_check
+      CHECK (priority IN ('low','normal','high','urgent'));
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.support_conversations'::regclass
+      AND conname = 'support_conversations_source_check'
+  ) THEN
+    ALTER TABLE public.support_conversations
+      ADD CONSTRAINT support_conversations_source_check
+      CHECK (source IN ('in_app','booking','ai'));
   END IF;
 END $$;
 
-CREATE UNIQUE INDEX IF NOT EXISTS payments_stripe_payment_intent_uidx
-  ON public.payments (stripe_payment_intent_id)
-  WHERE stripe_payment_intent_id IS NOT NULL;
-
--- This permission is deliberately sensitive and is not included in staff templates.
-INSERT INTO public.staff_permissions (code, description, sensitive)
-VALUES ('payments.refund', 'Ejecutar devoluciones de pagos Stripe desde soporte', true)
-ON CONFLICT (code) DO UPDATE
-SET description = EXCLUDED.description, sensitive = true;
-
-CREATE TABLE IF NOT EXISTS public.support_conversations (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  requester_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  requester_role text NOT NULL CHECK (requester_role IN ('client', 'pro')),
-  booking_id uuid REFERENCES public.bookings(id) ON DELETE SET NULL,
-  subject text NOT NULL CHECK (length(trim(subject)) BETWEEN 3 AND 120),
-  category text NOT NULL DEFAULT 'general',
-  status text NOT NULL DEFAULT 'bot_active'
-    CHECK (status IN ('bot_active', 'waiting_staff', 'assigned', 'waiting_user', 'resolved', 'closed')),
-  priority text NOT NULL DEFAULT 'normal'
-    CHECK (priority IN ('low', 'normal', 'high', 'urgent')),
-  source text NOT NULL DEFAULT 'in_app'
-    CHECK (source IN ('in_app', 'ai', 'booking')),
-  assigned_to uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
-  needs_human boolean NOT NULL DEFAULT false,
-  ai_summary text,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  last_message_at timestamptz NOT NULL DEFAULT now(),
-  resolved_at timestamptz
-);
-
 CREATE INDEX IF NOT EXISTS support_conversations_requester_idx
-  ON public.support_conversations (requester_id, last_message_at DESC);
+  ON public.support_conversations (requester_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS support_conversations_queue_idx
   ON public.support_conversations (status, priority, last_message_at DESC);
 CREATE INDEX IF NOT EXISTS support_conversations_assignee_idx
-  ON public.support_conversations (assigned_to, status, last_message_at DESC);
+  ON public.support_conversations (assigned_admin_id, status, last_message_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.support_messages (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
   conversation_id uuid NOT NULL REFERENCES public.support_conversations(id) ON DELETE CASCADE,
   sender_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
-  sender_type text NOT NULL CHECK (sender_type IN ('user', 'staff', 'assistant', 'system')),
-  body text NOT NULL CHECK (length(trim(body)) BETWEEN 1 AND 4000),
-  is_internal boolean NOT NULL DEFAULT false,
-  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  sender_type text NOT NULL CHECK (sender_type IN ('client','pro','admin','assistant','system')),
+  content text NOT NULL CHECK (char_length(content) BETWEEN 1 AND 5000),
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.support_messages
+  ADD COLUMN IF NOT EXISTS is_internal boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+ALTER TABLE public.support_messages
+  DROP CONSTRAINT IF EXISTS support_messages_sender_type_check;
+ALTER TABLE public.support_messages
+  ADD CONSTRAINT support_messages_sender_type_check
+  CHECK (sender_type IN ('client','pro','admin','assistant','system'));
 
 CREATE INDEX IF NOT EXISTS support_messages_conversation_idx
   ON public.support_messages (conversation_id, created_at ASC);
@@ -86,56 +106,142 @@ CREATE UNIQUE INDEX IF NOT EXISTS support_assistant_reply_once_idx
   ON public.support_messages (conversation_id, (metadata->>'reply_to_message_id'))
   WHERE sender_type = 'assistant' AND metadata ? 'reply_to_message_id';
 
-CREATE TABLE IF NOT EXISTS public.support_articles (
+CREATE TABLE IF NOT EXISTS public.support_knowledge_articles (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   slug text NOT NULL UNIQUE,
   title text NOT NULL,
-  category text NOT NULL,
-  locale text NOT NULL DEFAULT 'es-DO',
   content text NOT NULL,
-  keywords text[] NOT NULL DEFAULT ARRAY[]::text[],
-  active boolean NOT NULL DEFAULT true,
+  category text NOT NULL,
+  published boolean NOT NULL DEFAULT false,
+  updated_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  search_vector tsvector
+);
+
+ALTER TABLE public.support_knowledge_articles
+  ADD COLUMN IF NOT EXISTS locale text NOT NULL DEFAULT 'es-DO',
+  ADD COLUMN IF NOT EXISTS keywords text[] NOT NULL DEFAULT ARRAY[]::text[];
+
+CREATE OR REPLACE FUNCTION public.refresh_support_knowledge_search_vector()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  NEW.search_vector :=
+    setweight(to_tsvector('spanish', coalesce(NEW.title, '')), 'A') ||
+    setweight(to_tsvector('spanish', coalesce(NEW.content, '')), 'B') ||
+    setweight(to_tsvector('spanish', coalesce(array_to_string(NEW.keywords, ' '), '')), 'C');
+  NEW.updated_at := now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS support_knowledge_search_vector_update ON public.support_knowledge_articles;
+CREATE TRIGGER support_knowledge_search_vector_update
+  BEFORE INSERT OR UPDATE OF title, content, keywords
+  ON public.support_knowledge_articles
+  FOR EACH ROW EXECUTE FUNCTION public.refresh_support_knowledge_search_vector();
+
+UPDATE public.support_knowledge_articles
+SET search_vector =
+  setweight(to_tsvector('spanish', coalesce(title, '')), 'A') ||
+  setweight(to_tsvector('spanish', coalesce(content, '')), 'B') ||
+  setweight(to_tsvector('spanish', coalesce(array_to_string(keywords, ' '), '')), 'C')
+WHERE search_vector IS NULL;
+
+CREATE INDEX IF NOT EXISTS support_knowledge_search_idx
+  ON public.support_knowledge_articles USING gin(search_vector);
+
+-- Existing Stripe Connect refund tables are reused. The support module must never maintain
+-- a second refund ledger or bypass the Stripe transfer-reversal reconciliation workflow.
+ALTER TABLE public.payments
+  ADD COLUMN IF NOT EXISTS currency_code text NOT NULL DEFAULT 'DOP',
+  ADD COLUMN IF NOT EXISTS refunded_amount_minor bigint NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS public.stripe_refund_requests (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  booking_id uuid NOT NULL REFERENCES public.bookings(id) ON DELETE RESTRICT,
+  payment_id uuid NOT NULL REFERENCES public.payments(id) ON DELETE RESTRICT,
+  requested_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+  idempotency_key text NOT NULL UNIQUE,
+  amount_minor bigint NOT NULL CHECK (amount_minor > 0),
+  currency_code text NOT NULL,
+  reason text NOT NULL CHECK (reason IN ('duplicate','fraudulent','requested_by_customer','service_not_provided','service_issue','other')),
+  customer_note text,
+  status text NOT NULL DEFAULT 'requested' CHECK (status IN ('requested','processing','succeeded','failed','rejected')),
+  stripe_refund_id text UNIQUE,
+  stripe_transfer_reversal_id text UNIQUE,
+  transfer_reversal_amount_minor bigint NOT NULL DEFAULT 0 CHECK (transfer_reversal_amount_minor >= 0),
+  transfer_reversal_pending boolean NOT NULL DEFAULT false,
+  reviewed_by uuid REFERENCES auth.users(id),
+  reviewed_at timestamptz,
+  failure_code text,
+  failure_message text,
+  created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX IF NOT EXISTS stripe_refund_requests_payment_status_idx
+  ON public.stripe_refund_requests(payment_id, status, created_at DESC);
 
-CREATE TABLE IF NOT EXISTS public.support_refund_operations (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  payment_id uuid NOT NULL REFERENCES public.payments(id),
-  conversation_id uuid REFERENCES public.support_conversations(id) ON DELETE SET NULL,
-  requested_by uuid NOT NULL REFERENCES public.profiles(id),
-  amount_dop numeric(10,2) NOT NULL CHECK (amount_dop > 0),
-  currency text NOT NULL DEFAULT 'dop' CHECK (currency = 'dop'),
-  reason text NOT NULL CHECK (length(trim(reason)) BETWEEN 3 AND 500),
-  idempotency_key text NOT NULL UNIQUE,
-  provider_refund_id text,
-  status text NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending', 'processing', 'succeeded', 'failed', 'rejected')),
-  error_code text,
-  error_message text,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  completed_at timestamptz
-);
-
-CREATE INDEX IF NOT EXISTS support_refund_operations_payment_idx
-  ON public.support_refund_operations (payment_id, created_at DESC);
+INSERT INTO public.staff_permissions (code, description, sensitive)
+VALUES ('payments.refund', 'Autorizar y ejecutar devoluciones Stripe desde soporte', true)
+ON CONFLICT (code) DO UPDATE
+SET description = EXCLUDED.description, sensitive = true;
 
 ALTER TABLE public.support_conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.support_messages ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.support_articles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.support_refund_operations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.support_knowledge_articles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.stripe_refund_requests ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS support_conversations_read_participant_or_staff ON public.support_conversations;
-CREATE POLICY support_conversations_read_participant_or_staff
+DROP POLICY IF EXISTS support_conversations_client_create ON public.support_conversations;
+DROP POLICY IF EXISTS support_conversations_client_read ON public.support_conversations;
+DROP POLICY IF EXISTS support_conversations_admin_read ON public.support_conversations;
+DROP POLICY IF EXISTS support_conversations_admin_update ON public.support_conversations;
+DROP POLICY IF EXISTS support_conversations_requester_create ON public.support_conversations;
+DROP POLICY IF EXISTS support_conversations_requester_read ON public.support_conversations;
+DROP POLICY IF EXISTS support_conversations_staff_read ON public.support_conversations;
+DROP POLICY IF EXISTS support_conversations_staff_update ON public.support_conversations;
+
+CREATE POLICY support_conversations_requester_read
   ON public.support_conversations FOR SELECT TO authenticated
   USING (
     requester_id = (SELECT auth.uid())
     OR public.is_super_admin()
     OR public.has_admin_permission('support.manage')
   );
+CREATE POLICY support_conversations_requester_create
+  ON public.support_conversations FOR INSERT TO authenticated
+  WITH CHECK (
+    requester_id = (SELECT auth.uid())
+    AND client_id = (SELECT auth.uid())
+    AND requester_role IN ('client','pro')
+    AND assigned_admin_id IS NULL
+    AND status = 'open'
+    AND (
+      booking_id IS NULL OR EXISTS (
+        SELECT 1 FROM public.bookings b
+        WHERE b.id = support_conversations.booking_id
+          AND (b.client_id = (SELECT auth.uid()) OR b.pro_id = (SELECT auth.uid()))
+      )
+    )
+  );
+CREATE POLICY support_conversations_staff_read
+  ON public.support_conversations FOR SELECT TO authenticated
+  USING (public.is_super_admin() OR public.has_admin_permission('support.manage'));
+CREATE POLICY support_conversations_staff_update
+  ON public.support_conversations FOR UPDATE TO authenticated
+  USING (public.is_super_admin() OR public.has_admin_permission('support.manage'))
+  WITH CHECK (public.is_super_admin() OR public.has_admin_permission('support.manage'));
 
-DROP POLICY IF EXISTS support_messages_read_participant_or_staff ON public.support_messages;
-CREATE POLICY support_messages_read_participant_or_staff
+DROP POLICY IF EXISTS support_messages_admin_create ON public.support_messages;
+DROP POLICY IF EXISTS support_messages_client_create ON public.support_messages;
+DROP POLICY IF EXISTS support_messages_participant_read ON public.support_messages;
+DROP POLICY IF EXISTS support_messages_requester_create ON public.support_messages;
+DROP POLICY IF EXISTS support_messages_participant_read_v2 ON public.support_messages;
+
+CREATE POLICY support_messages_participant_read_v2
   ON public.support_messages FOR SELECT TO authenticated
   USING (
     (NOT is_internal OR public.is_super_admin() OR public.has_admin_permission('support.manage'))
@@ -149,25 +255,43 @@ CREATE POLICY support_messages_read_participant_or_staff
         )
     )
   );
+CREATE POLICY support_messages_requester_create
+  ON public.support_messages FOR INSERT TO authenticated
+  WITH CHECK (
+    sender_id = (SELECT auth.uid())
+    AND sender_type IN ('client','pro')
+    AND is_internal = false
+    AND EXISTS (
+      SELECT 1 FROM public.support_conversations c
+      WHERE c.id = support_messages.conversation_id
+        AND c.requester_id = (SELECT auth.uid())
+        AND c.status <> 'resolved'
+    )
+  );
 
-DROP POLICY IF EXISTS support_articles_read_active ON public.support_articles;
-CREATE POLICY support_articles_read_active
-  ON public.support_articles FOR SELECT TO authenticated
-  USING (active = true);
+DROP POLICY IF EXISTS support_knowledge_admin_manage ON public.support_knowledge_articles;
+DROP POLICY IF EXISTS support_knowledge_published_read ON public.support_knowledge_articles;
+CREATE POLICY support_knowledge_published_read
+  ON public.support_knowledge_articles FOR SELECT TO authenticated
+  USING (published = true OR public.is_super_admin() OR public.has_admin_permission('support.manage'));
+CREATE POLICY support_knowledge_admin_manage
+  ON public.support_knowledge_articles FOR ALL TO authenticated
+  USING (public.is_super_admin() OR public.has_admin_permission('support.manage'))
+  WITH CHECK (public.is_super_admin() OR public.has_admin_permission('support.manage'));
 
-REVOKE ALL ON public.support_conversations, public.support_messages, public.support_articles,
-  public.support_refund_operations FROM anon, authenticated;
-GRANT SELECT ON public.support_conversations, public.support_messages, public.support_articles TO authenticated;
-REVOKE ALL ON public.support_refund_operations FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.support_refund_operations TO service_role;
+REVOKE ALL ON public.support_conversations, public.support_messages,
+  public.support_knowledge_articles, public.stripe_refund_requests FROM anon;
+GRANT SELECT, INSERT, UPDATE ON public.support_conversations TO authenticated;
+GRANT SELECT, INSERT ON public.support_messages TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.support_knowledge_articles TO authenticated;
+REVOKE ALL ON public.stripe_refund_requests FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.stripe_refund_requests TO service_role;
 GRANT SELECT, UPDATE ON public.payments TO service_role;
 
--- Create a conversation from an authenticated Client or PRO account.
 CREATE OR REPLACE FUNCTION public.support_create_conversation(
   p_subject text,
-  p_category text DEFAULT 'general',
-  p_booking_id uuid DEFAULT NULL,
-  p_initial_message text DEFAULT NULL
+  p_category text DEFAULT 'other',
+  p_booking_id uuid DEFAULT NULL
 ) RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -178,42 +302,35 @@ DECLARE
   v_conversation_id uuid;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'authentication required'; END IF;
-
   SELECT role::text INTO v_role FROM public.profiles WHERE id = auth.uid();
-  IF v_role NOT IN ('client', 'pro') THEN RAISE EXCEPTION 'only client or pro accounts can open support conversations'; END IF;
-  IF NULLIF(trim(p_subject), '') IS NULL OR length(trim(p_subject)) > 120 THEN
-    RAISE EXCEPTION 'subject must contain 3 to 120 characters';
+  IF v_role NOT IN ('client','pro') THEN RAISE EXCEPTION 'only client or pro accounts can open support conversations'; END IF;
+  IF NULLIF(trim(p_subject), '') IS NULL OR length(trim(p_subject)) NOT BETWEEN 3 AND 160 THEN
+    RAISE EXCEPTION 'subject must contain 3 to 160 characters';
+  END IF;
+  IF p_category NOT IN ('booking','professional','payment','safety','other') THEN
+    RAISE EXCEPTION 'invalid support category';
   END IF;
   IF p_booking_id IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM public.bookings b
     WHERE b.id = p_booking_id AND (b.client_id = auth.uid() OR b.pro_id = auth.uid())
-  ) THEN
-    RAISE EXCEPTION 'booking not found or not accessible';
-  END IF;
+  ) THEN RAISE EXCEPTION 'booking not found or not accessible'; END IF;
 
   INSERT INTO public.support_conversations (
-    requester_id, requester_role, booking_id, subject, category, source
+    client_id, requester_id, requester_role, booking_id, category, subject, status,
+    handoff_requested, needs_human, priority, source, last_message_at
   ) VALUES (
-    auth.uid(), v_role, p_booking_id, trim(p_subject),
-    coalesce(nullif(trim(p_category), ''), 'general'),
-    CASE WHEN p_booking_id IS NULL THEN 'ai' ELSE 'booking' END
+    auth.uid(), auth.uid(), v_role, p_booking_id, p_category, trim(p_subject), 'open',
+    false, false, 'normal', CASE WHEN p_booking_id IS NULL THEN 'in_app' ELSE 'booking' END, now()
   ) RETURNING id INTO v_conversation_id;
-
-  IF NULLIF(trim(p_initial_message), '') IS NOT NULL THEN
-    INSERT INTO public.support_messages (conversation_id, sender_id, sender_type, body)
-    VALUES (v_conversation_id, auth.uid(), 'user', trim(p_initial_message));
-  END IF;
-
   RETURN v_conversation_id;
 END;
 $$;
 
--- All user/staff messages go through this function; clients cannot impersonate staff or add internal notes.
 CREATE OR REPLACE FUNCTION public.support_send_message(
   p_conversation_id uuid,
   p_body text,
   p_is_internal boolean DEFAULT false
-) RETURNS uuid
+) RETURNS bigint
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth
@@ -221,58 +338,50 @@ AS $$
 DECLARE
   v_conversation public.support_conversations%rowtype;
   v_is_staff boolean;
-  v_sender_type text;
-  v_message_id uuid;
+  v_message_id bigint;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'authentication required'; END IF;
-  IF NULLIF(trim(p_body), '') IS NULL OR length(trim(p_body)) > 4000 THEN
-    RAISE EXCEPTION 'message must contain 1 to 4000 characters';
+  IF NULLIF(trim(p_body), '') IS NULL OR length(trim(p_body)) > 5000 THEN
+    RAISE EXCEPTION 'message must contain 1 to 5000 characters';
   END IF;
-
-  SELECT * INTO v_conversation
-  FROM public.support_conversations
-  WHERE id = p_conversation_id
-  FOR UPDATE;
+  SELECT * INTO v_conversation FROM public.support_conversations WHERE id = p_conversation_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'conversation not found'; END IF;
 
   v_is_staff := public.is_super_admin() OR public.has_admin_permission('support.manage');
   IF v_conversation.requester_id <> auth.uid() AND NOT v_is_staff THEN
     RAISE EXCEPTION 'conversation access denied';
   END IF;
-  IF p_is_internal AND NOT v_is_staff THEN
-    RAISE EXCEPTION 'only support staff can add internal notes';
-  END IF;
-  IF v_conversation.status = 'closed' AND NOT v_is_staff THEN
-    RAISE EXCEPTION 'conversation is closed';
-  END IF;
+  IF p_is_internal AND NOT v_is_staff THEN RAISE EXCEPTION 'only support staff can add internal notes'; END IF;
+  IF v_conversation.status = 'resolved' AND NOT v_is_staff THEN RAISE EXCEPTION 'conversation is resolved'; END IF;
 
-  v_sender_type := CASE WHEN v_is_staff THEN 'staff' ELSE 'user' END;
-  INSERT INTO public.support_messages (
-    conversation_id, sender_id, sender_type, body, is_internal
-  ) VALUES (
-    p_conversation_id, auth.uid(), v_sender_type, trim(p_body), coalesce(p_is_internal, false)
+  INSERT INTO public.support_messages (conversation_id, sender_id, sender_type, content, is_internal, metadata)
+  VALUES (
+    p_conversation_id,
+    auth.uid(),
+    CASE WHEN v_is_staff THEN 'admin' ELSE v_conversation.requester_role END,
+    trim(p_body),
+    coalesce(p_is_internal, false),
+    jsonb_build_object('source','support_inbox')
   ) RETURNING id INTO v_message_id;
 
   UPDATE public.support_conversations
-  SET updated_at = now(),
-      last_message_at = now(),
-      status = CASE
-        WHEN p_is_internal THEN status
-        WHEN v_is_staff THEN 'waiting_user'
-        WHEN status = 'resolved' THEN 'bot_active'
-        WHEN status = 'waiting_user' AND assigned_to IS NOT NULL THEN 'assigned'
-        WHEN status = 'waiting_user' THEN 'waiting_staff'
-        ELSE status
-      END,
-      resolved_at = CASE WHEN NOT p_is_internal AND NOT v_is_staff THEN NULL ELSE resolved_at END
+  SET updated_at = now(), last_message_at = now(),
+      status = CASE WHEN p_is_internal THEN status WHEN v_is_staff THEN 'open' ELSE status END,
+      handoff_requested = CASE WHEN p_is_internal THEN handoff_requested WHEN v_is_staff THEN false ELSE handoff_requested END,
+      needs_human = CASE WHEN p_is_internal THEN needs_human WHEN v_is_staff THEN false ELSE needs_human END,
+      resolved_at = CASE WHEN v_is_staff AND NOT p_is_internal THEN NULL ELSE resolved_at END,
+      resolved_by = CASE WHEN v_is_staff AND NOT p_is_internal THEN NULL ELSE resolved_by END,
+      resolution_note = CASE WHEN v_is_staff AND NOT p_is_internal THEN NULL ELSE resolution_note END
   WHERE id = p_conversation_id;
 
   RETURN v_message_id;
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.support_escalate_conversation(p_conversation_id uuid, p_reason text DEFAULT NULL)
-RETURNS void
+CREATE OR REPLACE FUNCTION public.support_escalate_conversation(
+  p_conversation_id uuid,
+  p_reason text DEFAULT NULL
+) RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth
@@ -286,16 +395,19 @@ BEGIN
   IF NOT FOUND OR v_requester <> auth.uid() THEN RAISE EXCEPTION 'conversation access denied'; END IF;
 
   UPDATE public.support_conversations
-  SET needs_human = true, status = 'waiting_staff',
-      priority = CASE WHEN priority IN ('low', 'normal') THEN 'high' ELSE priority END,
-      updated_at = now(), last_message_at = now()
-  WHERE id = p_conversation_id AND status <> 'closed';
+  SET handoff_requested = true,
+      needs_human = true,
+      status = 'in_review',
+      priority = CASE WHEN priority IN ('low','normal') THEN 'high' ELSE priority END,
+      updated_at = now(),
+      last_message_at = now()
+  WHERE id = p_conversation_id AND status <> 'resolved';
 
-  INSERT INTO public.support_messages (conversation_id, sender_type, body, metadata)
+  INSERT INTO public.support_messages (conversation_id, sender_type, content, metadata)
   VALUES (
     p_conversation_id, 'system',
     'El usuario ha solicitado atención del equipo de soporte.',
-    jsonb_build_object('event', 'human_handoff')
+    jsonb_build_object('event','human_handoff','reason',left(coalesce(p_reason,''),100))
   );
 END;
 $$;
@@ -333,14 +445,14 @@ BEGIN
   RETURN QUERY
   SELECT c.id, c.requester_id, requester.full_name, au.email::text,
          c.requester_role, c.booking_id, c.subject, c.category, c.status, c.priority,
-         c.assigned_to, assignee.full_name, c.needs_human, c.created_at, c.last_message_at,
-         latest.body
+         c.assigned_admin_id, assignee.full_name, c.needs_human, c.created_at, c.last_message_at,
+         latest.content
   FROM public.support_conversations c
   JOIN public.profiles requester ON requester.id = c.requester_id
   LEFT JOIN auth.users au ON au.id = c.requester_id
-  LEFT JOIN public.profiles assignee ON assignee.id = c.assigned_to
+  LEFT JOIN public.profiles assignee ON assignee.id = c.assigned_admin_id
   LEFT JOIN LATERAL (
-    SELECT m.body FROM public.support_messages m
+    SELECT m.content FROM public.support_messages m
     WHERE m.conversation_id = c.id AND NOT m.is_internal
     ORDER BY m.created_at DESC LIMIT 1
   ) latest ON true
@@ -354,7 +466,7 @@ BEGIN
     )
   ORDER BY
     CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
-    CASE c.status WHEN 'waiting_staff' THEN 0 WHEN 'assigned' THEN 1 WHEN 'bot_active' THEN 2 ELSE 3 END,
+    CASE WHEN c.status = 'in_review' THEN 0 WHEN c.status = 'open' THEN 1 ELSE 2 END,
     c.last_message_at DESC
   LIMIT 200;
 END;
@@ -374,30 +486,29 @@ BEGIN
   END IF;
   IF p_assigned_to IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM public.profiles p
-    WHERE p.id = p_assigned_to
-      AND p.role::text = 'admin'
+    WHERE p.id = p_assigned_to AND p.role::text = 'admin'
       AND (public.is_super_admin() OR public.has_admin_permission('support.manage'))
-  ) THEN
-    RAISE EXCEPTION 'assignee must be an administrator with support access';
-  END IF;
+  ) THEN RAISE EXCEPTION 'assignee must be an administrator with support access'; END IF;
+
   UPDATE public.support_conversations
-  SET assigned_to = p_assigned_to,
-      status = CASE WHEN p_assigned_to IS NULL THEN 'waiting_staff' ELSE 'assigned' END,
+  SET assigned_admin_id = p_assigned_to,
+      handoff_requested = true,
+      needs_human = true,
+      status = 'in_review',
       updated_at = now()
   WHERE id = p_conversation_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'conversation not found'; END IF;
 
   INSERT INTO public.admin_audit_log (actor_id, action, target_id, details)
-  VALUES (
-    auth.uid(), 'support.conversation_assigned', p_conversation_id,
-    jsonb_build_object('assigned_to', p_assigned_to)
-  );
+  VALUES (auth.uid(), 'support.conversation_assigned', p_conversation_id,
+          jsonb_build_object('assigned_admin_id', p_assigned_to));
 END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.admin_update_support_conversation(
   p_conversation_id uuid,
   p_status text,
+  p_resolution_note text DEFAULT NULL,
   p_priority text DEFAULT NULL
 ) RETURNS void
 LANGUAGE plpgsql
@@ -410,28 +521,29 @@ BEGIN
   IF NOT (public.is_super_admin() OR public.has_admin_permission('support.manage')) THEN
     RAISE EXCEPTION 'permission denied: support.manage';
   END IF;
-  IF p_status NOT IN ('bot_active', 'waiting_staff', 'assigned', 'waiting_user', 'resolved', 'closed') THEN
-    RAISE EXCEPTION 'invalid support status';
+  IF p_status NOT IN ('open','in_review','resolved') THEN RAISE EXCEPTION 'invalid support status'; END IF;
+  IF p_priority IS NOT NULL AND p_priority NOT IN ('low','normal','high','urgent') THEN RAISE EXCEPTION 'invalid priority'; END IF;
+  IF p_status = 'resolved' AND NULLIF(trim(p_resolution_note), '') IS NULL THEN
+    RAISE EXCEPTION 'a resolution note is required';
   END IF;
-  IF p_priority IS NOT NULL AND p_priority NOT IN ('low', 'normal', 'high', 'urgent') THEN
-    RAISE EXCEPTION 'invalid support priority';
-  END IF;
-  SELECT status INTO v_previous FROM public.support_conversations
-  WHERE id = p_conversation_id FOR UPDATE;
+
+  SELECT status INTO v_previous FROM public.support_conversations WHERE id=p_conversation_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'conversation not found'; END IF;
 
   UPDATE public.support_conversations
   SET status = p_status,
       priority = coalesce(p_priority, priority),
+      resolution_note = CASE WHEN p_status = 'resolved' THEN trim(p_resolution_note) ELSE resolution_note END,
       resolved_at = CASE WHEN p_status = 'resolved' THEN now() ELSE NULL END,
+      resolved_by = CASE WHEN p_status = 'resolved' THEN auth.uid() ELSE NULL END,
+      handoff_requested = p_status = 'in_review',
+      needs_human = p_status = 'in_review',
       updated_at = now()
   WHERE id = p_conversation_id;
 
   INSERT INTO public.admin_audit_log (actor_id, action, target_id, details)
-  VALUES (
-    auth.uid(), 'support.conversation_status_changed', p_conversation_id,
-    jsonb_build_object('from', v_previous, 'to', p_status, 'priority', p_priority)
-  );
+  VALUES (auth.uid(), 'support.conversation_status_changed', p_conversation_id,
+          jsonb_build_object('from', v_previous, 'to', p_status, 'resolution_note', p_resolution_note, 'priority', p_priority));
 END;
 $$;
 
@@ -453,15 +565,12 @@ BEGIN
   IF NOT (public.is_super_admin() OR public.has_admin_permission('support.manage')) THEN
     RAISE EXCEPTION 'permission denied: support.manage';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.support_conversations WHERE id = p_conversation_id) THEN
-    RAISE EXCEPTION 'conversation not found';
-  END IF;
   RETURN QUERY
-  SELECT p.id, p.provider, p.amount_dop, p.refunded_amount_dop, p.status::text,
-         'dop'::text,
-         (p.provider = 'stripe' AND p.stripe_payment_intent_id IS NOT NULL
-          AND p.stripe_charge_type IN ('platform', 'destination', 'direct')
-          AND p.status::text IN ('held', 'released'))
+  SELECT p.id, p.provider, p.amount_dop,
+         coalesce(p.refunded_amount_minor,0)::numeric / 100,
+         p.status::text, coalesce(p.currency_code,'DOP'),
+         (p.provider = 'stripe' AND p.provider_ref IS NOT NULL
+          AND p.status::text IN ('held','released','refunded'))
   FROM public.payments p
   JOIN public.support_conversations c ON c.booking_id = p.booking_id
   WHERE c.id = p_conversation_id
@@ -469,11 +578,12 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.admin_prepare_support_refund(
-  p_payment_id uuid,
+CREATE OR REPLACE FUNCTION public.admin_create_support_refund(
   p_conversation_id uuid,
-  p_amount_dop numeric,
+  p_payment_id uuid,
+  p_amount_minor bigint,
   p_reason text,
+  p_note text,
   p_idempotency_key text
 ) RETURNS uuid
 LANGUAGE plpgsql
@@ -481,225 +591,87 @@ SECURITY DEFINER
 SET search_path = public, auth
 AS $$
 DECLARE
+  v_conversation public.support_conversations%rowtype;
   v_payment public.payments%rowtype;
-  v_operation_id uuid;
-  v_existing public.support_refund_operations%rowtype;
-  v_remaining numeric(10,2);
+  v_existing public.stripe_refund_requests%rowtype;
+  v_refund_id uuid;
+  v_remaining bigint;
 BEGIN
-  IF NOT (public.is_super_admin() OR public.has_admin_permission('payments.refund')) THEN
-    RAISE EXCEPTION 'permission denied: payments.refund';
-  END IF;
-  IF p_amount_dop IS NULL OR p_amount_dop <= 0
-     OR NULLIF(trim(p_reason), '') IS NULL
-     OR length(trim(p_reason)) > 500
-     OR NULLIF(trim(p_idempotency_key), '') IS NULL
-     OR length(trim(p_idempotency_key)) > 180 THEN
-    RAISE EXCEPTION 'invalid refund amount, reason or idempotency key';
-  END IF;
-
-  SELECT * INTO v_payment FROM public.payments WHERE id = p_payment_id FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'payment not found'; END IF;
-  IF v_payment.provider <> 'stripe' OR v_payment.stripe_payment_intent_id IS NULL THEN
-    RAISE EXCEPTION 'this payment provider is not connected to automatic Stripe refunds';
-  END IF;
-  IF v_payment.stripe_charge_type NOT IN ('platform', 'destination', 'direct') THEN
-    RAISE EXCEPTION 'unsupported Stripe charge model for automatic refund';
-  END IF;
-  IF v_payment.status::text NOT IN ('held', 'released') THEN
-    RAISE EXCEPTION 'payment is not in a refundable state';
-  END IF;
-  IF p_conversation_id IS NOT NULL AND NOT EXISTS (
-    SELECT 1 FROM public.support_conversations c
-    WHERE c.id = p_conversation_id AND c.booking_id = v_payment.booking_id
-  ) THEN
-    RAISE EXCEPTION 'payment does not belong to this support conversation';
+  IF auth.uid() IS NULL OR NOT (
+    public.is_super_admin() OR public.has_admin_permission('payments.refund')
+  ) THEN RAISE EXCEPTION 'permission denied: payments.refund'; END IF;
+  IF p_amount_minor IS NULL OR p_amount_minor <= 0
+     OR p_reason NOT IN ('duplicate','fraudulent','requested_by_customer','service_not_provided','service_issue','other')
+     OR length(coalesce(p_note,'')) > 1000
+     OR p_idempotency_key IS NULL OR length(p_idempotency_key) NOT BETWEEN 16 AND 128 THEN
+    RAISE EXCEPTION 'invalid refund amount, reason, note or idempotency key';
   END IF;
 
-  IF EXISTS (
-    SELECT 1 FROM public.support_refund_operations r
-    WHERE r.payment_id = p_payment_id AND r.status IN ('pending', 'processing')
-  ) THEN
-    RAISE EXCEPTION 'a refund for this payment is already pending';
+  PERFORM pg_advisory_xact_lock(hashtext('klipp_support_refund'), hashtext(p_idempotency_key));
+
+  SELECT * INTO v_conversation FROM public.support_conversations
+  WHERE id = p_conversation_id FOR UPDATE;
+  IF NOT FOUND OR v_conversation.booking_id IS NULL THEN
+    RAISE EXCEPTION 'support conversation must be linked to a booking';
   END IF;
 
-  v_remaining := v_payment.amount_dop - v_payment.refunded_amount_dop;
-  IF p_amount_dop > v_remaining THEN
-    RAISE EXCEPTION 'refund amount exceeds the remaining refundable balance';
-  END IF;
-
-  SELECT * INTO v_existing FROM public.support_refund_operations
+  SELECT * INTO v_existing FROM public.stripe_refund_requests
   WHERE idempotency_key = p_idempotency_key;
   IF FOUND THEN
-    IF v_existing.payment_id <> p_payment_id OR v_existing.amount_dop <> p_amount_dop THEN
-      RAISE EXCEPTION 'idempotency key was already used for a different refund';
+    IF v_existing.booking_id <> v_conversation.booking_id OR v_existing.amount_minor <> p_amount_minor
+       OR v_existing.requested_by <> auth.uid() THEN
+      RAISE EXCEPTION 'idempotency key belongs to a different refund';
     END IF;
     RETURN v_existing.id;
   END IF;
 
-  INSERT INTO public.support_refund_operations (
-    payment_id, conversation_id, requested_by, amount_dop, reason, idempotency_key
-  ) VALUES (
-    p_payment_id, p_conversation_id, auth.uid(), p_amount_dop, trim(p_reason), trim(p_idempotency_key)
-  ) RETURNING id INTO v_operation_id;
-
-  INSERT INTO public.admin_audit_log (actor_id, action, target_id, details)
-  VALUES (
-    auth.uid(), 'payment.refund_requested', p_payment_id,
-    jsonb_build_object(
-      'refund_operation_id', v_operation_id,
-      'amount_dop', p_amount_dop,
-      'conversation_id', p_conversation_id
-    )
-  );
-  RETURN v_operation_id;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.notify_klipp_support_staff_reply()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_conversation public.support_conversations%rowtype;
-BEGIN
-  IF NEW.sender_type <> 'staff' OR NEW.is_internal THEN RETURN NEW; END IF;
-  SELECT * INTO v_conversation FROM public.support_conversations WHERE id = NEW.conversation_id;
-  IF NOT FOUND THEN RETURN NEW; END IF;
-
-  PERFORM public.create_klipp_notification(
-    v_conversation.requester_id,
-    v_conversation.booking_id,
-    'support_message',
-    'Respuesta del equipo de Klipp',
-    left(NEW.body, 180),
-    jsonb_build_object('conversationId', NEW.conversation_id, 'messageId', NEW.id, 'target', 'support'),
-    'support:' || NEW.id::text,
-    'booking_updates'
-  );
-  RETURN NEW;
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.support_create_conversation(text, text, uuid, text) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.support_send_message(uuid, text, boolean) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.support_escalate_conversation(uuid, text) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.admin_list_support_conversations(text, text) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.admin_assign_support_conversation(uuid, uuid) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.admin_update_support_conversation(uuid, text, text) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.admin_list_support_payments(uuid) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.admin_prepare_support_refund(uuid, uuid, numeric, text, text) FROM PUBLIC, anon;
-
-GRANT EXECUTE ON FUNCTION public.support_create_conversation(text, text, uuid, text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.support_send_message(uuid, text, boolean) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.support_escalate_conversation(uuid, text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.admin_list_support_conversations(text, text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.admin_assign_support_conversation(uuid, uuid) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.admin_update_support_conversation(uuid, text, text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.admin_list_support_payments(uuid) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.admin_prepare_support_refund(uuid, uuid, numeric, text, text) TO authenticated;
-
-
--- Finalization is an atomic service-role-only step. Replays cannot increment refunded_amount twice.
-CREATE OR REPLACE FUNCTION public.support_finalize_refund(
-  p_operation_id uuid,
-  p_provider_refund_id text,
-  p_succeeded boolean,
-  p_error_code text DEFAULT NULL,
-  p_error_message text DEFAULT NULL
-) RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, auth
-AS $
-DECLARE
-  v_operation public.support_refund_operations%rowtype;
-  v_payment public.payments%rowtype;
-  v_new_refunded numeric(10,2);
-BEGIN
-  SELECT * INTO v_operation
-  FROM public.support_refund_operations
-  WHERE id = p_operation_id
-  FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'refund operation not found'; END IF;
-  IF v_operation.status = 'succeeded' THEN RETURN; END IF;
-
-  IF NOT p_succeeded THEN
-    UPDATE public.support_refund_operations
-    SET status = 'failed',
-        error_code = left(coalesce(p_error_code, 'provider_error'), 80),
-        error_message = left(coalesce(p_error_message, 'Stripe could not complete the refund'), 500),
-        updated_at = now()
-    WHERE id = p_operation_id;
-    RETURN;
-  END IF;
-
-  IF NULLIF(trim(p_provider_refund_id), '') IS NULL THEN
-    RAISE EXCEPTION 'provider refund id is required';
-  END IF;
-
   SELECT * INTO v_payment FROM public.payments
-  WHERE id = v_operation.payment_id
+  WHERE id = p_payment_id AND booking_id = v_conversation.booking_id
+    AND provider = 'stripe' AND provider_ref IS NOT NULL
+    AND status::text IN ('held','released','refunded')
   FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'payment not found'; END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'no refundable Stripe payment is linked to this conversation'; END IF;
 
-  v_new_refunded := v_payment.refunded_amount_dop + v_operation.amount_dop;
-  IF v_new_refunded > v_payment.amount_dop THEN
-    RAISE EXCEPTION 'refund would exceed the original payment amount';
-  END IF;
+  v_remaining := round(v_payment.amount_dop * 100)::bigint
+    - coalesce(v_payment.refunded_amount_minor,0)
+    - coalesce((
+      SELECT sum(r.amount_minor) FROM public.stripe_refund_requests r
+      WHERE r.payment_id = p_payment_id AND r.status IN ('requested','processing')
+    ),0);
+  IF p_amount_minor > v_remaining THEN RAISE EXCEPTION 'refund amount exceeds remaining balance'; END IF;
 
-  UPDATE public.payments
-  SET refunded_amount_dop = v_new_refunded,
-      status = CASE WHEN v_new_refunded >= amount_dop THEN 'refunded'::payment_status ELSE status END,
-      updated_at = now()
-  WHERE id = v_payment.id;
-
-  UPDATE public.support_refund_operations
-  SET status = 'succeeded',
-      provider_refund_id = p_provider_refund_id,
-      error_code = NULL,
-      error_message = NULL,
-      updated_at = now(),
-      completed_at = now()
-  WHERE id = p_operation_id;
+  INSERT INTO public.stripe_refund_requests (
+    booking_id, payment_id, requested_by, idempotency_key, amount_minor,
+    currency_code, reason, customer_note
+  ) VALUES (
+    v_conversation.booking_id, p_payment_id, auth.uid(), p_idempotency_key,
+    p_amount_minor, coalesce(v_payment.currency_code,'DOP'), p_reason, nullif(trim(p_note),'')
+  ) RETURNING id INTO v_refund_id;
 
   INSERT INTO public.admin_audit_log (actor_id, action, target_id, details)
-  VALUES (
-    v_operation.requested_by, 'payment.refund_succeeded', v_payment.id,
-    jsonb_build_object(
-      'refund_operation_id', p_operation_id,
-      'provider_refund_id', p_provider_refund_id,
-      'amount_dop', v_operation.amount_dop
-    )
-  );
-
-  IF v_operation.conversation_id IS NOT NULL THEN
-    INSERT INTO public.support_messages (
-      conversation_id, sender_type, body, metadata
-    ) VALUES (
-      v_operation.conversation_id, 'system',
-      'El reembolso se ha procesado correctamente.',
-      jsonb_build_object('event', 'refund_succeeded', 'amount_dop', v_operation.amount_dop)
-    );
-  END IF;
+  VALUES (auth.uid(), 'payment.refund_requested', p_payment_id,
+    jsonb_build_object('refund_request_id',v_refund_id,'amount_minor',p_amount_minor,'conversation_id',p_conversation_id));
+  RETURN v_refund_id;
 END;
-$;
+$$;
 
-REVOKE ALL ON FUNCTION public.support_finalize_refund(uuid, text, boolean, text, text)
-  FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.support_finalize_refund(uuid, text, boolean, text, text)
-  TO service_role;
+REVOKE ALL ON FUNCTION public.support_create_conversation(text,text,uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.support_send_message(uuid,text,boolean) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.support_escalate_conversation(uuid,text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_list_support_conversations(text,text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_assign_support_conversation(uuid,uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_update_support_conversation(uuid,text,text,text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_list_support_payments(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.admin_create_support_refund(uuid,uuid,bigint,text,text,text) FROM PUBLIC, anon;
 
-GRANT SELECT, INSERT, UPDATE ON public.support_conversations, public.support_messages
-  TO service_role;
-GRANT SELECT ON public.support_articles TO service_role;
-
-DROP TRIGGER IF EXISTS support_staff_reply_notification ON public.support_messages;
-CREATE TRIGGER support_staff_reply_notification
-  AFTER INSERT ON public.support_messages
-  FOR EACH ROW EXECUTE FUNCTION public.notify_klipp_support_staff_reply();
-REVOKE ALL ON FUNCTION public.notify_klipp_support_staff_reply() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.support_create_conversation(text,text,uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.support_send_message(uuid,text,boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.support_escalate_conversation(uuid,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_list_support_conversations(text,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_assign_support_conversation(uuid,uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_update_support_conversation(uuid,text,text,text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_list_support_payments(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_create_support_refund(uuid,uuid,bigint,text,text,text) TO authenticated;
 
 DO $$
 BEGIN
@@ -714,39 +686,109 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 WHEN undefined_object THEN NULL;
 END $$;
 
-GRANT SELECT ON public.support_conversations, public.support_messages, public.support_articles TO authenticated;
-GRANT SELECT ON public.support_refund_operations TO service_role;
-
-INSERT INTO public.support_articles (slug, title, category, content, keywords)
+INSERT INTO public.support_knowledge_articles (slug,title,content,category,published,locale,keywords)
 VALUES
-('crear-reserva', 'Cómo solicitar un servicio', 'reservas',
- 'En Klipp, el cliente entra en Inicio, elige una categoría y un servicio, selecciona dirección, fecha y hora disponibles, revisa el resumen y confirma la solicitud. El profesional debe aceptar y el cliente completa el pago cuando la reserva lo indique. Consulta Mis reservas para ver el estado.',
- ARRAY['reserva','reservar','solicitar','servicio','fecha','hora','dirección','booking']),
-('seguir-reserva', 'Dónde consultar una reserva', 'reservas',
- 'Abre la pestaña Reservas para ver tus servicios y su estado. Cuando el profesional esté en camino, puedes abrir el seguimiento en vivo y usar el chat de esa reserva.',
- ARRAY['seguimiento','estado','ubicación','en camino','reserva','tracking']),
-('chat-profesional', 'Cómo contactar con el profesional', 'reservas',
+('crear-reserva','Cómo solicitar un servicio',
+ 'En Klipp, el cliente entra en Inicio, elige una categoría y un servicio, selecciona dirección, fecha y hora disponibles, revisa el resumen y confirma la solicitud. El profesional debe aceptar y el cliente completa el pago cuando la reserva lo indique. Consulta Reservas para ver el estado.',
+ 'reservas',true,'es-DO',ARRAY['reserva','reservar','solicitar','servicio','fecha','hora','dirección','booking']),
+('seguir-reserva','Dónde consultar una reserva',
+ 'Abre la pestaña Reservas para ver el estado de tus servicios. Cuando el profesional esté en camino, puedes abrir el seguimiento en vivo y consultar su ubicación si la reserva ofrece esa función.',
+ 'reservas',true,'es-DO',ARRAY['seguimiento','estado','ubicación','en camino','reserva','tracking','profesional','llegada','donde esta']),
+('chat-profesional','Cómo contactar con el profesional',
  'El chat de una reserva aparece dentro del detalle cuando el profesional está en camino. Para otras consultas o problemas, abre el Centro de ayuda y escribe al asistente o solicita atención humana.',
- ARRAY['chat','profesional','contactar','mensaje']),
-('pagos', 'Consultas sobre pagos', 'pagos',
- 'Los pagos de Klipp se gestionan mediante el proveedor que aparece en la operación. No compartas números completos de tarjeta, contraseñas ni códigos de seguridad por chat. Las dudas sobre cargos, pagos retenidos o devoluciones se derivan al equipo para verificar la operación antes de actuar.',
- ARRAY['pago','pagos','cargo','tarjeta','retenido','devolución','devolver','reembolso']),
-('perfil-cliente', 'Gestionar la cuenta', 'cuenta',
+ 'reservas',true,'es-DO',ARRAY['chat','profesional','contactar','mensaje']),
+('pagos','Consultas sobre pagos',
+ 'Los pagos se gestionan mediante el proveedor que aparece en la operación. No compartas números completos de tarjeta, contraseñas ni códigos de seguridad por chat. Las dudas sobre cargos, pagos retenidos, devoluciones o pagos no reconocidos se derivan al equipo para verificar la operación antes de actuar.',
+ 'pagos',true,'es-DO',ARRAY['pago','pagos','cargo','tarjeta','retenido','devolución','devolver','reembolso']),
+('perfil-cliente','Gestionar la cuenta',
  'Desde Mi cuenta puedes consultar los datos básicos y cerrar sesión. Mantén actualizada la información de contacto y no compartas credenciales con otras personas.',
- ARRAY['cuenta','perfil','datos','teléfono','contraseña','acceso']),
-('herramientas-pro', 'Herramientas para profesionales', 'profesionales',
+ 'cuenta',true,'es-DO',ARRAY['cuenta','perfil','datos','teléfono','contraseña','acceso']),
+('herramientas-pro','Herramientas para profesionales',
  'En Mi perfil puedes mantener actualizados tus datos profesionales, disponibilidad, área de trabajo, servicios y verificación. Revisa los materiales requeridos antes de aceptar una solicitud.',
- ARRAY['profesional','pro','perfil','disponibilidad','herramientas','verificación']),
-('notificaciones', 'Notificaciones de Klipp', 'cuenta',
+ 'profesionales',true,'es-DO',ARRAY['profesional','pro','perfil','disponibilidad','herramientas','verificación']),
+('notificaciones','Notificaciones de Klipp',
  'Consulta la pestaña Avisos para revisar actualizaciones de reservas y mensajes. Comprueba los permisos de notificaciones del dispositivo si no recibes avisos push.',
- ARRAY['notificación','avisos','push','alertas']),
-('problemas-app', 'Problemas con la aplicación', 'tecnica',
+ 'cuenta',true,'es-DO',ARRAY['notificación','avisos','push','alertas']),
+('problemas-app','Problemas con la aplicación',
  'Comprueba tu conexión, actualiza Klipp y vuelve a abrir la aplicación. Si el problema continúa, envía una consulta desde el Centro de ayuda indicando qué estabas haciendo y, si aplica, el identificador de la reserva. No incluyas contraseñas ni datos bancarios.',
- ARRAY['error','no funciona','fallo','problema','carga','aplicación','app'])
+ 'soporte',true,'es-DO',ARRAY['error','no funciona','fallo','problema','carga','aplicación','app'])
 ON CONFLICT (slug) DO UPDATE
 SET title = EXCLUDED.title,
-    category = EXCLUDED.category,
     content = EXCLUDED.content,
+    category = EXCLUDED.category,
+    published = true,
+    locale = EXCLUDED.locale,
     keywords = EXCLUDED.keywords,
-    active = true,
     updated_at = now();
+
+-- prepare_stripe_refund is already part of the Connect ledger migration in QA.
+-- Extend its authorization for the dedicated sensitive support refund permission without changing
+-- its proportional transfer-reversal accounting or reconciliation safeguards.
+DO $$
+BEGIN
+  IF to_regprocedure('public.prepare_stripe_refund(uuid)') IS NOT NULL THEN
+    EXECUTE $fn$
+      CREATE OR REPLACE FUNCTION public.prepare_stripe_refund(p_refund_request_id uuid)
+      RETURNS TABLE(refund_id uuid, payment_intent_id text, amount_minor bigint, currency_code text, transfer_id text, transfer_reversal_amount_minor bigint, booking_id uuid)
+      LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+      AS $body$
+      DECLARE
+        v_refund public.stripe_refund_requests%rowtype;
+        v_payment public.payments%rowtype;
+        v_booking public.bookings%rowtype;
+        v_transfer public.stripe_transfers%rowtype;
+        v_prior_refunded bigint := 0;
+        v_prior_reversed bigint := 0;
+        v_reversal_delta bigint := 0;
+      BEGIN
+        IF auth.uid() IS NULL OR NOT (
+          public.has_admin_permission('finance.reconcile') OR public.has_admin_permission('payments.refund')
+        ) THEN RAISE EXCEPTION 'refund permission required'; END IF;
+        SELECT * INTO v_refund FROM public.stripe_refund_requests WHERE id=p_refund_request_id FOR UPDATE;
+        IF NOT FOUND THEN RAISE EXCEPTION 'refund request not found'; END IF;
+        IF v_refund.status='succeeded' THEN RAISE EXCEPTION 'refund already completed'; END IF;
+        IF v_refund.status='failed' AND v_refund.stripe_refund_id IS NOT NULL THEN
+          RAISE EXCEPTION 'Stripe refund failed terminally; create a new refund request';
+        END IF;
+        IF v_refund.status NOT IN ('requested','failed','processing') THEN RAISE EXCEPTION 'refund is not processable'; END IF;
+
+        SELECT * INTO v_payment FROM public.payments WHERE id=v_refund.payment_id FOR UPDATE;
+        SELECT * INTO v_booking FROM public.bookings WHERE id=v_refund.booking_id;
+        SELECT * INTO v_transfer FROM public.stripe_transfers WHERE booking_id=v_refund.booking_id;
+
+        IF v_payment.provider_ref IS NULL THEN RAISE EXCEPTION 'payment has no Stripe PaymentIntent'; END IF;
+        IF v_transfer.stripe_transfer_id IS NOT NULL THEN
+          IF EXISTS (
+            SELECT 1 FROM public.stripe_refund_requests r
+            WHERE r.payment_id=v_refund.payment_id AND r.id<>v_refund.id
+              AND r.status='succeeded' AND r.transfer_reversal_pending
+          ) THEN RAISE EXCEPTION 'a previous professional transfer reversal requires reconciliation first'; END IF;
+
+          SELECT coalesce(sum(r.amount_minor),0),coalesce(sum(r.transfer_reversal_amount_minor),0)
+          INTO v_prior_refunded,v_prior_reversed
+          FROM public.stripe_refund_requests r
+          WHERE r.payment_id=v_refund.payment_id AND r.id<>v_refund.id AND r.status='succeeded';
+
+          v_reversal_delta := greatest(0,
+            floor((v_prior_refunded+v_refund.amount_minor)::numeric*v_booking.pro_payout_dop/
+              nullif(v_booking.price_dop,0))::bigint-v_prior_reversed);
+          IF v_reversal_delta > v_transfer.amount_minor-v_prior_reversed THEN
+            RAISE EXCEPTION 'professional reversal exceeds unreversed transfer balance';
+          END IF;
+        END IF;
+
+        UPDATE public.stripe_refund_requests SET status='processing',reviewed_by=auth.uid(),
+          reviewed_at=coalesce(reviewed_at,clock_timestamp()),
+          transfer_reversal_amount_minor=v_reversal_delta,transfer_reversal_pending=false,
+          updated_at=clock_timestamp()
+        WHERE id=v_refund.id;
+
+        RETURN QUERY SELECT v_refund.id,v_payment.provider_ref,v_refund.amount_minor,v_refund.currency_code,
+          v_transfer.stripe_transfer_id,v_reversal_delta,v_refund.booking_id;
+      END;
+      $body$;
+    $fn$;
+  END IF;
+END $$;
+
+REVOKE ALL ON FUNCTION public.refresh_support_knowledge_search_vector() FROM PUBLIC, anon, authenticated;
