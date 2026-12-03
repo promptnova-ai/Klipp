@@ -356,7 +356,21 @@ export function SupportScreen() {
                   ))}
                 </View>
               )}
-              <Text style={styles.topicHeading}>Accesos rápidos</Text>
+              <Text style={styles.topicHeading}>Accede directamente a la aplicación</Text>
+              <View style={styles.quickLinkGrid}>
+                {quickLinks.map((link) => (
+                  <Pressable
+                    key={link.route}
+                    accessibilityRole="button"
+                    style={styles.quickLinkCard}
+                    onPress={() => router.push(link.route)}
+                  >
+                    <Text style={[styles.quickLinkTitle, { color: theme.accentStrong }]}>{link.title}</Text>
+                    <Text style={styles.quickLinkCaption}>{link.caption}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Text style={styles.topicHeading}>Accesos rápidos al asistente</Text>
               <View style={styles.topicGrid}>
                 {topics.map((topic) => (
                   <Pressable
@@ -402,9 +416,22 @@ export function SupportScreen() {
       {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
 
       {conversation && !conversation.handoff_requested && conversation.status !== 'resolved' && (
-        <Pressable style={styles.humanLink} onPress={() => void requestHuman()} disabled={escalating}>
+        <Pressable style={styles.humanLink} onPress={() => void requestHuman()} disabled={escalating || resolving}>
           <Text style={[styles.humanLinkText, { color: theme.accentStrong }]}>{escalating ? 'Solicitando…' : 'Prefiero hablar con una persona'}</Text>
         </Pressable>
+      )}
+      {canConfirmResolved && (
+        <View style={styles.resolutionActions}>
+          <Text style={styles.resolutionPrompt}>¿La respuesta ha solucionado tu consulta?</Text>
+          <Pressable
+            accessibilityRole="button"
+            style={[styles.resolveButton, { backgroundColor: theme.accentStrong }, resolving && styles.sendDisabled]}
+            onPress={() => void confirmResolved()}
+            disabled={resolving || escalating}
+          >
+            <Text style={styles.resolveButtonText}>{resolving ? 'Cerrando consulta…' : 'Sí, marcar como resuelto'}</Text>
+          </Pressable>
+        </View>
       )}
 
       <View style={styles.composer}>
@@ -464,6 +491,14 @@ const styles = StyleSheet.create({
   bookingChoiceTitleActive: { color: KlippColors.blueDark },
   bookingChoiceMeta: { color: KlippColors.muted, fontSize: 9 },
   bookingChoiceMetaActive: { color: KlippColors.blueDark },
+  quickLinkGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  quickLinkCard: { width: '31.5%', minHeight: 76, padding: 10, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, backgroundColor: '#FFFFFF', justifyContent: 'center', gap: 4 },
+  quickLinkTitle: { fontSize: 11, fontWeight: '900' },
+  quickLinkCaption: { color: KlippColors.muted, fontSize: 9, lineHeight: 13 },
+  resolutionActions: { alignItems: 'center', paddingHorizontal: 18, paddingVertical: 9, gap: 8, backgroundColor: '#FFFFFF' },
+  resolutionPrompt: { color: KlippColors.navy, fontSize: 11, fontWeight: '700' },
+  resolveButton: { width: '100%', minHeight: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  resolveButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
   topicGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   topicCard: { width: '48%', minHeight: 70, padding: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 16, backgroundColor: '#FBFCFE', gap: 4 },
   topicIcon: { fontSize: 15, fontWeight: '900' },
