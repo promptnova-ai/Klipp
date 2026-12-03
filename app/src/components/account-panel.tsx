@@ -15,11 +15,27 @@ import { KlippColors, RoleThemes, type KlippRole } from '@/lib/brand';
 export function AccountPanel({ roleLabel }: { roleLabel: string }) {
   const { profile, signOut } = useAuth();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const role: KlippRole = profile?.role === 'pro' ? 'pro' : profile?.role === 'admin' ? 'admin' : 'client';
   const theme = RoleThemes[role];
   const displayName = profile?.full_name?.trim() || 'Usuario de Klipp';
   const initial = displayName.slice(0, 1).toUpperCase() || 'K';
   const roleTone = role === 'pro' ? 'pro' : role === 'admin' ? 'admin' : 'info';
+
+  async function confirmSignOutNow() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setError(null);
+    try {
+      await signOut();
+      setConfirmSignOut(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cerrar tu sesión. Inténtalo de nuevo.');
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <>
@@ -66,6 +82,7 @@ export function AccountPanel({ roleLabel }: { roleLabel: string }) {
           </Text>
         </SurfaceCard>
 
+        {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         <PrimaryButton
           title="Cerrar sesión"
           variant="danger"
@@ -79,12 +96,10 @@ export function AccountPanel({ roleLabel }: { roleLabel: string }) {
         title="¿Quieres cerrar sesión?"
         description="Tendrás que volver a iniciar sesión para consultar tus reservas y servicios."
         cancelLabel="Seguir en Klipp"
-        confirmLabel="Cerrar sesión"
-        onCancel={() => setConfirmSignOut(false)}
-        onConfirm={() => {
-          setConfirmSignOut(false);
-          void signOut();
-        }}
+        confirmLabel={signingOut ? 'Cerrando sesión…' : 'Cerrar sesión'}
+        busy={signingOut}
+        onCancel={() => { if (!signingOut) setConfirmSignOut(false); }}
+        onConfirm={() => void confirmSignOutNow()}
       />
     </>
   );
@@ -117,4 +132,5 @@ const styles = StyleSheet.create({
   securityTitle: { color: KlippColors.navy, fontSize: 14, fontWeight: '900' },
   securityBody: { color: KlippColors.muted, fontSize: 12, lineHeight: 18 },
   signOut: { width: '100%', marginTop: 3 },
+  error: { color: KlippColors.danger, fontSize: 12, lineHeight: 18, fontWeight: '700' },
 });
