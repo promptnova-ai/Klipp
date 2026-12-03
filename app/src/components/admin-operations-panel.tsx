@@ -312,6 +312,8 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
           { label: 'Todas', value: 'all' },
         ]}
         value={filter}
+        accentColor={RoleThemes.admin.accentStrong}
+        accentSoftColor={KlippColors.surfaceViolet}
         onChange={(value) => setFilter(value as StatusFilter)}
       />
 
@@ -468,8 +470,8 @@ const styles = StyleSheet.create({
   bookingCard: { padding: 16, gap: 9, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 18, backgroundColor: KlippColors.white },
   bookingTitle: { flex: 1, color: KlippColors.navy, fontSize: 14, fontWeight: '800' },
   status: { color: KlippColors.blueDark, fontSize: 11, fontWeight: '800' },
-  detailCard: { padding: 18, gap: 12, borderWidth: 1, borderColor: KlippColors.blue, borderRadius: 18, backgroundColor: KlippColors.surfaceBlue },
-  locationBox: { padding: 12, gap: 5, borderRadius: 10, backgroundColor: KlippColors.surfaceBlue },
+  detailCard: { padding: 18, gap: 12, borderWidth: 1, borderColor: RoleThemes.admin.accent, borderRadius: 18, backgroundColor: KlippColors.surfaceViolet },
+  locationBox: { padding: 12, gap: 5, borderRadius: 10, backgroundColor: KlippColors.surfaceViolet },
   interventionBox: { padding: 12, gap: 9, borderRadius: 10, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white },
   reasonInput: { minHeight: 80, padding: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 13, color: KlippColors.navy, textAlignVertical: 'top', fontSize: 13 },
   candidateRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderTopWidth: 1, borderTopColor: KlippColors.border },
