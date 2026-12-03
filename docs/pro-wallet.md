@@ -52,6 +52,7 @@ for failed/late transfers.
 
 - `20261203093000_pro_wallet_ledger_and_withdrawals.sql`
 - `20261203100000_pro_wallet_ledger_append_only.sql`
+- `20261203101500_pro_wallet_withdrawal_beneficiary_snapshot.sql`
 
 ## QA checks
 
