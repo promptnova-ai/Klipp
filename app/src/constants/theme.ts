@@ -1,4 +1,4 @@
-/** Shared app theme; role-specific accents live in src/lib/brand.ts. */
+/** Shared app theme; Caribbean Utility is the single visual source of truth. */
 import '@/global.css';
 import { Platform } from 'react-native';
 
@@ -6,18 +6,18 @@ import { KlippColors } from '@/lib/brand';
 
 export const Colors = {
   light: {
-    text: KlippColors.navy,
-    background: KlippColors.canvas,
-    backgroundElement: KlippColors.white,
+    text: KlippColors.ink,
+    background: KlippColors.ivory,
+    backgroundElement: KlippColors.surface,
     backgroundSelected: KlippColors.surfaceBlue,
     textSecondary: KlippColors.muted,
   },
   dark: {
-    text: '#F8FAFC',
-    background: KlippColors.navyDeep,
-    backgroundElement: '#1B2942',
-    backgroundSelected: '#293A5A',
-    textSecondary: '#B5C0D0',
+    text: KlippColors.darkInk,
+    background: KlippColors.darkCanvas,
+    backgroundElement: KlippColors.darkSurface,
+    backgroundSelected: KlippColors.darkSurfaceSelected,
+    textSecondary: KlippColors.darkMuted,
   },
 } as const;
 
