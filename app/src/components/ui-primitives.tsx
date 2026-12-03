@@ -184,7 +184,6 @@ export function PrimaryButton({
         variant === 'secondary' && styles.buttonSecondary,
         variant === 'quiet' && styles.buttonQuiet,
         accentColor && variant === 'secondary' ? { borderColor: accentColor } : null,
-        accentColor && (variant === 'secondary' || variant === 'quiet') ? { color: accentColor } : null,
         isDanger && styles.buttonDanger,
         accentColor && isPrimary && { backgroundColor: accentColor, shadowColor: accentColor },
         (disabled || loading) && styles.buttonDisabled, style,
@@ -195,6 +194,7 @@ export function PrimaryButton({
             styles.buttonText,
             (isPrimary || isDanger) && styles.buttonTextOnColor,
             variant === 'quiet' && styles.buttonTextQuiet,
+            accentColor && (variant === 'secondary' || variant === 'quiet') && { color: accentColor },
             accentColor && (variant === 'secondary' || variant === 'quiet') ? { color: accentColor } : null,
           ]}>{title}</Text>}
     </MotionPressable>
