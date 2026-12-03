@@ -41,17 +41,6 @@ type WalletSummary = {
   transactions: WalletTransaction[];
   daily_earnings: WalletDailyEarning[];
 };
-type BookingEarning = {
-  id: string;
-  status: string;
-  created_at: string;
-  scheduled_start: string;
-  completed_at: string | null;
-  confirmed_at: string | null;
-  pro_payout_dop: number | string;
-  service_types: { name: string } | null;
-};
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TIME_ZONE = 'America/Santo_Domingo';
 const periodLabels: Record<Period, string> = { '7d': '7 días', '30d': '30 días', '90d': '90 días' };
@@ -79,7 +68,6 @@ export function ProEarningsDashboardScreen() {
   const loadDashboard = useCallback(async () => {
     if (!userId) return;
     setError(null);
-    const since = new Date(Date.now() - 90 * DAY_MS).toISOString();
     const [profileResult, walletResult] = await Promise.all([
       supabase
         .from('pro_profiles')
