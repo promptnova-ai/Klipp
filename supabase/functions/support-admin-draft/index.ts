@@ -19,6 +19,7 @@ function redactSensitiveText(value: string): string {
     .replace(/\b\d{3}-?\d{7}-?\d\b/g, "[documento omitido]")
     .replace(/\b(?:c[oó]digo|otp|clave)\s*[:#-]?\s*\d{4,8}\b/gi, "[código omitido]")
     .replace(/\b(?:c[eé]dula|cedula|pasaporte)\s*[:#-]?\s*[A-Z0-9-]{6,20}\b/gi, "[documento omitido]")
+    .replace(/\b(?:calle|avenida|av\.?|residencial|urbanización|apartamento|apto\.?|edificio|torre)\s+[^,.;\n]{1,80}/gi, "[dirección omitida]")
     .replace(/(?<!\d)\+?\d[\d\s().-]{7,}\d(?!\d)/g, "[teléfono o dato numérico omitido]")
     .replace(/\b(?:\d[ -]*?){13,19}\b/g, "[dato de pago omitido]")
     .slice(0, 1800);
@@ -92,10 +93,10 @@ Deno.serve(async (req: Request) => {
       .select("sender_type, content, created_at")
       .eq("conversation_id", conversationId)
       .eq("is_internal", false)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(40);
     if (messagesError) throw messagesError;
-    const publicMessages = messageRows ?? [];
+    const publicMessages = (messageRows ?? []).reverse();
     const latestMessage = publicMessages[publicMessages.length - 1];
     if (!latestMessage || !["client", "pro"].includes(latestMessage.sender_type)) {
       return jsonResponse({ error: "There is no unanswered customer message to draft a reply for." }, 409);
