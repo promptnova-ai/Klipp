@@ -5,7 +5,7 @@ This document is the visual acceptance contract for the Klipp Expo / React Nativ
 ## Sources of truth
 
 - **Brand and screen structure:** `feat/caribbean-utility-standalone` in this repository, especially `app/src/theme/tokens.ts`, `app/src/theme/themes.ts`, `app/src/design-system/components/index.tsx`, `app/src/lib/service-art.ts` and the role route groups.
-- **Interaction and component architecture:** the RootNative-inspired implementation in PR #44, using shared React Native primitives and Expo UI Kit patterns.
+- **Interaction and component architecture:** [RootNative UI](https://github.com/rootnative/ui), using its React Native/Expo card, button, chip, sheet, state-layer and motion patterns. Klipp's current implementations are adapted to the Caribbean theme and existing Expo UI primitives.
 - **Authentication patterns:** Expo App Template patterns adapted to Klipp's current Supabase Auth and Expo Router setup.
 
 Do not merge the old Caribbean branch wholesale: it is a historical snapshot with substantial divergence from the current application. Port its visual system and reusable patterns into the current branch instead.
