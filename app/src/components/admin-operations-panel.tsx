@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Linking, StyleSheet, Text, View } from 'react
 
 import { KlippColors, RoleThemes } from '@/lib/brand';
 import { KlippAccordion, KlippSegmentedControl, KlippTextField, MotionPressable, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
-import { AdminOperationsMap } from '@/components/admin-operations-map';
+import { AdminOperationsMap } from './admin-operations-map';
 import { supabase } from '../../lib/supabase';
 
 type OpsBooking = {
@@ -111,7 +111,6 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     void loadBookings().finally(() => { if (active) setLoading(false); });
     const interval = setInterval(() => { void loadBookings(); }, 15000);
     return () => { active = false; clearInterval(interval); };
