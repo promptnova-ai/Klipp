@@ -307,10 +307,13 @@ export default function ClientHomeScreen() {
         </MotionPressable>
       </View>
 
-      <View style={styles.greetingBlock}>
-        <Text style={styles.greeting}>¡Hola{firstName ? `, ${firstName}` : ''}! <Text style={styles.wave}>✦</Text></Text>
-        <Text style={styles.greetingSubtitle}>Servicios confiables, justo donde los necesitas.</Text>
-      </View>
+      {!search && (
+        <View style={styles.greetingBlock}>
+          <Text style={styles.sectionEyebrow}>TU DÍA, MÁS FÁCIL</Text>
+          <Text style={styles.greeting}>Hola{firstName ? `, ${firstName}` : ''}. ¿Qué necesitas?</Text>
+          <Text style={styles.greetingSubtitle}>Servicios de confianza, directamente donde estés.</Text>
+        </View>
+      )}
 
       <KlippSearchField
         accessibilityLabel="Buscar servicios o profesionales"
@@ -323,14 +326,6 @@ export default function ClientHomeScreen() {
         containerStyle={styles.searchBar}
         inputStyle={styles.searchInput}
       />
-
-      {!search && (
-        <View style={styles.greetingBlock}>
-          <Text style={styles.sectionEyebrow}>TU DÍA, MÁS FÁCIL</Text>
-          <Text style={styles.greeting}>Hola{firstName ? `, ${firstName}` : ''}. ¿Qué necesitas?</Text>
-          <Text style={styles.greetingSubtitle}>Servicios de confianza, directamente donde estés.</Text>
-        </View>
-      )}
 
       <View style={styles.catalogHeader}>
         <View>
