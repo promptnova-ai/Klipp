@@ -8,7 +8,6 @@ import { TrackingMap } from '@/components/tracking-map';
 import { KlippColors } from '@/lib/brand';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { KlippAccordion } from '@/components/ui-primitives';
-import { KlippMark } from '@/components/klipp-mark';
 import { formatBusinessDate } from '@/lib/format';
 import type { Booking, BookingStatus, ProCard } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
