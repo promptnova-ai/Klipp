@@ -53,6 +53,16 @@ type RefundRow = {
   created_at: string;
   updated_at: string;
 };
+type KnowledgeArticle = {
+  id: string;
+  slug: string;
+  title: string;
+  content: string;
+  category: string;
+  keywords: string[];
+  published: boolean;
+  updated_at: string;
+};
 type PaymentRow = {
   payment_id: string;
   provider: string;
@@ -98,6 +108,15 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
   const [refundNote, setRefundNote] = useState('');
   const [refundReasonCode, setRefundReasonCode] = useState('requested_by_customer');
   const [refundTarget, setRefundTarget] = useState<PaymentRow | null>(null);
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
+  const [knowledgeArticles, setKnowledgeArticles] = useState<KnowledgeArticle[]>([]);
+  const [editingArticleId, setEditingArticleId] = useState<string | null>(null);
+  const [articleTitle, setArticleTitle] = useState('');
+  const [articleContent, setArticleContent] = useState('');
+  const [articleCategory, setArticleCategory] = useState('reservas');
+  const [articleKeywords, setArticleKeywords] = useState('');
+  const [articlePublished, setArticlePublished] = useState(true);
+  const [articleBusy, setArticleBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -185,6 +204,67 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [selected?.conversation_id, loadDetail, loadConversations]);
+
+  const loadKnowledgeArticles = useCallback(async () => {
+    const { data, error: articleError } = await supabase.from('support_knowledge_articles')
+      .select('id, slug, title, content, category, keywords, published, updated_at')
+      .order('updated_at', { ascending: false });
+    if (articleError) throw articleError;
+    setKnowledgeArticles((data ?? []) as KnowledgeArticle[]);
+  }, []);
+
+  useEffect(() => {
+    if (!knowledgeOpen) return;
+    void loadKnowledgeArticles().catch((cause) => {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar los artículos de ayuda.');
+    });
+  }, [knowledgeOpen, loadKnowledgeArticles]);
+
+  function beginArticle(article?: KnowledgeArticle) {
+    setEditingArticleId(article?.id ?? null);
+    setArticleTitle(article?.title ?? '');
+    setArticleContent(article?.content ?? '');
+    setArticleCategory(article?.category ?? 'reservas');
+    setArticleKeywords((article?.keywords ?? []).join(', '));
+    setArticlePublished(article?.published ?? true);
+  }
+
+  async function saveKnowledgeArticle() {
+    if (articleBusy) return;
+    if (articleTitle.trim().length < 5 || articleContent.trim().length < 20) {
+      setError('El artículo necesita un título claro y al menos 20 caracteres de contenido.');
+      return;
+    }
+    const slug = articleTitle.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100);
+    const keywords = articleKeywords.split(',').map((word) => word.trim()).filter(Boolean).slice(0, 30);
+    setArticleBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const values = {
+        slug,
+        title: articleTitle.trim(),
+        content: articleContent.trim(),
+        category: articleCategory,
+        keywords,
+        published: articlePublished,
+        updated_by: profile?.id ?? null,
+        updated_at: new Date().toISOString(),
+      };
+      const result = editingArticleId
+        ? await supabase.from('support_knowledge_articles').update(values).eq('id', editingArticleId)
+        : await supabase.from('support_knowledge_articles').insert(values);
+      if (result.error) throw result.error;
+      await loadKnowledgeArticles();
+      beginArticle();
+      setNotice('Artículo de ayuda guardado.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos guardar el artículo.');
+    } finally {
+      setArticleBusy(false);
+    }
+  }
 
   const waitingCount = useMemo(
     () => conversations.filter((item) => item.status === 'in_review' || item.needs_human).length,
@@ -302,6 +382,59 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
         </View>
         <View style={styles.counter}><Text style={styles.counterValue}>{waitingCount}</Text><Text style={styles.counterLabel}>Por atender</Text></View>
       </View>
+
+      <Pressable onPress={() => setKnowledgeOpen((value) => !value)} style={styles.knowledgeToggle}>
+        <View style={styles.knowledgeToggleCopy}>
+          <Text style={styles.sectionTitle}>Base de conocimiento del asistente</Text>
+          <Text style={styles.muted}>Edita guías y respuestas que la IA puede utilizar dentro de Klipp.</Text>
+        </View>
+        <Text style={styles.knowledgeToggleAction}>{knowledgeOpen ? 'Ocultar' : 'Gestionar'}</Text>
+      </Pressable>
+      {knowledgeOpen && (
+        <SurfaceCard style={styles.knowledgeEditor}>
+          <View style={styles.knowledgeHeader}>
+            <Text style={styles.sectionTitle}>Artículos publicados ({knowledgeArticles.length})</Text>
+            <PrimaryButton title="Nuevo artículo" variant="secondary" onPress={() => beginArticle()} />
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.articlePills}>
+            {knowledgeArticles.map((article) => (
+              <Pressable key={article.id} onPress={() => beginArticle(article)} style={[styles.articlePill, editingArticleId === article.id && styles.articlePillActive]}>
+                <Text numberOfLines={1} style={[styles.articlePillTitle, editingArticleId === article.id && styles.articlePillTitleActive]}>{article.title}</Text>
+                <Text style={styles.articlePillStatus}>{article.published ? 'Publicado' : 'Borrador'}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          <Text style={styles.fieldLabel}>Título del artículo</Text>
+          <TextInput value={articleTitle} onChangeText={setArticleTitle} style={styles.refundInput} placeholder="Ej. Cómo cancelar una reserva" placeholderTextColor={KlippColors.muted} maxLength={150} />
+          <Text style={styles.fieldLabel}>Categoría</Text>
+          <View style={styles.refundReasons}>
+            {[
+              { label: 'Reservas', value: 'reservas' },
+              { label: 'Pagos', value: 'pagos' },
+              { label: 'Profesionales', value: 'profesionales' },
+              { label: 'Cuenta', value: 'cuenta' },
+              { label: 'Soporte', value: 'soporte' },
+              { label: 'Seguridad', value: 'privacidad' },
+            ].map((item) => (
+              <Pressable key={item.value} onPress={() => setArticleCategory(item.value)} style={[styles.reasonChip, articleCategory === item.value && styles.reasonChipActive]}>
+                <Text style={[styles.reasonText, articleCategory === item.value && styles.reasonTextActive]}>{item.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.fieldLabel}>Palabras clave (separadas por comas)</Text>
+          <TextInput value={articleKeywords} onChangeText={setArticleKeywords} style={styles.refundInput} placeholder="reserva, cancelar, cambio de fecha" placeholderTextColor={KlippColors.muted} />
+          <Text style={styles.fieldLabel}>Respuesta y pasos dentro de la app</Text>
+          <TextInput value={articleContent} onChangeText={setArticleContent} style={[styles.refundInput, styles.articleContent]} placeholder="Describe los pasos exactos y las condiciones verificadas…" placeholderTextColor={KlippColors.muted} multiline maxLength={8000} />
+          <Pressable onPress={() => setArticlePublished((value) => !value)} style={styles.publishToggle}>
+            <View style={[styles.publishIndicator, articlePublished && styles.publishIndicatorOn]} />
+            <Text style={styles.publishLabel}>{articlePublished ? 'Publicado: disponible para el asistente' : 'Borrador: no visible para el asistente'}</Text>
+          </Pressable>
+          <View style={styles.actionRow}>
+            <PrimaryButton title="Limpiar" variant="quiet" disabled={articleBusy} onPress={() => beginArticle()} style={styles.actionButton} />
+            <PrimaryButton title={articleBusy ? 'Guardando…' : 'Guardar artículo'} disabled={articleBusy || !articleTitle.trim() || !articleContent.trim()} onPress={() => void saveKnowledgeArticle()} style={styles.actionButton} />
+          </View>
+        </SurfaceCard>
+      )}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterContent}>
         {filters.map((item) => (
@@ -589,6 +722,22 @@ const styles = StyleSheet.create({
   error: { color: KlippColors.danger, fontSize: 11, fontWeight: '800' },
   notice: { color: KlippColors.success, fontSize: 11, fontWeight: '800' },
   refundForm: { gap: 8, padding: 14 },
+  knowledgeToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 14, borderRadius: 16, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: KlippColors.border },
+  knowledgeToggleCopy: { flex: 1, gap: 3 },
+  knowledgeToggleAction: { color: RoleThemes.admin.accentStrong, fontSize: 10, fontWeight: '900' },
+  knowledgeEditor: { gap: 10, padding: 14 },
+  knowledgeHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  articlePills: { gap: 7, paddingVertical: 2 },
+  articlePill: { width: 150, padding: 9, borderRadius: 11, backgroundColor: '#F3F4F7', borderWidth: 1, borderColor: KlippColors.border, gap: 4 },
+  articlePillActive: { backgroundColor: '#F0EDFA', borderColor: '#7563B5' },
+  articlePillTitle: { color: KlippColors.navy, fontSize: 9, fontWeight: '900' },
+  articlePillTitleActive: { color: RoleThemes.admin.accentStrong },
+  articlePillStatus: { color: KlippColors.muted, fontSize: 8 },
+  articleContent: { minHeight: 140, textAlignVertical: 'top' },
+  publishToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
+  publishIndicator: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: KlippColors.muted },
+  publishIndicatorOn: { backgroundColor: KlippColors.success, borderColor: KlippColors.success },
+  publishLabel: { color: KlippColors.navy, fontSize: 10, fontWeight: '800' },
   fieldLabel: { color: KlippColors.navy, fontSize: 10, fontWeight: '900' },
   refundReasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   reasonChip: { borderRadius: 12, borderWidth: 1, borderColor: KlippColors.border, paddingVertical: 7, paddingHorizontal: 10, backgroundColor: '#FFFFFF' },
