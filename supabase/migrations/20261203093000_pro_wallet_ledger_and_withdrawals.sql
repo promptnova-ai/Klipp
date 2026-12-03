@@ -171,7 +171,7 @@ create or replace function private.sync_pro_wallet_source()
 returns trigger
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 begin
   if tg_table_name = 'public.payments' then
@@ -200,7 +200,7 @@ create or replace function private.get_my_pro_wallet()
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_pro_id uuid := auth.uid();
@@ -321,7 +321,7 @@ create or replace function private.request_pro_wallet_withdrawal(
 returns uuid
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_pro_id uuid := auth.uid();
@@ -431,7 +431,7 @@ create or replace function private.finalize_pro_wallet_withdrawal(
 returns void
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_withdrawal public.pro_wallet_withdrawals%rowtype;
