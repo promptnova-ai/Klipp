@@ -329,7 +329,7 @@ export function NotificationsScreen() {
 
       if (item.data?.target === 'support') {
         router.push('/support');
-      } else if (item.data?.target === 'admin-support' && isAdmin) {
+      } else if (item.data?.target === 'admin-support' && profile?.role === 'admin') {
         router.push('/admin');
       } else if (isPro) {
         if (item.type === 'booking_request' || item.type === 'booking_reassignment_request') {
