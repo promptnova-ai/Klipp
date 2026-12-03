@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Location from 'expo-location';
@@ -76,6 +77,7 @@ function verificationLabel(status: VerificationStatus) {
 }
 
 export function ProProfileScreen() {
+  const router = useRouter();
   const { session, signOut } = useAuth();
   const userId = session?.user.id;
   const [loading, setLoading] = useState(true);
@@ -659,6 +661,7 @@ export function ProProfileScreen() {
         )}
         {proProfile.verification_note && <Text style={styles.body}>Nota del equipo: {proProfile.verification_note}</Text>}
       </SurfaceCard>
+      <PrimaryButton title="Centro de ayuda" variant="secondary" onPress={() => router.push('/support')} />
       <PrimaryButton title="Cerrar sesión" variant="danger" loading={signingOut} disabled={signingOut} onPress={() => setConfirmSignOut(true)} />
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
 
