@@ -443,7 +443,7 @@ export function SupportScreen() {
           placeholder="Escribe tu consulta…"
           placeholderTextColor={KlippColors.muted}
           multiline
-          maxLength={4000}
+          maxLength={1800}
           editable={!sending && !loading}
           returnKeyType="send"
           onSubmitEditing={() => void sendMessage(draft)}
