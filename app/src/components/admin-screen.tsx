@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { AdminOperationsPanel } from '@/components/admin-operations-panel';
@@ -454,7 +454,7 @@ export function AdminScreen() {
             <Text style={styles.body}>Primero crea la cuenta mediante el registro habitual. Después cambia su rol a Administrador en “Cuentas y roles” y asígnale aquí el perfil adecuado.</Text>
           </View>
           {staffRows.filter((staff) => !staff.is_owner).map((staff) => (
-            <View key={staff.user_id} style={styles.card}>
+            <SurfaceCard key={staff.user_id} style={styles.card}>
               <Text style={styles.cardTitle}>{staff.full_name || staff.email || 'Empleado'}</Text>
               <Text style={styles.body}>{staff.email || 'Sin correo'}</Text>
               <View style={styles.employeeHeader}><View style={styles.employeeIdentity}><Text style={styles.label}>Perfil actual</Text><Text style={styles.body}>{staff.template_key === 'custom' ? 'Acceso personalizado' : staffTemplates.find((item) => item.template_key === staff.template_key)?.name ?? staff.template_key}</Text></View><View style={styles.statusPill}><Text style={styles.statusText}>ACTIVO</Text></View></View>
@@ -499,7 +499,7 @@ export function AdminScreen() {
                 </View>
               ))}
               <ActionButton secondary label="Revocar acceso de empleado" disabled={busyKey === `staff-revoke:${staff.user_id}`} onPress={() => void revokeStaff(staff.user_id)} />
-            </View>
+            </SurfaceCard>
           ))}
           {staffRows.filter((staff) => !staff.is_owner).length === 0 && <Text style={styles.empty}>Aún no hay empleados con rol de administrador.</Text>}
           <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Historial de seguridad</Text><Text style={styles.body}>Últimos 100 cambios administrativos. Revisa quién hizo cada cambio y cuándo.</Text></View>
@@ -590,7 +590,7 @@ export function AdminScreen() {
           <Text style={styles.body}>Crea las cuentas desde el registro habitual. El rol de administrador solo puede asignarlo el superadministrador; el empleado recibirá inicialmente permisos personalizados sin accesos concedidos.</Text>
           <KlippTextField label="Buscar cuentas" accessibilityLabel="Buscar cuentas" onChangeText={setSearch} placeholder="Buscar por nombre, correo o teléfono" value={search} />
           {filteredAccounts.map((account) => (
-            <View key={account.user_id} style={styles.card}>
+            <SurfaceCard key={account.user_id} style={styles.card}>
               <Text style={styles.cardTitle}>{account.full_name || 'Cuenta sin nombre'}</Text>
               <Text style={styles.body}>{account.email || 'Sin correo'}{account.phone ? ` · ${account.phone}` : ''}</Text>
               <Text style={styles.label}>{account.role === 'admin' ? 'Administrador' : account.role === 'pro' ? 'Profesional' : 'Cliente'}</Text>
@@ -607,7 +607,7 @@ export function AdminScreen() {
                   />
                 ))}
               </View>
-            </View>
+            </SurfaceCard>
           ))}
         </View>
       )}
@@ -640,7 +640,7 @@ export function AdminScreen() {
               const draft = serviceDrafts[service.id];
               if (!draft) return null;
               return (
-                <View key={service.id} style={styles.card}>
+                <SurfaceCard key={service.id} style={styles.card}>
                   <Text style={styles.cardTitle}>{service.code}</Text>
                   <KlippTextField label="Nombre del servicio" accessibilityLabel={`Nombre de ${service.name}`} onChangeText={(name) => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, name } }))} value={draft.name} />
                   <KlippTextField label="Descripción del servicio" accessibilityLabel={`Descripción de ${service.name}`} multiline onChangeText={(description) => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, description } }))} value={draft.description} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
@@ -667,7 +667,7 @@ export function AdminScreen() {
                       </View>
                     );
                   })}
-                </View>
+                </SurfaceCard>
               );
             })}
           </View>}
