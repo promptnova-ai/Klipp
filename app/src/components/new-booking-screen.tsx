@@ -2,14 +2,14 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Location from 'expo-location';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { LocationPicker } from '@/components/location-picker';
 import { KlippColors } from '@/lib/brand';
-import { KlippAccordion, KlippChip, KlippChoiceCard, KlippTextField, PrimaryButton, SurfaceCard } from '@/components/ui-primitives';
+import { KlippAccordion, KlippChip, KlippChoiceCard, KlippTextField, MotionPressable, PrimaryButton, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatDop } from '@/lib/format';
 import type { ProCard, PricingTier, Review, ServiceType } from '@/lib/types';
@@ -827,7 +827,7 @@ export function NewBookingScreen() {
         {!selectedOffer && timing === 'scheduled' && mode === 'manual' && coordinate && scheduledTime && !loadingPros && pros.length === 0 && <Text style={styles.body}>No hay profesionales verificados disponibles en esta zona y horario.</Text>}
         {!selectedOffer && timing === 'scheduled' && mode === 'manual' && pros.map((pro) => (
           <SurfaceCard key={pro.pro_id} style={[styles.proCard, selectedProId === pro.pro_id && styles.proCardSelected]}>
-            <Pressable onPress={() => void showProProfile(pro)} style={({ pressed }) => [styles.proSummary, pressed && styles.choicePressed]}>
+            <MotionPressable accessibilityRole="button" accessibilityLabel={`Ver perfil de ${pro.full_name ?? 'profesional Klipp'}`} onPress={() => void showProProfile(pro)} style={styles.proSummary}>
               {pro.avatar_url ? <Image source={{ uri: pro.avatar_url }} style={styles.avatar} /> : <View style={styles.avatarFallback}><Text style={styles.avatarInitial}>{pro.full_name?.[0] ?? 'K'}</Text></View>}
               <View style={styles.proMain}>
                 <Text style={styles.proName}>{pro.full_name ?? 'Profesional Klipp'}</Text>
@@ -836,7 +836,7 @@ export function NewBookingScreen() {
                 <Text style={styles.rating}>★ {Number(pro.rating_avg).toFixed(1)} · {pro.rating_count} reseñas</Text>
               </View>
               <Text style={styles.profileLink}>{expandedProId === pro.pro_id ? 'Cerrar' : 'Ver perfil'}</Text>
-            </Pressable>
+            </MotionPressable>
             {expandedProId === pro.pro_id && (
               <View style={styles.profileDetails}>
                 {loadingProDetails ? <ActivityIndicator color={KlippColors.blueDark} /> : <>
