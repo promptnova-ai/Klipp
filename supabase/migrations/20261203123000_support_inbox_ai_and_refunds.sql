@@ -82,6 +82,9 @@ CREATE TABLE IF NOT EXISTS public.support_messages (
 
 CREATE INDEX IF NOT EXISTS support_messages_conversation_idx
   ON public.support_messages (conversation_id, created_at ASC);
+CREATE UNIQUE INDEX IF NOT EXISTS support_assistant_reply_once_idx
+  ON public.support_messages (conversation_id, (metadata->>'reply_to_message_id'))
+  WHERE sender_type = 'assistant' AND metadata ? 'reply_to_message_id';
 
 CREATE TABLE IF NOT EXISTS public.support_articles (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
