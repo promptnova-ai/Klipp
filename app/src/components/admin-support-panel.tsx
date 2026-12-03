@@ -119,6 +119,11 @@ function stableIntentHash(value: string) {
 export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean; canRefund: boolean }) {
   const { profile } = useAuth();
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
+  const [metricsNow, setMetricsNow] = useState(0);
+
+  useEffect(() => {
+    setMetricsNow(Date.now());
+  }, [conversations]);
   const [selected, setSelected] = useState<ConversationRow | null>(null);
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
@@ -316,7 +321,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
     const paymentCases = unresolved.filter((item) => /payment|pago|refund|devoluci/i.test(item.category));
     const safetyCases = unresolved.filter((item) => /safety|seguridad/i.test(item.category));
     const oldestOpenHours = unresolved.reduce((oldest, item) => {
-      const age = Math.max(0, (Date.now() - new Date(item.created_at).getTime()) / 3_600_000);
+      const age = Math.max(0, (metricsNow - new Date(item.created_at).getTime()) / 3_600_000);
       return Math.max(oldest, Number.isFinite(age) ? age : 0);
     }, 0);
     const priorities = [...unresolved]
@@ -325,7 +330,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
           (item.priority === 'urgent' ? 100 : item.priority === 'high' ? 50 : 0)
           + (item.needs_human || item.status === 'in_review' ? 30 : 0)
           + (/payment|pago|refund|devoluci|safety|seguridad/i.test(item.category) ? 20 : 0)
-          + Math.min(24, Math.max(0, (Date.now() - new Date(item.created_at).getTime()) / 3_600_000));
+          + Math.min(24, Math.max(0, (metricsNow - new Date(item.created_at).getTime()) / 3_600_000));
         return score(right) - score(left);
       })
       .slice(0, 3);
@@ -339,7 +344,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
       oldestOpenHours,
       priorities,
     };
-  }, [conversations]);
+  }, [conversations, metricsNow]);
 
   async function run(key: string, operation: () => Promise<void>, success: string) {
     if (busy) return;
