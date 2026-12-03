@@ -867,7 +867,7 @@ export function NewBookingScreen() {
                 </>}
               </View>
             )}
-          </View>
+          </SurfaceCard>
         ))}
         {!selectedOffer && mode === 'auto' && timing === 'now' && <Text style={styles.body}>Klipp enviará la solicitud a profesionales conectados y disponibles. Si uno acepta, podrás seguir su llegada desde la app.</Text>}
         {!selectedOffer && mode === 'auto' && timing === 'scheduled' && <Text style={styles.body}>Tu reserva quedará en espera. Cerca de la hora acordada, Klipp buscará profesionales conectados, disponibles y con el equipamiento necesario para llegar a tiempo.</Text>}
