@@ -277,7 +277,7 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
           <Text style={styles.body}>Supervisión de reservas, profesionales y tiempos de servicio.</Text>
           <Text style={styles.caption}>Actualización automática cada 15 segundos{updatedAt ? ` · Última consulta ${new Date(updatedAt).toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''}</Text>
         </View>
-        <Pressable accessibilityRole="button" onPress={() => void loadBookings()} style={styles.refresh}><Text style={styles.refreshText}>Actualizar</Text></Pressable>
+        <PrimaryButton title="Actualizar" variant="secondary" accentColor={RoleThemes.admin.accentStrong} onPress={() => void loadBookings()} />
       </View>
 
       <View style={styles.metrics}>
@@ -425,7 +425,7 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
           <MotionPressable key={booking.booking_id} accessibilityRole="button" accessibilityLabel={`Abrir orden ${booking.booking_id.slice(0, 8)}`} onPress={() => void openTimeline(booking.booking_id)} style={styles.bookingCard}>
             <View style={styles.headerRow}>
               <Text style={styles.bookingTitle}>#{booking.booking_id.slice(0, 8)} · {booking.service_name || 'Servicio Klipp'}</Text>
-              <Text style={styles.status}>{statusNames[booking.status] ?? booking.status}</Text>
+              <StatusPill label={statusNames[booking.status] ?? booking.status} tone={attentionReason(booking) ? 'warning' : 'info'} />
             </View>
             <Text style={styles.body}>{booking.client_name || 'Cliente'} · {booking.professional_name || 'Buscando profesional'}</Text>
             <Text style={styles.body}>{dateLabel(booking.scheduled_start)} · {booking.address_text || 'Dirección no disponible'}</Text>
