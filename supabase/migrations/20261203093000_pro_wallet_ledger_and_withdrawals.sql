@@ -78,7 +78,7 @@ grant all on public.pro_wallet_config, public.pro_wallet_accounts,
   public.pro_wallet_withdrawals, public.pro_wallet_ledger to service_role;
 
 comment on table public.pro_wallet_ledger is
-  'Immutable double-entry-style wallet movements. Amounts are positive; direction determines balance impact.';
+  'Append-only wallet movements. Amounts are positive; direction determines balance impact. Credits and debits are represented as compensating entries.';
 comment on table public.pro_wallet_withdrawals is
   'Withdrawal requests. A ledger hold reserves funds until a trusted payout integration marks the request paid or failed.';
 comment on column public.pro_payout_accounts.beneficiary_ref is
