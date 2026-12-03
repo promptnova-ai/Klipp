@@ -42,13 +42,13 @@ export function ProRequestsScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(0);
-  const [materialsConfirmed, setMaterialsConfirmed] = useState(false);
-  const [materialsError, setMaterialsError] = useState(false);
+  const [materialsConfirmedForRequest, setMaterialsConfirmedForRequest] = useState<string | null>(null);
+  const [materialsErrorForRequest, setMaterialsErrorForRequest] = useState<string | null>(null);
   const [materialsShake] = useState(() => new Animated.Value(0));
   const activeRequest = requests[0] ?? null;
+  const materialsConfirmed = Boolean(activeRequest && materialsConfirmedForRequest === activeRequest.id);
+  const materialsError = Boolean(activeRequest && materialsErrorForRequest === activeRequest.id);
   useEffect(() => {
-    setMaterialsConfirmed(false);
-    setMaterialsError(false);
     materialsShake.setValue(0);
   }, [activeRequest?.id, materialsShake]);
 
@@ -80,11 +80,12 @@ export function ProRequestsScreen() {
   }, []);
 
   const expiryHandledRef = useRef(new Set<string>());
+  const activeRequestId = activeRequest?.id ?? null;
   useEffect(() => {
-    if (!activeRequest || secondsLeft > 0 || expiryHandledRef.current.has(activeRequest.id)) return;
-    expiryHandledRef.current.add(activeRequest.id);
+    if (!activeRequestId || secondsLeft > 0 || expiryHandledRef.current.has(activeRequestId)) return;
+    expiryHandledRef.current.add(activeRequestId);
     let cancelled = false;
-    void Promise.resolve(supabase.rpc('pro_expire_booking_request', { p_request_id: activeRequest.id }))
+    void Promise.resolve(supabase.rpc('pro_expire_booking_request', { p_request_id: activeRequestId }))
       .then(async () => {
         if (!cancelled) await loadRequests();
       })
@@ -92,7 +93,7 @@ export function ProRequestsScreen() {
         if (!cancelled) void loadRequests();
       });
     return () => { cancelled = true; };
-  }, [activeRequest?.id, secondsLeft, loadRequests]);
+  }, [activeRequestId, secondsLeft, loadRequests]);
 
   useEffect(() => {
     const proId = session?.user.id;
@@ -137,7 +138,7 @@ export function ProRequestsScreen() {
 
   async function respond(requestId: string, accept: boolean) {
     if (accept && !materialsConfirmed) {
-      setMaterialsError(true);
+      setMaterialsErrorForRequest(requestId);
       Vibration.vibrate(90);
       Animated.sequence([
         Animated.timing(materialsShake, { toValue: 1, duration: 55, useNativeDriver: true }),
@@ -279,8 +280,10 @@ export function ProRequestsScreen() {
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: materialsConfirmed }}
                   onPress={() => {
-                    setMaterialsConfirmed((current) => !current);
-                    setMaterialsError(false);
+                    if (activeRequest) {
+                      setMaterialsConfirmedForRequest((current) => current === activeRequest.id ? null : activeRequest.id);
+                    }
+                    setMaterialsErrorForRequest(null);
                     Vibration.vibrate(18);
                   }}
                   style={[styles.materialsCard, materialsError && styles.materialsCardError, materialsConfirmed && styles.materialsCardConfirmed]}>
@@ -297,6 +300,7 @@ export function ProRequestsScreen() {
               </Animated.View>
 
               <SlideToAccept
+                key={activeRequest.id}
                 disabled={busyId === activeRequest.id || secondsLeft <= 0}
                 label={busyId === activeRequest.id ? 'Enviando…' : secondsLeft <= 0 ? 'Solicitud expirada' : 'Desliza para aceptar'}
                 onAccept={() => void respond(activeRequest.id, true)}
@@ -408,15 +412,15 @@ function SlideToAccept({ disabled, label, onAccept }: { disabled: boolean; label
     if (disabled) {
       translateX.setValue(0);
       fillProgress.setValue(0);
-      setReady(false);
     }
   }, [disabled, fillProgress, translateX]);
   const fillWidth = fillProgress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+  const readyToAccept = ready && !disabled;
   return (
     <View style={[styles.slideTrack, disabled && styles.slideDisabled]} onLayout={(event) => { trackWidth.current = event.nativeEvent.layout.width; }}>
       <Animated.View pointerEvents="none" style={[styles.slideFill, { width: fillWidth }]} />
-      <Text style={styles.slideLabel}>{ready ? 'ACEPTAR TRABAJO' : label}</Text>
-      <Animated.View {...responder.panHandlers} accessibilityRole="button" accessibilityLabel={ready ? 'Aceptar trabajo' : label} pointerEvents={disabled ? 'none' : 'auto'} style={[styles.slideThumb, { transform: [{ translateX }] }]}>
+      <Text style={styles.slideLabel}>{readyToAccept ? 'ACEPTAR TRABAJO' : label}</Text>
+      <Animated.View {...responder.panHandlers} accessibilityRole="button" accessibilityLabel={readyToAccept ? 'Aceptar trabajo' : label} pointerEvents={disabled ? 'none' : 'auto'} style={[styles.slideThumb, { transform: [{ translateX }] }]}>
         <Text style={styles.slideArrow}>››</Text>
       </Animated.View>
     </View>
