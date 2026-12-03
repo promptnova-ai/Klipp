@@ -28,16 +28,22 @@ export function ClientAddressesScreen() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const loadAddresses = useCallback(async () => {
-    if (!session?.user.id) return;
-    setError(null);
-    const { data, error: addressError } = await supabase.from('addresses').select('id, client_id, label, street, references_text, location, created_at').eq('client_id', session.user.id).order('created_at', { ascending: false });
-    if (addressError) {
-      setError(addressError.message);
-    } else {
-      setAddresses((data ?? []) as SavedAddress[]);
+    if (!session?.user.id) {
+      setAddresses([]);
+      setLoading(false);
+      return;
     }
-    setLoading(false);
-  }, [session]);
+    setError(null);
+    try {
+      const { data, error: addressError } = await supabase.from('addresses').select('id, client_id, label, street, references_text, location, created_at').eq('client_id', session.user.id).order('created_at', { ascending: false });
+      if (addressError) setError(addressError.message);
+      else setAddresses((data ?? []) as SavedAddress[]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar tus direcciones. Comprueba tu conexión.');
+    } finally {
+      setLoading(false);
+    }
+  }, [session?.user.id]);
 
   useFocusEffect(useCallback(() => { void loadAddresses(); }, [loadAddresses]));
 
