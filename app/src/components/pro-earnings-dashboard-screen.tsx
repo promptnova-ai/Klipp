@@ -32,26 +32,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const TIME_ZONE = 'America/Santo_Domingo';
 const periodLabels: Record<Period, string> = { '7d': '7 días', '30d': '30 días', '90d': '90 días' };
 
-function businessDayKey(value: string | Date) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(value));
-}
-
 function shortDay(value: Date) {
   return new Intl.DateTimeFormat('es-DO', {
     timeZone: TIME_ZONE,
     weekday: 'short',
   }).format(value).replace('.', '');
-}
-
-function getPeriodStart(period: Period) {
-  const now = new Date();
-  const start = new Date(now.getTime() - (period === '7d' ? 6 : period === '30d' ? 29 : 89) * DAY_MS);
-  return start;
 }
 
 export function ProEarningsDashboardScreen() {
@@ -61,6 +46,7 @@ export function ProEarningsDashboardScreen() {
   const [rating, setRating] = useState<number | null>(null);
   const [ratingCount, setRatingCount] = useState(0);
   const [period, setPeriod] = useState<Period>('7d');
+  const [now, setNow] = useState(() => new Date().getTime());
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,12 +87,13 @@ export function ProEarningsDashboardScreen() {
 
   const refresh = async () => {
     setRefreshing(true);
+    setNow(new Date().getTime());
     await loadDashboard();
     setRefreshing(false);
   };
 
   const metrics = useMemo(() => {
-    const start = getPeriodStart(period);
+    const start = new Date(now - (period === '7d' ? 6 : period === '30d' ? 29 : 89) * DAY_MS);
     const inPeriod = bookings.filter((booking) => new Date(booking.created_at) >= start);
     const confirmed = inPeriod.filter((booking) => booking.status === 'confirmed');
     const pending = inPeriod.filter((booking) => booking.status === 'completed');
@@ -114,10 +101,10 @@ export function ProEarningsDashboardScreen() {
     const pendingAmount = pending.reduce((sum, booking) => sum + Number(booking.pro_payout_dop || 0), 0);
     const rangeDays = period === '7d' ? 7 : period === '30d' ? 30 : 90;
     const bucketDays = rangeDays / 7;
-    const rangeStart = Date.now() - (rangeDays - 1) * DAY_MS;
+    const rangeStart = now - (rangeDays - 1) * DAY_MS;
     const days = Array.from({ length: 7 }, (_, index) => {
       const bucketStart = rangeStart + index * bucketDays * DAY_MS;
-      const bucketEnd = index === 6 ? Date.now() + DAY_MS : rangeStart + (index + 1) * bucketDays * DAY_MS;
+      const bucketEnd = index === 6 ? now + DAY_MS : rangeStart + (index + 1) * bucketDays * DAY_MS;
       const amount = confirmed
         .filter((booking) => {
           const earnedAt = new Date(booking.confirmed_at ?? booking.created_at).getTime();
@@ -143,7 +130,7 @@ export function ProEarningsDashboardScreen() {
       maxAmount,
       recent,
     };
-  }, [bookings, period]);
+  }, [bookings, period, now]);
 
   if (loading) {
     return (
