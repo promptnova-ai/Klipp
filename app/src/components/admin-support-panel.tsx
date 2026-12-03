@@ -120,10 +120,6 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
   const { profile } = useAuth();
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
   const [metricsNow, setMetricsNow] = useState(0);
-
-  useEffect(() => {
-    setMetricsNow(Date.now());
-  }, [conversations]);
   const [selected, setSelected] = useState<ConversationRow | null>(null);
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
@@ -161,6 +157,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
       p_search: search.trim() || null,
     });
     if (listError) throw listError;
+    setMetricsNow(Date.now());
     return (data ?? []) as ConversationRow[];
   }, [canManage, filter, search]);
 
@@ -348,7 +345,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
 
   const possibleDuplicates = useMemo(() => {
     const unresolved = conversations.filter((item) => item.status !== 'resolved');
-    const pairs: Array<{ primary: ConversationRow; candidate: ConversationRow }> = [];
+    const pairs: { primary: ConversationRow; candidate: ConversationRow }[] = [];
     for (let index = 0; index < unresolved.length; index += 1) {
       const primary = unresolved[index];
       for (let nextIndex = index + 1; nextIndex < unresolved.length; nextIndex += 1) {
