@@ -349,7 +349,7 @@ export function KlippAccordion({
     return () => animation.stop();
   }, [expanded, progress, reducedMotion]);
 
-  const maxHeight = progress.interpolate({ inputRange: [0, 1], outputRange: [0, 1800] });
+  const maxHeight = progress.interpolate({ inputRange: [0, 1], outputRange: [0, 6000] });
   const opacity = progress.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0, 1] });
   const rotate = progress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
 
