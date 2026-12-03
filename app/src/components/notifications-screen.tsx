@@ -102,45 +102,54 @@ export function NotificationsScreen() {
       setLoading(false);
       return;
     }
-    const { data, error: queryError } = await supabase
-      .from('notifications')
-      .select('id, user_id, booking_id, type, title, body, data, read_at, created_at')
-      .eq('user_id', userId)
-      .eq('show_in_app', true)
-      .order('created_at', { ascending: false })
-      .limit(100);
-    if (queryError) setError(queryError.message);
-    else {
-      setItems((data ?? []) as AppNotification[]);
-      setError(null);
+    try {
+      const { data, error: queryError } = await supabase
+        .from('notifications')
+        .select('id, user_id, booking_id, type, title, body, data, read_at, created_at')
+        .eq('user_id', userId)
+        .eq('show_in_app', true)
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (queryError) setError(queryError.message);
+      else {
+        setItems((data ?? []) as AppNotification[]);
+        setError(null);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar tus notificaciones. Comprueba tu conexión.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, [userId]);
 
   const loadPreferences = useCallback(async () => {
     if (!userId) return;
-    const { data, error: preferenceError } = await supabase
-      .from('notification_preferences')
-      .select('event_type, in_app_enabled, push_enabled')
-      .eq('user_id', userId);
-    if (preferenceError) {
-      setError(preferenceError.message);
-      return;
-    }
-    const next: PreferenceMap = {
-      booking_updates: { ...defaultPreferences.booking_updates },
-      chat_messages: { ...defaultPreferences.chat_messages },
-      reminders: { ...defaultPreferences.reminders },
-    };
-    for (const row of data ?? []) {
-      if (row.event_type === 'booking_updates' || row.event_type === 'chat_messages' || row.event_type === 'reminders') {
-        next[row.event_type as keyof PreferenceMap] = {
-          in_app_enabled: row.in_app_enabled,
-          push_enabled: row.push_enabled,
-        };
+    try {
+      const { data, error: preferenceError } = await supabase
+        .from('notification_preferences')
+        .select('event_type, in_app_enabled, push_enabled')
+        .eq('user_id', userId);
+      if (preferenceError) {
+        setError(preferenceError.message);
+        return;
       }
+      const next: PreferenceMap = {
+        booking_updates: { ...defaultPreferences.booking_updates },
+        chat_messages: { ...defaultPreferences.chat_messages },
+        reminders: { ...defaultPreferences.reminders },
+      };
+      for (const row of data ?? []) {
+        if (row.event_type === 'booking_updates' || row.event_type === 'chat_messages' || row.event_type === 'reminders') {
+          next[row.event_type as keyof PreferenceMap] = {
+            in_app_enabled: row.in_app_enabled,
+            push_enabled: row.push_enabled,
+          };
+        }
+      }
+      setPreferences(next);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar tus preferencias de notificación.');
     }
-    setPreferences(next);
   }, [userId]);
 
   useEffect(() => {
