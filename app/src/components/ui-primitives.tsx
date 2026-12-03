@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AccessibilityInfo, ActivityIndicator, Animated, Easing, Modal, Platform,
-  Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 
@@ -76,11 +76,12 @@ type MotionPressableProps = {
   disabled?: boolean;
   accessibilityLabel?: string;
   accessibilityRole?: 'button' | 'link' | 'tab' | 'radio' | 'checkbox';
+  accessibilityState?: { selected?: boolean; checked?: boolean; expanded?: boolean; busy?: boolean };
 };
 
 /** Shared tactile feedback with a no-animation path for reduced-motion users. */
 export function MotionPressable({
-  children, onPress, style, disabled = false, accessibilityLabel, accessibilityRole = 'button',
+  children, onPress, style, disabled = false, accessibilityLabel, accessibilityRole = 'button', accessibilityState,
 }: MotionPressableProps) {
   const scale = useMemo(() => new Animated.Value(1), []);
   const reducedMotion = useReducedMotionPreference();
@@ -99,7 +100,7 @@ export function MotionPressable({
     <AnimatedPressable
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, ...accessibilityState }}
       disabled={disabled}
       onPress={onPress}
       onPressIn={() => animateScale(KlippMotion.pressScale)}
@@ -239,6 +240,71 @@ export function KlippChip({
       style={[styles.chip, selected && styles.chipSelected, disabled && styles.buttonDisabled]}>
       <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
     </MotionPressable>
+  );
+}
+
+
+type KlippChoiceCardProps = {
+  title: string;
+  subtitle?: string;
+  selected: boolean;
+  onPress: () => void;
+  disabled?: boolean;
+  mode?: 'radio' | 'checkbox';
+  style?: StyleProp<ViewStyle>;
+};
+
+/** Reusable, animated choice surface for booking, onboarding and settings flows. */
+export function KlippChoiceCard({
+  title, subtitle, selected, onPress, disabled = false, mode = 'radio', style,
+}: KlippChoiceCardProps) {
+  return (
+    <MotionPressable
+      accessibilityRole={mode}
+      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      accessibilityState={mode === 'checkbox' ? { checked: selected } : { selected }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.choiceCard, selected && styles.choiceCardSelected, disabled && styles.buttonDisabled, style]}>
+      <View style={styles.choiceCardCopy}>
+        <Text style={[styles.choiceCardTitle, selected && styles.choiceCardTitleSelected]}>{title}</Text>
+        {subtitle ? <Text style={styles.choiceCardSubtitle}>{subtitle}</Text> : null}
+      </View>
+      <View style={[mode === 'checkbox' ? styles.choiceCheckbox : styles.choiceRadio, selected && styles.choiceIndicatorSelected]}>
+        {selected ? <Text style={styles.choiceIndicatorMark}>{mode === 'checkbox' ? '✓' : ''}</Text> : null}
+      </View>
+    </MotionPressable>
+  );
+}
+
+type KlippSwitchRowProps = {
+  title: string;
+  description?: string;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  disabled?: boolean;
+  accentColor?: string;
+};
+
+/** Consistent accessible switch row for notification and preference settings. */
+export function KlippSwitchRow({
+  title, description, value, onValueChange, disabled = false, accentColor = KlippColors.blueDark,
+}: KlippSwitchRowProps) {
+  return (
+    <View style={[styles.switchRow, disabled && styles.switchRowDisabled]}>
+      <View style={styles.switchCopy}>
+        <Text style={styles.switchTitle}>{title}</Text>
+        {description ? <Text style={styles.switchDescription}>{description}</Text> : null}
+      </View>
+      <Switch
+        accessibilityLabel={title}
+        accessibilityState={{ disabled, checked: value }}
+        disabled={disabled}
+        value={value}
+        onValueChange={onValueChange}
+        trackColor={{ true: accentColor, false: KlippColors.border }}
+      />
+    </View>
   );
 }
 
@@ -488,6 +554,21 @@ const styles = StyleSheet.create({
   chipSelected: { borderColor: KlippColors.blueDark, backgroundColor: KlippColors.surfaceBlue },
   chipText: { color: KlippColors.slate, fontSize: 12, fontWeight: '700' },
   chipTextSelected: { color: KlippColors.blueDark },
+  choiceCard: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 15, paddingVertical: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.panel, backgroundColor: KlippColors.white },
+  choiceCardSelected: { borderColor: KlippColors.blueDark, backgroundColor: KlippColors.surfaceBlue },
+  choiceCardCopy: { flex: 1, minWidth: 0, gap: 4 },
+  choiceCardTitle: { color: KlippColors.navy, fontSize: 14, lineHeight: 19, fontWeight: '800' },
+  choiceCardTitleSelected: { color: KlippColors.blueDark },
+  choiceCardSubtitle: { color: KlippColors.muted, fontSize: 11, lineHeight: 16 },
+  choiceRadio: { width: 20, height: 20, borderWidth: 1.5, borderColor: KlippColors.border, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  choiceCheckbox: { width: 20, height: 20, borderWidth: 1.5, borderColor: KlippColors.border, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  choiceIndicatorSelected: { backgroundColor: KlippColors.blueDark, borderColor: KlippColors.blueDark },
+  choiceIndicatorMark: { color: KlippColors.white, fontSize: 12, lineHeight: 16, fontWeight: '900' },
+  switchRow: { minHeight: 66, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.control, backgroundColor: KlippColors.white },
+  switchRowDisabled: { opacity: KlippState.disabledOpacity },
+  switchCopy: { flex: 1, minWidth: 0, gap: 3 },
+  switchTitle: { color: KlippColors.navy, fontSize: 13, fontWeight: '800' },
+  switchDescription: { color: KlippColors.muted, fontSize: 11, lineHeight: 16 },
   segmentedContent: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },
   accordion: { borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.panel, backgroundColor: KlippColors.white, overflow: 'hidden' },
   accordionHeader: { minHeight: 62, paddingHorizontal: 16, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', gap: 12 },
