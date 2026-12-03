@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -17,6 +18,28 @@ import { formatBusinessDate, formatDop } from '@/lib/format';
 import { supabase } from '../../lib/supabase';
 
 type Period = '7d' | '30d' | '90d';
+type WalletTransaction = {
+  id: string;
+  entry_type: string;
+  direction: 'credit' | 'debit';
+  amount_dop: number | string;
+  description: string | null;
+  created_at: string;
+  booking_id: string | null;
+  service_name: string | null;
+  withdrawal_status: string | null;
+};
+type WalletDailyEarning = { day: string; amount_dop: number | string };
+type WalletSummary = {
+  available_balance_dop: number | string;
+  pending_balance_dop: number | string;
+  lifetime_earnings_dop: number | string;
+  minimum_withdrawal_dop: number | string;
+  withdrawals_enabled: boolean;
+  has_verified_payout_method: boolean;
+  transactions: WalletTransaction[];
+  daily_earnings: WalletDailyEarning[];
+};
 type BookingEarning = {
   id: string;
   status: string;
@@ -43,6 +66,8 @@ export function ProEarningsDashboardScreen() {
   const { session, profile } = useAuth();
   const userId = session?.user.id;
   const [bookings, setBookings] = useState<BookingEarning[]>([]);
+  const [wallet, setWallet] = useState<WalletSummary | null>(null);
+  const [withdrawalBusy, setWithdrawalBusy] = useState(false);
   const [rating, setRating] = useState<number | null>(null);
   const [ratingCount, setRatingCount] = useState(0);
   const [period, setPeriod] = useState<Period>('7d');
@@ -68,6 +93,7 @@ export function ProEarningsDashboardScreen() {
         .select('rating_avg, rating_count')
         .eq('user_id', userId)
         .maybeSingle(),
+      supabase.rpc('get_my_pro_wallet'),
     ]);
 
     if (bookingResult.error) setError(bookingResult.error.message);
@@ -78,12 +104,33 @@ export function ProEarningsDashboardScreen() {
       setRating(profileResult.data?.rating_avg == null ? null : Number(profileResult.data.rating_avg));
       setRatingCount(profileResult.data?.rating_count ?? 0);
     }
+    if (walletResult.error) setError((current) => current ?? walletResult.error.message);
+    else setWallet(walletResult.data as unknown as WalletSummary);
     setLoading(false);
   }, [userId]);
 
   useFocusEffect(useCallback(() => {
     void loadDashboard();
   }, [loadDashboard]));
+
+  const requestWithdrawal = async () => {
+    if (!wallet || !userId || !wallet.withdrawals_enabled || !wallet.has_verified_payout_method) return;
+    const available = Number(wallet.available_balance_dop || 0);
+    const minimum = Number(wallet.minimum_withdrawal_dop || 1000);
+    if (available < minimum) return;
+    setWithdrawalBusy(true);
+    const { data, error: withdrawalError } = await supabase.rpc('request_pro_wallet_withdrawal', {
+      p_amount_dop: available,
+      p_idempotency_key: userId + ':' + new Date().getTime(),
+    });
+    setWithdrawalBusy(false);
+    if (withdrawalError) {
+      Alert.alert('No se pudo solicitar la retirada', withdrawalError.message);
+      return;
+    }
+    Alert.alert('Solicitud registrada', 'Tu solicitud ' + String(data).slice(0, 8) + ' se ha registrado. Te avisaremos cuando se procese.');
+    await loadDashboard();
+  };
 
   const refresh = async () => {
     setRefreshing(true);
@@ -97,20 +144,20 @@ export function ProEarningsDashboardScreen() {
     const inPeriod = bookings.filter((booking) => new Date(booking.created_at) >= start);
     const confirmed = inPeriod.filter((booking) => booking.status === 'confirmed');
     const pending = inPeriod.filter((booking) => booking.status === 'completed');
-    const earnings = confirmed.reduce((sum, booking) => sum + Number(booking.pro_payout_dop || 0), 0);
-    const pendingAmount = pending.reduce((sum, booking) => sum + Number(booking.pro_payout_dop || 0), 0);
+    const pendingAmount = Number(wallet?.pending_balance_dop || 0);
     const rangeDays = period === '7d' ? 7 : period === '30d' ? 30 : 90;
     const bucketDays = rangeDays / 7;
     const rangeStart = now - (rangeDays - 1) * DAY_MS;
+    const daily = wallet?.daily_earnings ?? [];
     const days = Array.from({ length: 7 }, (_, index) => {
       const bucketStart = rangeStart + index * bucketDays * DAY_MS;
       const bucketEnd = index === 6 ? now + DAY_MS : rangeStart + (index + 1) * bucketDays * DAY_MS;
-      const amount = confirmed
-        .filter((booking) => {
-          const earnedAt = new Date(booking.confirmed_at ?? booking.created_at).getTime();
+      const amount = daily
+        .filter((item) => {
+          const earnedAt = new Date(item.day + 'T12:00:00-04:00').getTime();
           return earnedAt >= bucketStart && earnedAt < bucketEnd;
         })
-        .reduce((sum, booking) => sum + Number(booking.pro_payout_dop || 0), 0);
+        .reduce((sum, item) => sum + Number(item.amount_dop || 0), 0);
       const date = new Date(bucketStart);
       const label = period === '7d'
         ? shortDay(date)
@@ -118,8 +165,9 @@ export function ProEarningsDashboardScreen() {
       return { key: `${period}-${index}`, label, amount };
     });
     const maxAmount = Math.max(...days.map((day) => day.amount), 1);
+    const earnings = days.reduce((sum, day) => sum + day.amount, 0);
     const average = confirmed.length ? earnings / confirmed.length : 0;
-    const recent = bookings.filter((booking) => ['confirmed', 'completed'].includes(booking.status)).slice(0, 5);
+    const recent = wallet?.transactions ?? [];
     return {
       earnings,
       pendingAmount,
@@ -130,7 +178,7 @@ export function ProEarningsDashboardScreen() {
       maxAmount,
       recent,
     };
-  }, [bookings, period, now]);
+  }, [bookings, period, now, wallet]);
 
   if (loading) {
     return (
@@ -181,11 +229,11 @@ export function ProEarningsDashboardScreen() {
 
       <View style={styles.earningsCard}>
         <View style={styles.earningsTopline}>
-          <Text style={styles.earningsLabel}>GANANCIAS CONFIRMADAS</Text>
+          <Text style={styles.earningsLabel}>GANANCIAS DEL PERIODO</Text>
           <View style={styles.earningsIcon}><Text style={styles.earningsIconText}>↗</Text></View>
         </View>
         <Text style={styles.earningsAmount}>{formatDop(metrics.earnings)}</Text>
-        <Text style={styles.earningsCaption}>Tu parte de los servicios confirmados por clientes</Text>
+        <Text style={styles.earningsCaption}>Ganancias contabilizadas en tu monedero</Text>
         <View style={styles.earningsDivider} />
         <View style={styles.earningsFooter}>
           <View>
@@ -218,7 +266,7 @@ export function ProEarningsDashboardScreen() {
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.sectionTitle}>Tu actividad</Text>
-            <Text style={styles.sectionSubtitle}>{`Ganancias confirmadas · ${periodLabels[period]}`}</Text>
+            <Text style={styles.sectionSubtitle}>{'Ganancias contabilizadas · ' + periodLabels[period]}</Text>
           </View>
           <View style={styles.chartLegend}><View style={styles.legendDot} /><Text style={styles.legendText}>Ganancias</Text></View>
         </View>
@@ -240,18 +288,40 @@ export function ProEarningsDashboardScreen() {
           <View style={styles.walletIcon}><Text style={styles.walletIconText}>₱</Text></View>
           <View style={styles.walletCopy}>
             <Text style={styles.walletTitle}>Tu monedero Klipp</Text>
-            <Text style={styles.walletSubtitle}>Retira tus ganancias cuando alcances el mínimo.</Text>
+            <Text style={styles.walletSubtitle}>Saldo respaldado por movimientos financieros confirmados.</Text>
           </View>
-          <View style={styles.comingBadge}><Text style={styles.comingText}>PRÓXIMAMENTE</Text></View>
+          <View style={styles.comingBadge}><Text style={styles.comingText}>{wallet?.withdrawals_enabled ? 'ACTIVO' : 'EN CONFIGURACIÓN'}</Text></View>
+        </View>
+        <View style={styles.walletBalancePanel}>
+          <Text style={styles.walletBalanceLabel}>SALDO DISPONIBLE</Text>
+          <Text style={styles.walletBalance}>{formatDop(Number(wallet?.available_balance_dop || 0))}</Text>
+          <View style={styles.walletMetrics}>
+            <View style={styles.walletMetric}>
+              <Text style={styles.walletMetricLabel}>Pendiente</Text>
+              <Text style={styles.walletMetricValue}>{formatDop(Number(wallet?.pending_balance_dop || 0))}</Text>
+            </View>
+            <View style={styles.walletMetric}>
+              <Text style={styles.walletMetricLabel}>Ganado históricamente</Text>
+              <Text style={styles.walletMetricValue}>{formatDop(Number(wallet?.lifetime_earnings_dop || 0))}</Text>
+            </View>
+          </View>
         </View>
         <View style={styles.walletNotice}>
-          <Text style={styles.walletNoticeTitle}>Estamos preparando las retiradas</Text>
-          <Text style={styles.walletNoticeText}>Tus ganancias confirmadas se muestran aquí. La retirada de dinero se activará cuando conectemos un proveedor de pagos y verifiquemos tu método de cobro. No mostramos un saldo retirable hasta que esté respaldado por el registro financiero.</Text>
+          <Text style={styles.walletNoticeTitle}>Retirada mínima: {formatDop(Number(wallet?.minimum_withdrawal_dop || 1000))}</Text>
+          <Text style={styles.walletNoticeText}>
+            {wallet?.withdrawals_enabled && wallet?.has_verified_payout_method
+              ? 'Puedes solicitar una retirada cuando alcances el mínimo. Se enviará todo tu saldo disponible.'
+              : 'Las retiradas se activarán cuando Klipp conecte un proveedor autorizado y tu método de cobro esté verificado. Tus ganancias contabilizadas permanecen registradas.'}
+          </Text>
         </View>
-        <View style={styles.walletFooter}>
-          <Text style={styles.walletFooterText}>Retirada bajo demanda · Mínimo configurable</Text>
-          <Text style={styles.walletLock}>⌑</Text>
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          disabled={withdrawalBusy || !wallet?.withdrawals_enabled || !wallet?.has_verified_payout_method || Number(wallet?.available_balance_dop || 0) < Number(wallet?.minimum_withdrawal_dop || 1000)}
+          onPress={() => void requestWithdrawal()}
+          style={({ pressed }) => [styles.withdrawButton, (withdrawalBusy || !wallet?.withdrawals_enabled || !wallet?.has_verified_payout_method || Number(wallet?.available_balance_dop || 0) < Number(wallet?.minimum_withdrawal_dop || 1000)) && styles.withdrawButtonDisabled, pressed && styles.withdrawButtonPressed]}
+        >
+          <Text style={styles.withdrawButtonText}>{withdrawalBusy ? 'Enviando solicitud...' : wallet?.withdrawals_enabled && wallet?.has_verified_payout_method ? 'Retirar saldo disponible' : 'Retiradas próximamente'}</Text>
+        </Pressable>
       </View>
 
       <View style={styles.sectionCard}>
@@ -263,26 +333,26 @@ export function ProEarningsDashboardScreen() {
         </View>
         {metrics.recent.length === 0 ? (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyTitle}>Aquí aparecerán tus servicios</Text>
-            <Text style={styles.emptyText}>Cuando completes tu primer servicio, podrás consultar aquí tus ganancias y actividad.</Text>
+            <Text style={styles.emptyTitle}>Aún no tienes movimientos</Text>
+            <Text style={styles.emptyText}>Tus ganancias aparecerán aquí cuando el pago del servicio se haya liberado y contabilizado.</Text>
           </View>
-        ) : metrics.recent.map((booking) => (
-          <View key={booking.id} style={styles.serviceRow}>
-            <View style={styles.serviceIcon}><Text style={styles.serviceIconText}>✓</Text></View>
+        ) : metrics.recent.map((transaction) => (
+          <View key={transaction.id} style={styles.serviceRow}>
+            <View style={styles.serviceIcon}><Text style={styles.serviceIconText}>{transaction.direction === 'credit' ? '＋' : '−'}</Text></View>
             <View style={styles.serviceCopy}>
-              <Text style={styles.serviceName}>{booking.service_types?.name ?? 'Servicio Klipp'}</Text>
-              <Text style={styles.serviceDate}>{formatBusinessDate(booking.confirmed_at ?? booking.completed_at ?? booking.scheduled_start)}</Text>
+              <Text style={styles.serviceName}>{transaction.service_name ?? transaction.description ?? 'Movimiento del monedero'}</Text>
+              <Text style={styles.serviceDate}>{formatBusinessDate(transaction.created_at)}</Text>
             </View>
             <View style={styles.serviceAmount}>
-              <Text style={styles.serviceMoney}>{formatDop(Number(booking.pro_payout_dop || 0))}</Text>
-              <Text style={[styles.serviceStatus, booking.status === 'confirmed' ? styles.confirmedStatus : styles.pendingStatus]}>
-                {booking.status === 'confirmed' ? 'Confirmado' : 'Pendiente'}
+              <Text style={styles.serviceMoney}>{transaction.direction === 'debit' ? '−' : '+'}{formatDop(Number(transaction.amount_dop || 0))}</Text>
+              <Text style={[styles.serviceStatus, transaction.direction === 'credit' ? styles.confirmedStatus : styles.pendingStatus]}>
+                {transaction.entry_type === 'earning_credit' ? 'Ganancia' : transaction.entry_type === 'withdrawal_hold' ? 'Retirada solicitada' : transaction.entry_type === 'withdrawal_release' ? 'Fondos devueltos' : transaction.entry_type === 'refund_reversal' ? 'Reembolso' : 'Ajuste'}
               </Text>
             </View>
           </View>
         ))}
       </View>
-      <Text style={styles.disclaimer}>Las cifras reflejan servicios confirmados en los últimos 90 días y no representan fondos disponibles para retirada.</Text>
+      <Text style={styles.disclaimer}>El saldo disponible procede exclusivamente de pagos liberados y contabilizados. Los servicios completados pendientes de confirmación no se pueden retirar.</Text>
     </ScrollView>
   );
 }
@@ -339,6 +409,17 @@ const styles = StyleSheet.create({
   comingBadge: { backgroundColor: '#FFF5D9', paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8 },
   comingText: { color: '#946200', fontSize: 8, fontWeight: '900', letterSpacing: 0.3 },
   walletNotice: { backgroundColor: '#F3F8F6', padding: 13, borderRadius: 13, gap: 5 },
+  walletBalancePanel: { backgroundColor: '#123F35', borderRadius: 16, padding: 16, gap: 6 },
+  walletBalanceLabel: { color: '#B9DED1', fontSize: 10, fontWeight: '900', letterSpacing: 1 },
+  walletBalance: { color: '#FFFFFF', fontSize: 27, fontWeight: '900', letterSpacing: -0.5 },
+  walletMetrics: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#356458', paddingTop: 12, marginTop: 6 },
+  walletMetric: { gap: 4, flex: 1 },
+  walletMetricLabel: { color: '#B9DED1', fontSize: 10, fontWeight: '600' },
+  walletMetricValue: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  withdrawButton: { backgroundColor: '#087A63', borderRadius: 13, paddingVertical: 14, alignItems: 'center' },
+  withdrawButtonDisabled: { backgroundColor: '#A8BDB5' },
+  withdrawButtonPressed: { opacity: 0.85 },
+  withdrawButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
   walletNoticeTitle: { color: '#173B34', fontSize: 12, fontWeight: '900' },
   walletNoticeText: { color: '#5D716A', fontSize: 11, lineHeight: 17 },
   walletFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
