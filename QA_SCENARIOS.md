@@ -609,3 +609,122 @@ tokens de sesión, enlaces de confirmación ni coordenadas privadas.
 7. Simular un error al iniciar el despacho automático después de crear correctamente la reserva y comprobar que el mensaje informa de que la solicitud ya existe y puede seguirse desde Mis reservas.
 
 **Resultado esperado:** Una doble pulsación no ejecuta dos envíos concurrentes. Si el resultado del envío es incierto por un corte de red, la app no permite un reintento ciego que pueda duplicar la reserva; guía al cliente a comprobar primero el estado persistido. Un error explícito del servidor deja disponible el reintento una vez corregidos los datos.
+
+
+### QA-WAL-01 — Monedero profesional y saldo disponible
+
+**Prioridad:** Alta  
+**Precondición:** Profesional de prueba con sesión iniciada; migraciones de monedero aplicadas en QA.
+
+1. Abrir la pestaña **Resumen** del profesional.
+2. Comprobar el saldo disponible, el importe pendiente y el mínimo de retirada.
+3. Completar una reserva de prueba y dejarla en estado `completed` con pago `held`.
+4. Revisar el monedero antes de la confirmación del cliente.
+5. Confirmar la reserva desde la cuenta del cliente propietario.
+6. Volver a cargar el dashboard y consultar el historial.
+
+**Resultado esperado:** La reserva completada con pago verificado en estado `held` solo incrementa el saldo pendiente. Cuando el cliente confirma, se registra una única entrada de ganancia y aumenta el saldo disponible. No se exige cambiar el estado interno del pago a `released`. Repetir el webhook no duplica el movimiento.
+
+### QA-WAL-02 — Retirada mínima y bloqueo de fondos
+
+**Prioridad:** Alta  
+**Precondición:** Cuenta profesional con beneficiario verificado y proveedor aprobado; activar la retirada únicamente en QA.
+
+1. Intentar solicitar una retirada inferior al mínimo configurado.
+2. Acumular saldo superior al mínimo.
+3. Solicitar retirar el saldo disponible.
+4. Repetir la solicitud con la misma clave de idempotencia.
+5. Simular resultado fallido y después exitoso en dos solicitudes independientes.
+
+**Resultado esperado:** No se aceptan importes inferiores al mínimo ni superiores al saldo disponible. La primera solicitud reserva el importe y evita duplicados. Un fallo devuelve el saldo al monedero mediante un asiento compensatorio; un pago exitoso marca la solicitud como pagada sin descontar dos veces.
+
+### QA-WAL-03 — Aislamiento y libro contable inmutable
+
+**Prioridad:** Crítica  
+**Precondición:** Dos profesionales de prueba con sesión iniciada.
+
+1. Consultar el monedero con el profesional A y guardar su resumen.
+2. Intentar consultar o modificar directamente las tablas del monedero desde el cliente.
+3. Repetir la consulta con el profesional B.
+4. Intentar modificar o eliminar un movimiento con rol de backend de pruebas.
+
+**Resultado esperado:** Cada profesional solo obtiene su propio resumen. Los roles de cliente no pueden leer ni escribir directamente en las tablas financieras. El libro contable rechaza UPDATE y DELETE; los ajustes se registran con nuevos movimientos compensatorios. La configuración de producción permanece desactivada.
+
+
+### QA-WAL-04 — Bloqueo de ingresos falsos y saltos de estado
+
+**Prioridad:** Crítica  
+**Precondición:** Reserva de QA con profesional asignado y cliente propietario; entorno QA aislado.
+
+1. Como profesional, intentar llamar a `advance_booking` para pasar directamente de `awaiting_payment` o `scheduled` a `completed` o `confirmed`.
+2. Como cliente, intentar marcar la reserva como `completed`.
+3. Como profesional, iniciar un servicio y tratar de completarlo antes de que transcurran tres minutos.
+4. Como cliente, intentar confirmar una reserva completada sin un pago capturado y verificado.
+5. Intentar actualizar directamente `bookings.status` e insertar eventos en `booking_status_events` desde el cliente.
+6. Intentar insertar un `earning_credit` directamente con un importe arbitrario o un `payment_id` ajeno.
+7. Intentar reservar el servicio propio como cliente y manipular el porcentaje o reparto de comisión.
+
+**Resultado esperado:** Se rechazan los saltos de estado, la finalización prematura, la confirmación sin pago, las escrituras directas, las reservas propias y los repartos financieros inconsistentes. Solo el profesional asignado puede completar y solo el cliente propietario puede confirmar.
+
+### QA-WAL-05 — Prueba positiva de servicio confirmado y cobro verificado
+
+**Prioridad:** Crítica  
+**Precondición:** Reserva aceptada, pago de prueba con webhook firmado/procesado, importe exacto y moneda DOP.
+
+1. Registrar los eventos autenticados de en-route, llegada, inicio y finalización por el profesional asignado.
+2. Confirmar que el pago capturado figura como `held`, con referencia de PaymentIntent y webhook procesado si es Stripe; o número de orden, RRN, código de respuesta y HMAC verificado si es AZUL; importe y moneda exactos, timestamp de captura y sin marca de reembolso/conciliación.
+3. Intentar confirmar desde otra cuenta de cliente: debe rechazarse.
+4. Confirmar desde la cuenta propietaria de la reserva.
+5. Consultar el historial del monedero y repetir el procesamiento del evento.
+
+**Resultado esperado:** Solo la confirmación de la cuenta cliente propietaria crea un abono, por el importe `pro_payout_dop` calculado en servidor. El reintento no duplica el asiento.
+
+### QA-WAL-06 — Pago falso, importe manipulado y cobro duplicado
+
+**Prioridad:** Crítica  
+**Precondición:** Reserva de QA y capacidad de generar intentos de pago simulados sin fondos reales.
+
+1. Intentar confirmar con proveedor desconocido o pago sin prueba de webhook/firma.
+2. Repetir con importe del proveedor distinto de `bookings.price_dop`.
+3. Repetir con moneda distinta de DOP.
+4. Marcar el intento con `refund_required_at` o `reconciliation_required_at`.
+5. Crear dos capturas válidas para la misma reserva.
+6. Intentar confirmar la reserva y forzar un refresh del monedero.
+
+**Resultado esperado:** Todos los casos anteriores fallan cerrados; no se crea saldo disponible. Si hay más de una captura válida, la reserva queda pendiente de conciliación y no genera abono automático.
+
+### QA-WAL-07 — Reembolso y reversión única
+
+**Prioridad:** Crítica  
+**Precondición:** Reserva de QA previamente abonada al monedero, sin retirar fondos reales.
+
+1. Cambiar el pago a estado reembolsado desde el flujo de backend de QA.
+2. Reprocesar el mismo evento de reembolso.
+3. Consultar el libro contable y el saldo neto.
+
+**Resultado esperado:** Se añade una sola reversión por el mismo importe del abono original. El asiento original permanece inmutable y el efecto neto del servicio queda a cero.
+
+### QA-WAL-08 — Inmutabilidad de eventos y privilegios mínimos
+
+**Prioridad:** Crítica  
+**Precondición:** Sesión de cliente y sesión de profesional en QA.
+
+1. Intentar insertar, modificar o borrar directamente eventos de estado.
+2. Intentar modificar o borrar movimientos del monedero.
+3. Intentar llamar a las funciones privadas de refresh/eligibilidad desde una sesión autenticada.
+4. Intentar modificar directamente los estados de la reserva y del pago.
+5. Repetir con un segundo profesional y comprobar que no puede consultar el monedero del primero.
+
+**Resultado esperado:** Las escrituras directas y las funciones internas están denegadas. Solo los RPC autorizados pueden avanzar reservas; el resumen financiero solo devuelve los datos del profesional autenticado.
+
+
+### QA-WAL-09 — Stripe refund and dispute webhooks (release blocker)
+
+**Prioridad:** Bloqueante antes de habilitar retiradas reales.
+
+1. Enviar eventos Stripe firmados `charge.refunded` para reembolso total y parcial.
+2. Enviar `charge.dispute.created`, `charge.dispute.closed` con resultado ganado y perdido.
+3. Repetir eventos, entregarlos fuera de orden y simular retrasos.
+4. Comprobar el asiento del monedero y que no se pueda retirar saldo afectado por una disputa/reembolso pendiente.
+
+**Resultado esperado:** Cada evento verificado se procesa una sola vez. Un reembolso total crea una reversión exacta; un reembolso parcial o disputa abierta bloquea la retirada y requiere conciliación. Si el webhook se ignora o no puede verificarse, el entorno live no puede habilitarse.
