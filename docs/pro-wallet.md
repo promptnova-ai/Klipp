@@ -26,6 +26,7 @@ not add another debit because the hold already reserved the funds.
 
 - Wallet tables have RLS enabled and no direct grants to `anon` or `authenticated`.
 - Client roles cannot directly INSERT/UPDATE/DELETE bookings or insert/update/delete booking-status events. Booking mutations go through the authenticated state-machine RPC.
+- The database rejects self-bookings, non-positive prices, out-of-range commissions and payout/commission values that do not match the stored commission formula. Missing commission configuration defaults to 7%, not the stale 20% fallback.
 - Booking-status history and wallet ledger are append-only. Service-role REST writes to the status history are revoked; wallet inserts pass a database validation trigger.
 - The ledger rejects earning credits unless the database independently validates the booking, PRO/client actor history, elapsed service time, accepted assignment, verified payment, exact amount and single-capture rule.
 - Manual wallet adjustments are disabled until a separately audited finance RPC exists.
