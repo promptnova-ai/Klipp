@@ -573,7 +573,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                       style={[
                         styles.priorityChip,
                         selected.priority === priority && styles.priorityChipActive,
-                        (Boolean(busy) || selected.status === 'resolved') && styles.disabled,
+                        (Boolean(busy) || selected.status === 'resolved') && styles.priorityChipDisabled,
                       ]}
                     >
                       <Text style={[styles.priorityText, selected.priority === priority && styles.priorityTextActive]}>
@@ -800,6 +800,7 @@ const styles = StyleSheet.create({
   priorityRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   priorityChip: { paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: '#FFFFFF' },
   priorityChipActive: { backgroundColor: '#EDEAFB', borderColor: RoleThemes.admin.accentStrong },
+  priorityChipDisabled: { opacity: 0.45 },
   priorityText: { color: KlippColors.muted, fontSize: 10, fontWeight: '800' },
   priorityTextActive: { color: RoleThemes.admin.accentStrong },
   quickReplyRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
