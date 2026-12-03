@@ -22,6 +22,8 @@ declare
   v_withdrawal public.pro_wallet_withdrawals%rowtype;
   v_earning public.pro_wallet_ledger%rowtype;
   v_payment public.payments%rowtype;
+  v_earning_found boolean;
+  v_payment_found boolean;
 begin
   if new.entry_type = 'earning_credit' then
     if new.direction <> 'credit' or new.booking_id is null
@@ -41,11 +43,13 @@ begin
   elsif new.entry_type = 'refund_reversal' then
     select * into v_earning from public.pro_wallet_ledger
     where payment_id = new.payment_id and entry_type = 'earning_credit';
+    v_earning_found := found;
     select * into v_payment from public.payments
     where id = new.payment_id and booking_id = new.booking_id;
+    v_payment_found := found;
 
     if new.direction <> 'debit' or new.booking_id is null
-       or new.payment_id is null or not found
+       or new.payment_id is null or not v_earning_found or not v_payment_found
        or v_earning.pro_id <> new.pro_id
        or v_earning.booking_id <> new.booking_id
        or v_earning.amount_dop <> new.amount_dop
