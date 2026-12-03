@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/components/auth-provider';
-import { KlippTextField, PrimaryButton, ScreenEntrance } from '@/components/ui-primitives';
+import { KlippTextField, MotionPressable, PrimaryButton, ScreenEntrance } from '@/components/ui-primitives';
 import { KlippMark } from '@/components/klipp-mark';
 import { KlippColors } from '@/lib/brand';
 import type { ExtractRole } from '@/lib/types';
@@ -186,7 +185,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                     <View style={styles.field}>
                       <Text style={styles.label}>¿Cómo usarás Klipp?</Text>
                       <View style={styles.roleOptions}>
-                        <Pressable
+                        <MotionPressable
                           accessibilityRole="radio"
                           accessibilityState={{ selected: role === 'client' }}
                           onPress={() => setRole('client')}
@@ -201,8 +200,8 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                           <View style={[styles.radio, role === 'client' && styles.radioSelected]}>
                             {role === 'client' && <View style={styles.radioDot} />}
                           </View>
-                        </Pressable>
-                        <Pressable
+                        </MotionPressable>
+                        <MotionPressable
                           accessibilityRole="radio"
                           accessibilityState={{ selected: false }}
                           onPress={() => router.push('/(auth)/pro-register')}
@@ -215,7 +214,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                             <Text style={styles.roleDescription}>Ofrecer mis servicios</Text>
                           </View>
                           <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor={KlippColors.muted} size={16} />
-                        </Pressable>
+                        </MotionPressable>
                       </View>
                     </View>
                   </>
@@ -239,7 +238,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   secureTextEntry={!showPassword}
                   value={password}
                   trailing={(
-                    <Pressable
+                    <MotionPressable
                       accessibilityRole="button"
                       accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                       onPress={() => setShowPassword((current) => !current)}
@@ -249,7 +248,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                         tintColor={KlippColors.muted}
                         size={18}
                       />
-                    </Pressable>
+                    </MotionPressable>
                   )}
                 />
 
