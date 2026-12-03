@@ -232,7 +232,7 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
     } finally {
       setReassignmentBusy(false);
     }
-  }, [reassignmentReason, loadBookings, openTimeline]);
+  }, [reassignmentReason, reassignmentBusy, loadBookings, openTimeline]);
 
   const dispatchToProfessional = useCallback(async (bookingId: string, proId: string) => {
     if (interventionReason.trim().length < 5) {
@@ -260,7 +260,7 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
     } finally {
       setInterventionBusy(false);
     }
-  }, [interventionReason, loadBookings, openTimeline]);
+  }, [interventionReason, interventionBusy, loadBookings, openTimeline]);
 
   const cancelUnassignedBooking = useCallback((bookingId: string) => {
     if (interventionReason.trim().length < 5) {
@@ -298,7 +298,7 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
         } },
       ],
     );
-  }, [interventionReason, loadBookings, openTimeline]);
+  }, [interventionReason, interventionBusy, loadBookings, openTimeline]);
 
   const attentionCount = useMemo(() => bookings.filter((item) => attentionReason(item)).length, [bookings]);
   const visibleBookings = useMemo(() => bookings.filter((item) => {
