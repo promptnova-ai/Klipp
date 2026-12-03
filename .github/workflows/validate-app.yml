@@ -93,8 +93,23 @@ jobs:
 
       - name: Lint full-app authentication and shared controls
         run: npx eslint src/components/auth-screen.tsx src/components/ui-primitives.tsx
+      - name: Lint the localized web root document
+        run: npx eslint src/app/+html.tsx
+
       - name: Run TypeScript
         run: npx tsc --noEmit
+
+      - name: Export iOS JavaScript bundle
+        run: npx expo export --platform ios --output-dir dist-ios
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+
+      - name: Export Android JavaScript bundle
+        run: npx expo export --platform android --output-dir dist-android
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
 
       - name: Export web app
         run: npx expo export --platform web
