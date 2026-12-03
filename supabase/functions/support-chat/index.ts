@@ -137,6 +137,7 @@ Deno.serve(async (req: Request) => {
     const aiKey = Deno.env.get("OPENAI_API_KEY");
     const aiModel = Deno.env.get("OPENAI_SUPPORT_MODEL");
     let answer = "";
+    let knowledgeFallback = "";
     let handedOff = requiresHuman(conversation.category, message);
 
     if (aiKey && aiModel && !handedOff) {
@@ -187,6 +188,7 @@ Deno.serve(async (req: Request) => {
         category: article.category,
         content: article.content.slice(0, 3500),
       }));
+      knowledgeFallback = safeKnowledge[0]?.content ?? "";
 
       if (safeKnowledge.length > 0) {
         const prompt = JSON.stringify({
@@ -230,6 +232,11 @@ Deno.serve(async (req: Request) => {
           console.error("Support AI provider request failed");
         }
       }
+    }
+
+    if (!answer && !handedOff && knowledgeFallback) {
+      // Safe deterministic fallback: return only the exact published article, never invent a reply.
+      answer = knowledgeFallback;
     }
 
     if (!answer) {
