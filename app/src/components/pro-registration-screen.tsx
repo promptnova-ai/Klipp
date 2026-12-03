@@ -17,7 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/components/auth-provider';
 import { CoverageRadiusPicker, type CoverageCoordinate } from '@/components/coverage-radius-picker';
 import { KlippMark } from '@/components/klipp-mark';
-import { KlippChoiceCard, KlippChip, KlippSelect, KlippTextField, PrimaryButton } from '@/components/ui-primitives';
+import { KlippChoiceCard, KlippChip, KlippSelect, KlippTextField, MotionPressable, PrimaryButton } from '@/components/ui-primitives';
 import { KlippColors, RoleThemes } from '@/lib/brand';
 import type { ServiceType } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
@@ -573,7 +573,12 @@ export function ProRegistrationScreen() {
           ) : (
             <PrimaryButton title="Crear cuenta profesional →" loading={busy} disabled={busy || Boolean(notice)} onPress={() => void createProfessionalAccount()} accentColor={KlippColors.tealDark} style={styles.footerAction} />
           )}
-          <Text style={styles.footerText}>¿Ya tienes una cuenta? <Text onPress={() => router.replace('/(auth)/login')} style={styles.footerLink}>Inicia sesión</Text></Text>
+          <View style={styles.footerTextRow}>
+            <Text style={styles.footerText}>¿Ya tienes una cuenta?</Text>
+            <MotionPressable accessibilityRole="link" onPress={() => router.replace('/(auth)/login')} style={styles.footerLinkTap}>
+              <Text style={styles.footerLink}>Inicia sesión</Text>
+            </MotionPressable>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -670,6 +675,8 @@ const styles = StyleSheet.create({
   buttonDisabled: { opacity: 0.55 },
   primaryButtonText: { color: KlippColors.white, fontSize: 14, fontWeight: '900' },
   primaryArrow: { color: KlippColors.white, fontSize: 19, fontWeight: '700' },
+  footerTextRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  footerLinkTap: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 },
   footerText: { marginTop: 12, color: KlippColors.muted, fontSize: 12, textAlign: 'center' },
   footerLink: { color: RoleThemes.pro.accentStrong, fontWeight: '900' },
   pressed: { opacity: 0.88 },
