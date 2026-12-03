@@ -12,6 +12,7 @@ on:
     branches:
       - main
       - security/008-profile-permissions
+      - ui/door-hub-inspired-klipp
     paths:
       - "app/**"
       - "supabase/functions/**"
