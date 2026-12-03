@@ -68,7 +68,7 @@ function getDateOptions(): BookingDateOption[] {
 
 function formatSlotTime(value: string) {
   const [hours, minutes] = value.split(':').map(Number);
-  return new Date(Date.UTC(2000, 0, 1, hours, minutes)).toLocaleTimeString('en-US', {
+  return new Date(Date.UTC(2000, 0, 1, hours, minutes)).toLocaleTimeString('es-DO', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: true,
@@ -119,10 +119,6 @@ export function NewBookingScreen() {
   const [success, setSuccess] = useState<string | null>(null);
   const [submissionUncertain, setSubmissionUncertain] = useState(false);
   const dateOptions = useMemo(() => getDateOptions(), []);
-  const slotOptions = useMemo(
-    () => Array.from({ length: 21 }, (_, index) => `${String(8 + Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`),
-    [],
-  );
   const selectedOffer = offers.find((offer) => offer.id === selectedOfferId) ?? null;
   const getScheduledStart = useCallback(() => {
     if (timing === 'now') return new Date(Date.now() + 15 * 60 * 1000).toISOString();
@@ -186,16 +182,24 @@ export function NewBookingScreen() {
   }, [coordinate]);
 
   useEffect(() => {
+    let active = true;
     async function loadOptions() {
-      if (!session?.user.id) return;
-      const [serviceResult, tierResult, equipmentResult] = await Promise.all([
-        supabase.from('service_types').select('id, code, name, description, active, category_id').eq('active', true).order('name'),
-        supabase.from('pricing_tiers').select('id, service_type_id, label, bedrooms, bathrooms, price_dop, est_minutes').order('price_dop'),
-        supabase.from('service_equipment_requirements').select('id, service_type_id, item_name, details, required, sort_order').eq('active', true).order('sort_order'),
-      ]);
-      const loadError = serviceResult.error ?? tierResult.error ?? equipmentResult.error;
-      if (loadError) setError(loadError.message);
-      else {
+      if (!session?.user.id) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const [serviceResult, tierResult, equipmentResult] = await Promise.all([
+          supabase.from('service_types').select('id, code, name, description, active, category_id').eq('active', true).order('name'),
+          supabase.from('pricing_tiers').select('id, service_type_id, label, bedrooms, bathrooms, price_dop, est_minutes').order('price_dop'),
+          supabase.from('service_equipment_requirements').select('id, service_type_id, item_name, details, required, sort_order').eq('active', true).order('sort_order'),
+        ]);
+        if (!active) return;
+        const loadError = serviceResult.error ?? tierResult.error ?? equipmentResult.error;
+        if (loadError) {
+          setError(loadError.message);
+          return;
+        }
         const serviceRows = (serviceResult.data ?? []) as ServiceType[];
         const equipment = (equipmentResult.data ?? []) as EquipmentRequirement[];
         setEquipmentByService(Object.fromEntries(serviceRows.map((service) => [service.id, equipment.filter((item) => item.service_type_id === service.id)])));
@@ -212,10 +216,14 @@ export function NewBookingScreen() {
         setSelectedServiceId(initialServiceId);
         setSelectedTierId(initialTier?.id ?? null);
         setSelectedOfferId(null);
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : 'No pudimos cargar el catálogo de servicios. Comprueba tu conexión.');
+      } finally {
+        if (active) setLoading(false);
       }
-      setLoading(false);
     }
     void loadOptions();
+    return () => { active = false; };
   }, [session?.user.id, serviceIdParam, tierIdParam, offerIdParam]);
 
   useEffect(() => {
@@ -426,7 +434,7 @@ export function NewBookingScreen() {
           setError(slotsError.message);
           setAvailableSlots([]);
         } else {
-          setAvailableSlots(((data ?? []) as { slot_time: string }[]).map((slot) => slot.slot_time.slice(0, 5)));
+          setAvailableSlots(((data ?? []) as { slot_time: string }[]).map((slot) => slot.slot_time.slice(0, 5)).sort());
         }
         setLoadingSlots(false);
       })
@@ -447,48 +455,60 @@ export function NewBookingScreen() {
     const currentCoordinate = coordinate;
     let active = true;
     async function loadPros() {
-      setLoadingPros(true);
-      setError(null);
-      if (selectedOffer) {
-        if (active) {
-          setPros([{
-            pro_id: selectedOffer.pro_id,
-            full_name: selectedOffer.pro_name,
-            avatar_url: selectedOffer.avatar_url,
-            bio: selectedOffer.bio,
-            years_experience: selectedOffer.years_experience ?? null,
-            base_sector_id: null,
-            rating_avg: selectedOffer.rating_avg,
-            rating_count: selectedOffer.rating_count,
-            jobs_completed: selectedOffer.jobs_completed ?? 0,
-          }]);
-          setSelectedProId(selectedOffer.pro_id);
-        }
-      } else if (mode === 'manual') {
-        const scheduledStart = getScheduledStart();
-        if (!scheduledStart) {
+      if (active) {
+        setLoadingPros(true);
+        setError(null);
+      }
+      try {
+        if (selectedOffer) {
+          if (active) {
+            setPros([{
+              pro_id: selectedOffer.pro_id,
+              full_name: selectedOffer.pro_name,
+              avatar_url: selectedOffer.avatar_url,
+              bio: selectedOffer.bio,
+              years_experience: selectedOffer.years_experience ?? null,
+              base_sector_id: null,
+              rating_avg: selectedOffer.rating_avg,
+              rating_count: selectedOffer.rating_count,
+              jobs_completed: selectedOffer.jobs_completed ?? 0,
+            }]);
+            setSelectedProId(selectedOffer.pro_id);
+          }
+        } else if (mode === 'manual') {
+          const scheduledStart = getScheduledStart();
+          if (!scheduledStart) {
+            if (active) {
+              setPros([]);
+              setSelectedProId(null);
+            }
+          } else {
+            const { data, error: prosError } = await supabase.rpc('get_available_pros_at_location', {
+              p_lat: currentCoordinate.latitude,
+              p_lng: currentCoordinate.longitude,
+              p_scheduled_start: scheduledStart,
+              p_est_minutes: selectedDuration,
+              p_service_type_id: selectedTier?.service_type_id,
+              p_pricing_tier_id: selectedTier?.id ?? null,
+            });
+            if (active && prosError) setError(prosError.message);
+            else if (active) {
+              setPros((data ?? []) as ProCard[]);
+              setSelectedProId(null);
+            }
+          }
+        } else if (active) {
           setPros([]);
           setSelectedProId(null);
-        } else {
-          const { data, error: prosError } = await supabase.rpc('get_available_pros_at_location', {
-            p_lat: currentCoordinate.latitude,
-            p_lng: currentCoordinate.longitude,
-            p_scheduled_start: scheduledStart,
-            p_est_minutes: selectedDuration,
-            p_service_type_id: selectedTier?.service_type_id,
-            p_pricing_tier_id: selectedTier?.id ?? null,
-          });
-          if (active && prosError) setError(prosError.message);
-          else if (active) {
-            setPros((data ?? []) as ProCard[]);
-            setSelectedProId(null);
-          }
         }
-      } else {
-        setPros([]);
-        setSelectedProId(null);
+      } catch (cause) {
+        if (active) {
+          setPros([]);
+          setError(cause instanceof Error ? cause.message : 'No pudimos buscar profesionales para ese horario.');
+        }
+      } finally {
+        if (active) setLoadingPros(false);
       }
-      if (active) setLoadingPros(false);
     }
     void loadPros();
     return () => { active = false; };
@@ -799,15 +819,13 @@ export function NewBookingScreen() {
           <View style={styles.noSlots}><Text style={styles.noSlotsTitle}>No hay horarios disponibles</Text><Text style={styles.body}>Prueba otro día o ajusta el punto del mapa.</Text></View>
         ) : (
           <View style={styles.slotGrid}>
-            {slotOptions.map((slot) => {
-              const available = availableSlots.includes(slot);
+            {availableSlots.map((slot) => {
               const selected = scheduledTime === slot;
               return (
                 <KlippChip
                   key={slot}
                   label={formatSlotTime(slot)}
                   selected={selected}
-                  disabled={!available}
                   onPress={() => setScheduledTime(slot)}
                 />
               );
