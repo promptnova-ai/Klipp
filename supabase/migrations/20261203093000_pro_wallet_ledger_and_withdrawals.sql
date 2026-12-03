@@ -102,7 +102,8 @@ declare
 begin
   select * into v_booking
   from public.bookings
-  where id = p_booking_id;
+  where id = p_booking_id
+  for update;
 
   if not found or v_booking.pro_id is null then
     return;
@@ -115,7 +116,18 @@ begin
     order by created_at
   loop
     if v_payment.status = 'released' and v_booking.status = 'confirmed'
-       and v_booking.pro_payout_dop > 0 then
+       and v_booking.pro_payout_dop > 0
+       and not exists (
+         select 1
+         from public.pro_wallet_ledger active_earning
+         where active_earning.booking_id = v_booking.id
+           and active_earning.entry_type = 'earning_credit'
+           and not exists (
+             select 1 from public.pro_wallet_ledger reversal
+             where reversal.payment_id = active_earning.payment_id
+               and reversal.entry_type = 'refund_reversal'
+           )
+       ) then
       insert into public.pro_wallet_accounts (pro_id)
       values (v_booking.pro_id)
       on conflict (pro_id) do nothing;
@@ -151,11 +163,12 @@ begin
           pro_id, entry_type, direction, amount_dop, booking_id, payment_id,
           source_key, description
         )
-        values (
-          v_booking.pro_id, 'refund_reversal', 'debit', v_booking.pro_payout_dop,
+        select
+          v_booking.pro_id, 'refund_reversal', 'debit', earning.amount_dop,
           v_booking.id, v_payment.id, 'refund:' || v_payment.id::text,
           'Reversión de ganancia por reembolso'
-        )
+        from public.pro_wallet_ledger earning
+        where earning.source_key = 'earning:' || v_payment.id::text
         on conflict (source_key) do nothing;
       end if;
     end if;
@@ -206,6 +219,7 @@ declare
   v_pro_id uuid := auth.uid();
   v_available numeric(12,2);
   v_pending numeric(12,2);
+  v_pending_count integer;
   v_lifetime numeric(12,2);
   v_minimum numeric(12,2);
   v_enabled boolean;
@@ -231,6 +245,16 @@ begin
 
   select coalesce(sum(b.pro_payout_dop), 0)
   into v_pending
+  from public.bookings b
+  where b.pro_id = v_pro_id
+    and b.status = 'completed'
+    and exists (
+      select 1 from public.payments p
+      where p.booking_id = b.id and p.status = 'held'
+    );
+
+  select count(*)::integer
+  into v_pending_count
   from public.bookings b
   where b.pro_id = v_pro_id
     and b.status = 'completed'
@@ -277,16 +301,18 @@ begin
   return jsonb_build_object(
     'available_balance_dop', v_available,
     'pending_balance_dop', v_pending,
+    'pending_services_count', coalesce(v_pending_count, 0),
     'lifetime_earnings_dop', v_lifetime,
     'minimum_withdrawal_dop', coalesce(v_minimum, 1000),
     'withdrawals_enabled', coalesce(v_enabled, false),
     'has_verified_payout_method', coalesce(v_verified, false),
     'transactions', v_transactions,
     'daily_earnings', coalesce((
-      select jsonb_agg(jsonb_build_object('day', day_key, 'amount_dop', amount_dop) order by day_key)
+      select jsonb_agg(jsonb_build_object('day', day_key, 'amount_dop', amount_dop, 'count_earnings', count_earnings) order by day_key)
       from (
         select (created_at at time zone 'America/Santo_Domingo')::date::text as day_key,
-          sum(case when direction = 'credit' then amount_dop else -amount_dop end) as amount_dop
+          sum(case when direction = 'credit' then amount_dop else -amount_dop end) as amount_dop,
+          count(*) filter (where entry_type = 'earning_credit')::integer as count_earnings
         from public.pro_wallet_ledger
         where pro_id = v_pro_id
           and entry_type in ('earning_credit','refund_reversal')
