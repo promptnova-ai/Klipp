@@ -230,6 +230,10 @@ export function ProRegistrationScreen() {
           price: '',
           minutes: String(tier.est_minutes || 60),
         }])));
+      }).catch((cause: unknown) => {
+        if (requestId !== tierRequestId.current) return;
+        setError(cause instanceof Error ? cause.message : 'No pudimos cargar las modalidades de esta profesión.');
+        setTiersLoading(false);
       });
     void supabase.from('service_equipment_requirements')
       .select('id, item_name, details, required, sort_order')
@@ -244,6 +248,10 @@ export function ProRegistrationScreen() {
           return;
         }
         setEquipmentRequirements((data ?? []) as EquipmentRequirement[]);
+        setEquipmentLoading(false);
+      }).catch((cause: unknown) => {
+        if (requestId !== tierRequestId.current) return;
+        setError(cause instanceof Error ? cause.message : 'No pudimos cargar el equipamiento de esta profesión.');
         setEquipmentLoading(false);
       });
   }
