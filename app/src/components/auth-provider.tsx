@@ -45,6 +45,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) setProfileError(error.message);
       setSession(result.session);
       if (!result.session) setLoading(false);
+    }, (cause: unknown) => {
+      if (!mounted) return;
+      setSession(null);
+      setProfile(null);
+      setProfileError(cause instanceof Error ? cause.message : 'No pudimos comprobar tu sesión. Comprueba tu conexión e inténtalo de nuevo.');
+      setLoading(false);
     });
 
     return () => {
@@ -174,14 +180,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function refreshProfile() {
     if (!session) return;
     setLoading(true);
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, role, full_name, phone, avatar_url, created_at')
-      .eq('id', session.user.id)
-      .single();
-    setProfile(data as Profile | null);
-    setProfileError(error?.message ?? null);
-    setLoading(false);
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, role, full_name, phone, avatar_url, created_at')
+        .eq('id', session.user.id)
+        .single();
+      setProfile(data as Profile | null);
+      setProfileError(error?.message ?? null);
+    } catch (cause) {
+      setProfile(null);
+      setProfileError(cause instanceof Error ? cause.message : 'No pudimos actualizar tu perfil.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
