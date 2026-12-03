@@ -265,6 +265,7 @@ CREATE POLICY support_messages_requester_create
       SELECT 1 FROM public.support_conversations c
       WHERE c.id = support_messages.conversation_id
         AND c.requester_id = (SELECT auth.uid())
+        AND c.requester_role = support_messages.sender_type
         AND c.status <> 'resolved'
     )
   );
