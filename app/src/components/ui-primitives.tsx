@@ -265,6 +265,65 @@ export function KlippSegmentedControl({
   );
 }
 
+type KlippSelectProps = {
+  label: string;
+  value: string;
+  options: readonly { label: string; value: string }[];
+  onChange: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  helperText?: string;
+};
+
+/** Accessible native dropdown using the same bottom-sheet pattern on touch devices. */
+export function KlippSelect({
+  label, value, options, onChange, placeholder = 'Selecciona una opción', disabled = false, helperText,
+}: KlippSelectProps) {
+  const [visible, setVisible] = useState(false);
+  const selected = options.find((option) => option.value === value);
+
+  return (
+    <View style={styles.field}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled, expanded: visible }}
+        disabled={disabled}
+        onPress={() => setVisible(true)}
+        style={[styles.selectTrigger, disabled && styles.buttonDisabled]}>
+        <Text style={[styles.selectValue, !selected && styles.selectPlaceholder]}>
+          {selected?.label ?? placeholder}
+        </Text>
+        <Text style={styles.selectChevron}>⌄</Text>
+      </Pressable>
+      {helperText ? <Text style={styles.fieldHelper}>{helperText}</Text> : null}
+      <KlippBottomSheet visible={visible} onClose={() => setVisible(false)} maxHeight={460} accessibilityLabel={label}>
+        <Text accessibilityRole="header" style={styles.selectTitle}>{label}</Text>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.selectOptions}>
+          {options.map((option) => {
+            const active = option.value === value;
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                onPress={() => {
+                  onChange(option.value);
+                  setVisible(false);
+                }}
+                style={[styles.selectOption, active && styles.selectOptionSelected]}>
+                <Text style={[styles.selectOptionText, active && styles.selectOptionTextSelected]}>{option.label}</Text>
+                {active ? <Text style={styles.selectCheck}>✓</Text> : null}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </KlippBottomSheet>
+    </View>
+  );
+}
+
 type KlippAccordionProps = {
   title: string; subtitle?: string; children: ReactNode; defaultExpanded?: boolean; accessibilityLabel?: string;
 };
@@ -403,6 +462,17 @@ const styles = StyleSheet.create({
   buttonTextOnColor: { color: KlippColors.white },
   buttonTextQuiet: { color: KlippColors.blueDark },
   field: { gap: 7 },
+  selectTrigger: { minHeight: KlippLayout.controlHeight, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 15, borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.input, backgroundColor: KlippColors.white },
+  selectValue: { color: KlippColors.navy, fontSize: 14, fontWeight: '700' },
+  selectPlaceholder: { color: KlippColors.hint, fontWeight: '500' },
+  selectChevron: { color: KlippColors.blueDark, fontSize: 22, fontWeight: '800' },
+  selectTitle: { color: KlippColors.navy, fontSize: 18, fontWeight: '900', marginBottom: 8 },
+  selectOptions: { gap: 8, paddingBottom: 6 },
+  selectOption: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.control, backgroundColor: KlippColors.white },
+  selectOptionSelected: { borderColor: KlippColors.blueDark, backgroundColor: KlippColors.surfaceBlue },
+  selectOptionText: { flex: 1, color: KlippColors.slate, fontSize: 14, fontWeight: '700' },
+  selectOptionTextSelected: { color: KlippColors.blueDark },
+  selectCheck: { color: KlippColors.blueDark, fontSize: 16, fontWeight: '900' },
   fieldLabel: { color: KlippColors.slate, ...KlippTypography.label },
   fieldControl: { minHeight: KlippLayout.controlHeight, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.input, backgroundColor: KlippColors.white },
   fieldControlError: { borderColor: KlippColors.danger, backgroundColor: KlippColors.surfaceRose },
