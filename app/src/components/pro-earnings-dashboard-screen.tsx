@@ -216,7 +216,7 @@ export function ProEarningsDashboardScreen() {
         <View style={styles.earningsDivider} />
         <View style={styles.earningsFooter}>
           <View>
-            <Text style={styles.earningsFooterLabel}>Servicios pagados</Text>
+            <Text style={styles.earningsFooterLabel}>Servicios abonados</Text>
             <Text style={styles.earningsFooterValue}>{metrics.confirmedCount}</Text>
           </View>
           <View>
@@ -306,14 +306,14 @@ export function ProEarningsDashboardScreen() {
       <View style={styles.sectionCard}>
         <View style={styles.sectionHeader}>
           <View>
-            <Text style={styles.sectionTitle}>Servicios recientes</Text>
-            <Text style={styles.sectionSubtitle}>Tus últimos servicios completados</Text>
+            <Text style={styles.sectionTitle}>Movimientos recientes</Text>
+            <Text style={styles.sectionSubtitle}>Últimos movimientos de tu monedero</Text>
           </View>
         </View>
         {metrics.recent.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyTitle}>Aún no tienes movimientos</Text>
-            <Text style={styles.emptyText}>Tus ganancias aparecerán aquí cuando el pago del servicio se haya liberado y contabilizado.</Text>
+            <Text style={styles.emptyText}>Tus ingresos aparecerán aquí cuando el servicio esté confirmado por el cliente y el cobro verificado.</Text>
           </View>
         ) : metrics.recent.map((transaction) => (
           <View key={transaction.id} style={styles.serviceRow}>
