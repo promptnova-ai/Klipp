@@ -34,6 +34,7 @@ type ConversationRow = {
 type MessageRow = {
   id: string | number;
   sender_id: string | null;
+  sender_name?: string | null;
   sender_type: 'client' | 'pro' | 'admin' | 'assistant' | 'system';
   content: string;
   is_internal: boolean;
@@ -72,6 +73,8 @@ type PaymentRow = {
   currency: string;
   refund_supported: boolean;
 };
+
+const INITIAL_METRICS_NOW = Date.now();
 
 const filters = [
   { label: 'Todas', value: 'all' },
@@ -119,8 +122,12 @@ function stableIntentHash(value: string) {
 export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean; canRefund: boolean }) {
   const { profile } = useAuth();
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
+  const [metricsNow] = useState(INITIAL_METRICS_NOW);
   const [selected, setSelected] = useState<ConversationRow | null>(null);
   const [messages, setMessages] = useState<MessageRow[]>([]);
+  const [aiDraft, setAiDraft] = useState<string | null>(null);
+  const [aiDraftSources, setAiDraftSources] = useState<{ title: string; category: string }[]>([]);
+  const [drafting, setDrafting] = useState(false);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [refunds, setRefunds] = useState<RefundRow[]>([]);
   const [filter, setFilter] = useState('all');
@@ -182,7 +189,22 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
       if (paymentError) throw paymentError;
       if (refundError) throw refundError;
       if (detailRequestRef.current !== requestId) return;
-      setMessages((messageRows ?? []) as MessageRow[]);
+      const loadedMessages = (messageRows ?? []) as MessageRow[];
+      const staffIds = [...new Set(loadedMessages
+        .filter((message) => message.sender_type === 'admin' && message.sender_id)
+        .map((message) => message.sender_id as string))];
+      let staffNames: Record<string, string> = {};
+      if (staffIds.length > 0) {
+        const { data: staffProfiles } = await supabase.from('profiles')
+          .select('id, full_name')
+          .in('id', staffIds);
+        staffNames = Object.fromEntries((staffProfiles ?? []).map((staff) => [staff.id, staff.full_name]));
+      }
+      if (detailRequestRef.current !== requestId) return;
+      setMessages(loadedMessages.map((message) => ({
+        ...message,
+        sender_name: message.sender_id ? staffNames[message.sender_id] ?? null : null,
+      })));
       setPayments((paymentRows ?? []) as PaymentRow[]);
       setRefunds((refundRows ?? []) as RefundRow[]);
     } catch (cause) {
@@ -310,6 +332,60 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
     [conversations],
   );
 
+  const supportMetrics = useMemo(() => {
+    const unresolved = conversations.filter((item) => item.status !== 'resolved');
+    const urgent = unresolved.filter((item) => item.priority === 'urgent' || item.priority === 'high');
+    const paymentCases = unresolved.filter((item) => /payment|pago|refund|devoluci/i.test(item.category));
+    const safetyCases = unresolved.filter((item) => /safety|seguridad/i.test(item.category));
+    const oldestOpenHours = unresolved.reduce((oldest, item) => {
+      const age = Math.max(0, (metricsNow - new Date(item.created_at).getTime()) / 3_600_000);
+      return Math.max(oldest, Number.isFinite(age) ? age : 0);
+    }, 0);
+    const priorities = [...unresolved]
+      .sort((left, right) => {
+        const score = (item: ConversationRow) =>
+          (item.priority === 'urgent' ? 100 : item.priority === 'high' ? 50 : 0)
+          + (item.needs_human || item.status === 'in_review' ? 30 : 0)
+          + (/payment|pago|refund|devoluci|safety|seguridad/i.test(item.category) ? 20 : 0)
+          + Math.min(24, Math.max(0, (metricsNow - new Date(item.created_at).getTime()) / 3_600_000));
+        return score(right) - score(left);
+      })
+      .slice(0, 3);
+    return {
+      total: conversations.length,
+      unresolved: unresolved.length,
+      resolved: conversations.filter((item) => item.status === 'resolved').length,
+      urgent: urgent.length,
+      paymentCases: paymentCases.length,
+      safetyCases: safetyCases.length,
+      oldestOpenHours,
+      priorities,
+    };
+  }, [conversations, metricsNow]);
+
+  const possibleDuplicates = useMemo(() => {
+    const unresolved = conversations.filter((item) => item.status !== 'resolved');
+    const pairs: { primary: ConversationRow; candidate: ConversationRow }[] = [];
+    for (let index = 0; index < unresolved.length; index += 1) {
+      const primary = unresolved[index];
+      for (let nextIndex = index + 1; nextIndex < unresolved.length; nextIndex += 1) {
+        const candidate = unresolved[nextIndex];
+        const sameRequester = primary.requester_id === candidate.requester_id;
+        const sameCategory = primary.category === candidate.category;
+        const sameBooking = Boolean(primary.booking_id && primary.booking_id === candidate.booking_id);
+        const normalize = (value: string) => value.toLocaleLowerCase().normalize('NFD')
+          .replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ')
+          .replace(/\\s+/g, ' ').trim();
+        const sameSubject = normalize(primary.subject) === normalize(candidate.subject);
+        if (sameRequester && sameCategory && (sameBooking || sameSubject)) {
+          pairs.push({ primary, candidate });
+        }
+        if (pairs.length >= 3) return pairs;
+      }
+    }
+    return pairs;
+  }, [conversations]);
+
   async function run(key: string, operation: () => Promise<void>, success: string) {
     if (busy) return;
     setBusy(key);
@@ -329,6 +405,31 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
       setError(cause instanceof Error ? cause.message : 'No se pudo completar la acción.');
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function generateAiDraft() {
+    if (!selected || drafting || busy || selected.status === 'resolved' || internalNote) return;
+    setDrafting(true);
+    setError(null);
+    setNotice(null);
+    setAiDraft(null);
+    setAiDraftSources([]);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('support-admin-draft', {
+        body: { conversationId: selected.conversation_id },
+      });
+      if (invokeError) throw invokeError;
+      if (typeof data?.draft !== 'string' || data.draft.trim().length < 8) {
+        throw new Error(data?.error ?? 'No se pudo preparar un borrador con la información disponible.');
+      }
+      setAiDraft(data.draft.trim());
+      setAiDraftSources(Array.isArray(data.sources) ? data.sources : []);
+      setNotice('Borrador IA preparado. Revísalo y edítalo antes de insertarlo y enviarlo.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos generar el borrador.');
+    } finally {
+      setDrafting(false);
     }
   }
 
@@ -447,6 +548,61 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
         </View>
         <View style={styles.counter}><Text style={styles.counterValue}>{waitingCount}</Text><Text style={styles.counterLabel}>Por atender</Text></View>
       </View>
+
+      <SurfaceCard style={styles.metricsPanel}>
+        <View style={styles.metricsHeading}>
+          <View>
+            <Text style={styles.sectionTitle}>Pulso de soporte</Text>
+            <Text style={styles.muted}>Indicadores de los {supportMetrics.total} tickets cargados con el filtro actual</Text>
+          </View>
+          <StatusPill label="En vivo · bandeja" tone="neutral" />
+        </View>
+        <View style={styles.metricsGrid}>
+          <View style={styles.metricTile}><Text style={styles.metricValue}>{supportMetrics.unresolved}</Text><Text style={styles.metricLabel}>Pendientes</Text></View>
+          <View style={styles.metricTile}><Text style={styles.metricValue}>{supportMetrics.resolved}</Text><Text style={styles.metricLabel}>Resueltos</Text></View>
+          <View style={styles.metricTile}><Text style={styles.metricValue}>{supportMetrics.urgent}</Text><Text style={styles.metricLabel}>Alta / urgente</Text></View>
+          <View style={styles.metricTile}><Text style={styles.metricValue}>{supportMetrics.paymentCases}</Text><Text style={styles.metricLabel}>Pagos</Text></View>
+        </View>
+        <View style={styles.metricsFoot}>
+          <Text style={styles.muted}>Seguridad: {supportMetrics.safetyCases} · Mayor antigüedad pendiente: {supportMetrics.oldestOpenHours.toFixed(1)} h</Text>
+          <Text style={styles.metricsDisclaimer}>No representa tiempos medios de respuesta ni resolución; el cálculo se limita a los tickets devueltos por la bandeja.</Text>
+        </View>
+        {supportMetrics.priorities.length > 0 && (
+          <View style={styles.prioritySuggestions}>
+            <Text style={styles.fieldLabel}>Prioridades sugeridas por reglas</Text>
+            {supportMetrics.priorities.map((item) => (
+              <Pressable key={item.conversation_id} onPress={() => {
+                setSelected(item);
+                void loadDetail(item);
+              }} style={styles.prioritySuggestion}>
+                <View style={styles.prioritySuggestionCopy}>
+                  <Text numberOfLines={1} style={styles.prioritySuggestionTitle}>{item.subject}</Text>
+                  <Text style={styles.muted}>{item.priority.toUpperCase()} · {item.category.replaceAll('_', ' ')} · {item.needs_human ? 'Requiere persona' : statusText(item.status)}</Text>
+                </View>
+                <Text style={styles.prioritySuggestionAction}>Abrir ›</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+        {possibleDuplicates.length > 0 && (
+          <View style={styles.prioritySuggestions}>
+            <Text style={styles.fieldLabel}>Posibles tickets duplicados · revisión manual</Text>
+            <Text style={styles.metricsDisclaimer}>Coincidencia por mismo usuario, categoría y reserva o asunto. No se fusiona ni se cierra ningún ticket automáticamente.</Text>
+            {possibleDuplicates.map(({ primary, candidate }) => (
+              <Pressable key={candidate.conversation_id} onPress={() => {
+                setSelected(candidate);
+                void loadDetail(candidate);
+              }} style={styles.prioritySuggestion}>
+                <View style={styles.prioritySuggestionCopy}>
+                  <Text numberOfLines={1} style={styles.prioritySuggestionTitle}>{candidate.subject}</Text>
+                  <Text style={styles.muted}>Coincide con: {primary.subject}</Text>
+                </View>
+                <Text style={styles.prioritySuggestionAction}>Revisar ›</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </SurfaceCard>
 
       <Pressable onPress={() => void toggleKnowledge()} style={styles.knowledgeToggle}>
         <View style={styles.knowledgeToggleCopy}>
@@ -601,7 +757,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                     ]}>
                       <View style={styles.messageHeading}>
                         <Text style={styles.messageAuthor}>
-                          {message.is_internal ? 'Nota interna' : message.sender_type === 'client' || message.sender_type === 'pro' ? 'Usuario' : message.sender_type === 'admin' ? 'Equipo de Klipp' : message.sender_type === 'system' ? 'Sistema' : 'Asistente IA'}
+                          {message.is_internal ? 'Nota interna' : message.sender_type === 'client' || message.sender_type === 'pro' ? 'Usuario' : message.sender_type === 'admin' ? (message.sender_name || 'Equipo de Klipp') : message.sender_type === 'system' ? 'Sistema' : 'Asistente IA'}
                         </Text>
                         <Text style={styles.messageTime}>{timeText(message.created_at)}</Text>
                       </View>
@@ -615,6 +771,38 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                       <Pressable onPress={() => setInternalNote(false)} style={[styles.toggle, !internalNote && styles.toggleActive]}><Text style={[styles.toggleText, !internalNote && styles.toggleTextActive]}>Respuesta</Text></Pressable>
                       <Pressable onPress={() => setInternalNote(true)} style={[styles.toggle, internalNote && styles.toggleInternal]}><Text style={[styles.toggleText, internalNote && styles.toggleTextActive]}>Nota interna</Text></Pressable>
                     </View>
+                    {!internalNote && (
+                      <PrimaryButton
+                        title={drafting ? 'Preparando borrador…' : 'Sugerir respuesta con IA'}
+                        variant="secondary"
+                        disabled={drafting || Boolean(busy)}
+                        onPress={() => void generateAiDraft()}
+                      />
+                    )}
+                    {!internalNote && aiDraft && (
+                      <View style={styles.aiDraftPanel}>
+                        <View style={styles.ticketTop}>
+                          <Text style={styles.fieldLabel}>Borrador sugerido por IA · no enviado</Text>
+                          <Pressable onPress={() => { setAiDraft(null); setAiDraftSources([]); }}>
+                            <Text style={styles.knowledgeToggleAction}>Descartar</Text>
+                          </Pressable>
+                        </View>
+                        <Text style={styles.aiDraftText}>{aiDraft}</Text>
+                        {aiDraftSources.length > 0 && (
+                          <Text style={styles.aiDraftSources}>Basado en: {aiDraftSources.map((source) => source.title).join(' · ')}</Text>
+                        )}
+                        <PrimaryButton
+                          title="Insertar para revisar y editar"
+                          variant="secondary"
+                          onPress={() => {
+                            setInternalNote(false);
+                            setDraft(aiDraft);
+                            setAiDraft(null);
+                            setAiDraftSources([]);
+                          }}
+                        />
+                      </View>
+                    )}
                     {!internalNote && (
                       <View style={styles.quickReplyRow}>
                         {quickReplies.map((reply) => (
@@ -674,9 +862,13 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                       {refund.transfer_reversal_pending && (
                         <Text style={styles.paymentWarning}>El reembolso al cliente se completó, pero la reversión del importe transferido al profesional todavía necesita conciliación.</Text>
                       )}
-                      {refund.status === 'processing' && !refund.transfer_reversal_pending && (
+                      {(refund.status === 'processing' || refund.transfer_reversal_pending) && (
                         <PrimaryButton
-                          title={busy === `refund-check:${refund.refund_request_id}` ? 'Comprobando…' : 'Comprobar / reintentar conciliación'}
+                          title={busy === `refund-check:${refund.refund_request_id}`
+                            ? 'Comprobando…'
+                            : refund.transfer_reversal_pending
+                              ? 'Reintentar reversión al profesional'
+                              : 'Comprobar / reintentar devolución'}
                           variant="secondary"
                           disabled={Boolean(busy)}
                           onPress={() => void run(`refund-check:${refund.refund_request_id}`, async () => {
@@ -777,6 +969,19 @@ const styles = StyleSheet.create({
   counter: { minWidth: 68, alignItems: 'center', padding: 10, borderRadius: 16, backgroundColor: '#34314D' },
   counterValue: { color: '#FFFFFF', fontSize: 22, fontWeight: '900' },
   counterLabel: { color: '#D5D2E7', fontSize: 8, fontWeight: '800' },
+  metricsPanel: { padding: 14, gap: 11 },
+  metricsHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  metricTile: { flexGrow: 1, flexBasis: '22%', minWidth: 75, padding: 10, borderRadius: 12, backgroundColor: '#F5F6F8', gap: 3 },
+  metricValue: { color: KlippColors.navy, fontSize: 20, fontWeight: '900' },
+  metricLabel: { color: KlippColors.muted, fontSize: 9, fontWeight: '800' },
+  metricsFoot: { gap: 3 },
+  metricsDisclaimer: { color: KlippColors.muted, fontSize: 8, lineHeight: 12 },
+  prioritySuggestions: { gap: 7, borderTopWidth: 1, borderTopColor: KlippColors.border, paddingTop: 10 },
+  prioritySuggestion: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 9, borderRadius: 11, backgroundColor: '#F8F7FB' },
+  prioritySuggestionCopy: { flex: 1, gap: 3 },
+  prioritySuggestionTitle: { color: KlippColors.navy, fontSize: 10, fontWeight: '900' },
+  prioritySuggestionAction: { color: RoleThemes.admin.accentStrong, fontSize: 10, fontWeight: '900' },
   filterContent: { flexDirection: 'row', gap: 7, paddingVertical: 2 },
   filterChip: { paddingVertical: 8, paddingHorizontal: 13, borderRadius: 20, backgroundColor: '#F1F2F7', borderWidth: 1, borderColor: KlippColors.border },
   filterChipActive: { backgroundColor: '#332D50', borderColor: '#332D50' },
@@ -807,6 +1012,9 @@ const styles = StyleSheet.create({
   priorityChipDisabled: { opacity: 0.45 },
   priorityText: { color: KlippColors.muted, fontSize: 10, fontWeight: '800' },
   priorityTextActive: { color: RoleThemes.admin.accentStrong },
+  aiDraftPanel: { gap: 8, padding: 11, borderRadius: 13, borderWidth: 1, borderColor: '#D8C99B', backgroundColor: '#FFFCF3' },
+  aiDraftText: { color: KlippColors.navy, fontSize: 11, lineHeight: 17 },
+  aiDraftSources: { color: KlippColors.muted, fontSize: 9, lineHeight: 13 },
   quickReplyRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   quickReplyChip: { paddingHorizontal: 9, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: '#FFFFFF' },
   quickReplyText: { color: RoleThemes.admin.accentStrong, fontSize: 10, fontWeight: '800' },

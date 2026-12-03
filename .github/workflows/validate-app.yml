@@ -147,5 +147,8 @@ jobs:
       - name: Type-check AI support chat
         run: deno check supabase/functions/support-chat/index.ts
 
+      - name: Type-check AI support reply drafts
+        run: deno check supabase/functions/support-admin-draft/index.ts
+
       - name: Type-check Stripe Connect support refunds
         run: deno check supabase/functions/support-refund/index.ts

@@ -73,6 +73,8 @@ export function SupportScreen() {
       { title: 'Mi cuenta', caption: 'Actualiza tus datos', route: '/(client)/account' as const },
     ];
   const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [history, setHistory] = useState<Conversation[]>([]);
+  const [viewingHistory, setViewingHistory] = useState(false);
   const [bookings, setBookings] = useState<BookingReference[]>([]);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
@@ -90,8 +92,9 @@ export function SupportScreen() {
       conversation: null as Conversation | null,
       bookings: [] as BookingReference[],
       messages: [] as SupportMessage[],
+      history: [] as Conversation[],
     };
-    const [{ data, error: loadError }, { data: bookingRows, error: bookingsError }] = await Promise.all([
+    const [{ data, error: loadError }, { data: bookingRows, error: bookingsError }, { data: historyRows, error: historyError }] = await Promise.all([
       supabase
         .from('support_conversations')
         .select('id, subject, category, status, booking_id, handoff_requested, assigned_admin_id, last_message_at')
@@ -105,9 +108,16 @@ export function SupportScreen() {
         .or(`client_id.eq.${userId},pro_id.eq.${userId}`)
         .order('created_at', { ascending: false })
         .limit(5),
+      supabase.from('support_conversations')
+        .select('id, subject, category, status, booking_id, handoff_requested, assigned_admin_id, last_message_at')
+        .eq('requester_id', userId)
+        .eq('status', 'resolved')
+        .order('last_message_at', { ascending: false })
+        .limit(20),
     ]);
     if (loadError) throw loadError;
     if (bookingsError) throw bookingsError;
+    if (historyError) throw historyError;
     let messageRows: SupportMessage[] = [];
     if (data) {
       const { data: rows, error: messageError } = await supabase
@@ -124,11 +134,14 @@ export function SupportScreen() {
       conversation: (data ?? null) as Conversation | null,
       bookings: (bookingRows ?? []) as BookingReference[],
       messages: messageRows,
+      history: (historyRows ?? []) as Conversation[],
     };
   }, [userId]);
 
   const applyConversationSnapshot = useCallback((snapshot: Awaited<ReturnType<typeof loadConversation>>) => {
     setConversation(snapshot.conversation);
+    setHistory(snapshot.history);
+    setViewingHistory(false);
     setBookings(snapshot.bookings);
     setMessages(snapshot.messages);
     setSelectedBookingId(snapshot.conversation?.booking_id ?? null);
@@ -186,7 +199,7 @@ export function SupportScreen() {
 
   const sendMessage = useCallback(async (value: string) => {
     const body = value.trim();
-    if (!body || sending || !userId) return;
+    if (!body || sending || !userId || viewingHistory || conversation?.status === 'resolved') return;
     setSending(true);
     setError(null);
     setNotice(null);
@@ -242,7 +255,42 @@ export function SupportScreen() {
     } finally {
       setSending(false);
     }
-  }, [applyConversationSnapshot, conversation, loadConversation, selectedBookingId, sending, userId]);
+  }, [applyConversationSnapshot, conversation, loadConversation, selectedBookingId, sending, userId, viewingHistory]);
+
+  const openHistoryConversation = useCallback(async (item: Conversation) => {
+    setLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const { data: rows, error: messagesError } = await supabase
+        .from('support_messages')
+        .select('id, sender_id, sender_type, content, is_internal, created_at')
+        .eq('conversation_id', item.id)
+        .eq('is_internal', false)
+        .order('created_at', { ascending: true })
+        .limit(100);
+      if (messagesError) throw messagesError;
+      setConversation(item);
+      setMessages((rows ?? []) as SupportMessage[]);
+      setSelectedBookingId(item.booking_id);
+      setViewingHistory(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos abrir esta consulta.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  async function returnToHelpCenter() {
+    setError(null);
+    try {
+      applyConversationSnapshot(await loadConversation());
+      setDraft('');
+      setNotice(null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos volver al Centro de ayuda.');
+    }
+  }
 
   async function requestHuman() {
     if (!conversation || escalating) return;
@@ -318,6 +366,33 @@ export function SupportScreen() {
         <Text style={styles.statusText}>{conversationState}</Text>
         {conversation && <Text style={styles.subjectText} numberOfLines={1}>{conversation.subject}</Text>}
       </View>
+
+      {history.length > 0 && !loading && (
+        <View style={styles.historyPanel}>
+          <View style={styles.historyHeader}>
+            <Text style={styles.historyTitle}>Consultas anteriores</Text>
+            <Text style={styles.historyCount}>{history.length}</Text>
+          </View>
+          <FlatList
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            data={history}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.historyList}
+            renderItem={({ item }) => (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Consultar historial: ${item.subject}`}
+                onPress={() => void openHistoryConversation(item)}
+                style={[styles.historyItem, viewingHistory && conversation?.id === item.id && styles.historyItemActive]}
+              >
+                <Text numberOfLines={1} style={styles.historyItemTitle}>{item.subject}</Text>
+                <Text style={styles.historyItemMeta}>Resuelta · {new Date(item.last_message_at).toLocaleDateString('es-DO')}</Text>
+              </Pressable>
+            )}
+          />
+        </View>
+      )}
 
       {loading ? (
         <View style={styles.centered}><ActivityIndicator color={theme.accentStrong} /><Text style={styles.muted}>Cargando tus consultas…</Text></View>
@@ -416,12 +491,20 @@ export function SupportScreen() {
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
 
-      {conversation && !conversation.handoff_requested && conversation.status !== 'resolved' && (
+      {viewingHistory && (
+        <View style={styles.readOnlyNotice}>
+          <Text style={styles.readOnlyText}>Esta consulta está cerrada y se muestra solo como historial.</Text>
+          <Pressable accessibilityRole="button" onPress={() => void returnToHelpCenter()} style={styles.newConversationButton}>
+            <Text style={[styles.newConversationText, { color: theme.accentStrong }]}>Volver al Centro de ayuda</Text>
+          </Pressable>
+        </View>
+      )}
+      {conversation && !viewingHistory && !conversation.handoff_requested && conversation.status !== 'resolved' && (
         <Pressable style={styles.humanLink} onPress={() => void requestHuman()} disabled={escalating || resolving || sending}>
           <Text style={[styles.humanLinkText, { color: theme.accentStrong }]}>{escalating ? 'Solicitando…' : 'Prefiero hablar con una persona'}</Text>
         </Pressable>
       )}
-      {canConfirmResolved && (
+      {!viewingHistory && canConfirmResolved && (
         <View style={styles.resolutionActions}>
           <Text style={styles.resolutionPrompt}>¿La respuesta ha solucionado tu consulta?</Text>
           <Pressable
@@ -435,7 +518,7 @@ export function SupportScreen() {
         </View>
       )}
 
-      <View style={styles.composer}>
+      {!viewingHistory && <View style={styles.composer}>
         <TextInput
           accessibilityLabel="Escribe tu consulta"
           style={styles.input}
@@ -458,7 +541,7 @@ export function SupportScreen() {
         >
           {sending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={styles.sendText}>↑</Text>}
         </Pressable>
-      </View>
+      </View>}
       <Text style={styles.privacy}>Nunca compartas contraseñas, códigos de verificación, CVV ni números completos de tarjeta.</Text>
     </KeyboardAvoidingView>
   );
@@ -479,6 +562,19 @@ const styles = StyleSheet.create({
   liveDot: { width: 7, height: 7, borderRadius: 5 },
   statusText: { color: KlippColors.navy, fontSize: 11, fontWeight: '800' },
   subjectText: { color: KlippColors.muted, fontSize: 10, flex: 1, textAlign: 'right' },
+  historyPanel: { paddingTop: 9, paddingBottom: 8, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderColor: KlippColors.border },
+  historyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingBottom: 7 },
+  historyTitle: { color: KlippColors.navy, fontSize: 11, fontWeight: '900' },
+  historyCount: { color: KlippColors.muted, fontSize: 10, fontWeight: '800' },
+  historyList: { paddingHorizontal: 16, gap: 8 },
+  historyItem: { width: 190, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: '#FBFCFE', gap: 5 },
+  historyItemActive: { borderColor: KlippColors.blue, backgroundColor: '#EEF3FF' },
+  historyItemTitle: { color: KlippColors.navy, fontSize: 10, fontWeight: '800' },
+  historyItemMeta: { color: KlippColors.muted, fontSize: 9 },
+  readOnlyNotice: { backgroundColor: '#FFFFFF', paddingHorizontal: 18, paddingVertical: 10, borderTopWidth: 1, borderColor: KlippColors.border, alignItems: 'center', gap: 7 },
+  readOnlyText: { color: KlippColors.muted, fontSize: 10, textAlign: 'center' },
+  newConversationButton: { paddingVertical: 5, paddingHorizontal: 12 },
+  newConversationText: { fontSize: 11, fontWeight: '900' },
   chat: { flex: 1 },
   chatContent: { padding: 18, gap: 12, flexGrow: 1 },
   welcomeCard: { backgroundColor: '#FFFFFF', borderRadius: 22, padding: 18, gap: 10, borderWidth: 1, borderColor: KlippColors.border },

@@ -19,6 +19,8 @@ type AgendaBooking = Booking & {
 };
 type AgendaMessage = { id: number; booking_id: string; sender_id: string; body: string; created_at: string };
 
+const chatAvailableStatuses: BookingStatus[] = ['scheduled', 'en_route', 'arrived', 'in_progress'];
+
 const nextStep: Partial<Record<BookingStatus, { status: BookingStatus; label: string }>> = {
   scheduled: { status: 'en_route', label: 'Marcar en camino' },
   en_route: { status: 'arrived', label: 'Marcar llegada' },
@@ -240,8 +242,8 @@ export function ProAgendaScreen() {
   }, [requestedBookingId, bookings]);
 
   useEffect(() => {
-    const channels = bookings
-      .filter((booking) => booking.status === 'en_route')
+    const chatBookings = bookings.filter((booking) => Boolean(booking.pro_id) && chatAvailableStatuses.includes(booking.status));
+    const channels = chatBookings
       .map((booking) => supabase
         .channel(`pro-booking-messages:${booking.id}`)
         .on('postgres_changes', {
@@ -487,6 +489,9 @@ export function ProAgendaScreen() {
                 <PrimaryButton title={chatBookingId === booking.id ? 'Cerrar chat con cliente' : 'Mensaje del cliente'} variant="secondary" accentColor={KlippColors.tealDark} onPress={() => void toggleChat(booking.id)} />
 
               </>
+            )}
+            {booking.status !== 'en_route' && chatAvailableStatuses.includes(booking.status) && (
+              <PrimaryButton title={chatBookingId === booking.id ? 'Cerrar chat con cliente' : 'Mensaje del cliente'} variant="secondary" accentColor={KlippColors.tealDark} onPress={() => void toggleChat(booking.id)} />
             )}
             {booking.status === 'awaiting_payment' && <Text style={styles.paymentNotice}>Pendiente de pago del cliente. No te desplaces ni inicies el servicio hasta que Klipp confirme la reserva.</Text>}
             <Text style={styles.payout}>{booking.status === 'awaiting_payment' ? 'Pago estimado al profesional:' : 'Pago al profesional:'} {formatDop(booking.pro_payout_dop)}</Text>
