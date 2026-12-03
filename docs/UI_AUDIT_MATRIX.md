@@ -10,18 +10,18 @@ The second interaction pass also standardizes the client/professional chat surfa
 |---|---|---|---|
 | Auth | /(auth)/login | Shared Klipp fields and submit action; password visibility control; role-aware auth shell | Apple/Google remain separate provider integration; validate keyboard and recovery flow |
 | Auth | /(auth)/register | Shared fields and submit action; client/professional role choice retained | Validate keyboard, errors, confirmation email and narrow widths |
-| Auth / PRO | /(auth)/pro-register | Existing 4-step wizard retained; animated step transition and tokenized states; transport choice now uses KlippSelect | Validate picker, keyboard and all step branches |
+| Auth / PRO | /(auth)/pro-register | Four-step wizard with shared fields/actions, KlippSelect transport picker, KlippChoiceCard profession selection and responsive pricing/time controls | Validate each profession-specific branch, keyboard and all step branches |
 | Session | / | Existing role-aware session redirect retained | Test signed-out, client, PRO and admin destinations |
 | Client | /(client) | Search/category discovery retained; service detail uses shared bottom sheet | Validate sheet sizing, safe area and booking selection |
 | Client | /(client)/new-booking | Booking sections use shared animated accordion | Test every service type, tier, time mode, address and professional selection |
 | Client | /(client)/addresses | Shared accordion, labelled fields, primary actions, address surfaces and empty state; GPS/location picker unchanged | Test permission denied, GPS available, reverse-geocoding and validation |
 | Client | /(client)/bookings | Chat moved to shared bottom sheet; booking, payment, review, status and realtime data logic retained | Test deep-linked chat, long conversations, keyboard and booking lifecycle states |
-| Client | /(client)/tracking | Shared role header and collapsible order history; ETA/map/professional/destination remain contextual | Validate map, missing/stale GPS, live ETA and history on device |
+| Client | /(client)/tracking | Shared role header, segmented status surfaces, shared ETA/professional/destination cards, collapsible order history and shared back action | Validate map, missing/stale GPS, live ETA and history on device |
 | Client | /(client)/notifications | Preference switches collapsed into shared accordion; device registration, unread state and notification actions unchanged | Test push permissions and web/mobile behavior |
 | Client | /(client)/account | Account overview rebuilt with role badge, reusable cards and confirmation before signing out | Test sign-out and role-specific styling |
 | PRO | /(pro) | Request cards use shared surfaces/status badges/actions; full-screen offer keeps expiry, swipe-to-accept and hold-to-reject | Preserve gestures; test expiry and accessibility |
 | PRO | /(pro)/agenda | Booking cards/status pills standardized; client chat uses shared bottom sheet; equipment confirmation uses shared dialog | Test chat deep link, presence, confirm/cancel and busy states |
-| PRO | /(pro)/profile | Portfolio, profession/pricing and availability sections use shared accordion | Validate one-profession rule, price fields, media picker and coverage map |
+| PRO | /(pro)/profile | Shared fields, cards, verification status pills, coverage radius segmented control, choice cards, accordion sections and sign-out confirmation | Validate one-profession rule, price fields, media picker and coverage map |
 | PRO | /(pro)/notifications | Same role-aware notification center | Test unread badge/preferences |
 | Admin | /admin | Admin section navigation uses shared segmented control; violet is role-token driven | Test permissions and long section labels |
 | Admin | Operations | Filters use shared segmented control; selected order details are collapsible; intervention actions and safeguards retained | Test permissions, candidate lists, destructive confirmations and map |
