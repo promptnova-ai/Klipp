@@ -5,7 +5,6 @@ import type { ComponentProps } from 'react';
 import * as Location from 'expo-location';
 import {
   Animated,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,7 +17,7 @@ import {
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors } from '@/lib/brand';
 import { KlippMark } from '@/components/klipp-mark';
-import { MotionPressable, ScreenEntrance } from '@/components/ui-primitives';
+import { KlippBottomSheet, MotionPressable, ScreenEntrance } from '@/components/ui-primitives';
 import { formatDop } from '@/lib/format';
 import type { PricingTier, ProCard, ServiceType } from '@/lib/types';
 import { supabase } from '../../../lib/supabase';
@@ -535,10 +534,8 @@ export default function ClientHomeScreen() {
                   <SymbolView name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }} tintColor={KlippColors.white} size={17} />
                 </Pressable>
               </ScrollView>
-            </View>
           )}
-        </View>
-      </Modal>
+      </KlippBottomSheet>
     </ScrollView>
     </ScreenEntrance>
   );
