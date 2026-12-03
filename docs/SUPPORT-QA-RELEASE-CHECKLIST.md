@@ -48,6 +48,17 @@ Use dedicated QA client, professional and admin accounts with no real customer d
 7. Test a failed Stripe refund and verify it remains visibly failed; do not mark it as successful manually.
 8. Verify audit records and refund totals after each scenario.
 
+## Support operations triage checks
+
+1. Load the admin inbox with a known test set and confirm metrics are labelled as scoped to the current filter and loaded results.
+2. Confirm priority suggestions only open a ticket; they must not change its status, priority, assignment or send a message.
+3. Create two unresolved tickets for the same QA requester and category, linked to the same booking; confirm they appear as a **possible duplicate** pair.
+4. Confirm possible-duplicate matching is advisory only: no automatic merge, closure, message deletion or status change is allowed.
+5. Create unrelated tickets for different requesters or categories and confirm they are not suggested as duplicates solely because their subjects look similar.
+6. Confirm payment and safety cases remain visible for human review and are never auto-resolved by the assistant.
+
+SLA thresholds are not hard-coded in this release. Configure approved first-response and escalation targets only after the business defines the service levels and the source timestamps needed to measure them reliably.
+
 ## Production release gates
 
 - Complete the QA acceptance tests above with provider test credentials.
