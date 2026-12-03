@@ -109,7 +109,7 @@ Deno.serve(async (req: Request) => {
     if (rateError) throw rateError;
     if ((recentClientMessages ?? []).length >= 8) return jsonResponse({ error: "Please wait before sending another message" }, 429);
 
-    const { error: userMessageError } = await userClient.from("support_messages").insert({
+    const { data: userMessage, error: userMessageError } = await userClient.from("support_messages").insert({
       conversation_id: conversationId,
       sender_id: user.id,
       sender_type: requesterRole,
