@@ -19,7 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/components/auth-provider';
 import { CoverageRadiusPicker, type CoverageCoordinate } from '@/components/coverage-radius-picker';
 import { KlippMark } from '@/components/klipp-mark';
-import { KlippSelect } from '@/components/ui-primitives';
+import { KlippChoiceCard, KlippChip, KlippSelect, KlippTextField, PrimaryButton } from '@/components/ui-primitives';
 import { KlippColors, RoleThemes } from '@/lib/brand';
 import type { ServiceType } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
@@ -339,9 +339,7 @@ export function ProRegistrationScreen() {
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" onPress={() => step === 0 ? router.back() : animateToStep(step - 1)} style={styles.backButton}>
-            <Text style={styles.backText}>‹</Text>
-          </Pressable>
+          <PrimaryButton title="Volver" variant="quiet" onPress={() => step === 0 ? router.back() : animateToStep(step - 1)} accentColor={KlippColors.tealDark} style={styles.backButton} />
           <View style={styles.brandRow}>
             <KlippMark size={38} />
             <View style={styles.brandCopy}>
@@ -368,23 +366,15 @@ export function ProRegistrationScreen() {
 
             {step === 0 && (
               <View style={styles.card}>
-                <Field label="Nombre completo">
-                  <TextInput autoComplete="name" autoCapitalize="words" onChangeText={setFullName} placeholder="¿Cómo te llamas?" placeholderTextColor={KlippColors.muted} style={styles.input} value={fullName} />
-                </Field>
-                <Field label="Teléfono de contacto">
-                  <TextInput autoComplete="tel" keyboardType="phone-pad" onChangeText={setPhone} placeholder="809 555 0123" placeholderTextColor={KlippColors.muted} style={styles.input} value={phone} />
-                </Field>
+                <KlippTextField label="Nombre completo" autoComplete="name" autoCapitalize="words" onChangeText={setFullName} placeholder="¿Cómo te llamas?" value={fullName} />
+                <KlippTextField label="Teléfono de contacto" autoComplete="tel" keyboardType="phone-pad" onChangeText={setPhone} placeholder="809 555 0123" value={phone} />
                 <View style={[styles.twoColumns, compact && styles.stackedColumns]}>
-                  <Field label="Años de experiencia">
-                    <TextInput keyboardType="number-pad" onChangeText={setYears} placeholder="Ej. 4" placeholderTextColor={KlippColors.muted} style={styles.input} value={years} />
-                  </Field>
+                  <KlippTextField label="Años de experiencia" keyboardType="number-pad" onChangeText={setYears} placeholder="Ej. 4" value={years} />
                   <View style={styles.experienceHint}>
                     <Text style={styles.helper}>Puedes dejar este dato vacío y completarlo más adelante.</Text>
                   </View>
                 </View>
-                <Field label="Una breve presentación">
-                  <TextInput multiline onChangeText={setBio} placeholder="Cuéntales a tus futuros clientes qué te hace especial..." placeholderTextColor={KlippColors.muted} style={[styles.input, styles.multiline]} value={bio} />
-                </Field>
+                <KlippTextField label="Una breve presentación" multiline onChangeText={setBio} placeholder="Cuéntales a tus futuros clientes qué te hace especial..." value={bio} inputStyle={{ minHeight: 94, textAlignVertical: 'top' }} />
                 <View style={styles.transportSection}>
                   <KlippSelect
                     label="¿Cómo te trasladas al domicilio?"
@@ -395,13 +385,11 @@ export function ProRegistrationScreen() {
                     helperText="Ayuda a tus clientes a saber cómo llegarás a su servicio."
                   />
                   {transportType === 'Otro' && (
-                    <TextInput
-                      accessibilityLabel="Especifica tu medio de transporte"
+                    <KlippTextField
+                      label="Especifica tu medio de transporte"
                       maxLength={50}
                       onChangeText={setOtherTransportType}
                       placeholder="Especifica tu medio de transporte"
-                      placeholderTextColor={KlippColors.muted}
-                      style={styles.input}
                       value={otherTransportType}
                     />
                   )}
@@ -425,56 +413,41 @@ export function ProRegistrationScreen() {
                   ) : catalog.map((service) => {
                     const selected = selectedServiceId === service.id;
                     return (
-                      <Pressable key={service.id} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => chooseProfession(service.id)} style={[styles.professionOption, selected && styles.professionOptionSelected]}>
-                        <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>{selected && <View style={styles.radioInner} />}</View>
-                        <View style={styles.serviceCopy}>
-                          <Text style={styles.serviceName}>{service.name}</Text>
-                          {!!service.description && <Text style={styles.serviceDescription}>{service.description}</Text>}
-                        </View>
-                      </Pressable>
+                      <KlippChoiceCard
+                        title={service.name}
+                        subtitle={service.description ?? undefined}
+                        selected={selected}
+                        onPress={() => chooseProfession(service.id)}
+                        accentColor={KlippColors.tealDark}
+                        accentSoftColor={KlippColors.surfaceTeal}
+                      />
                     );
                   })}
                 </View>
                 {selectedProfession && (
                   <View style={styles.card}>
                     <Text style={styles.cardTitle}>Detalles de {selectedProfession.name.toLowerCase()}</Text>
-                    <Field label="Especialidad o trabajo principal">
-                      <TextInput onChangeText={(value) => setServiceDetails((current) => ({ ...current, specialty: value }))} placeholder="Ej. cortes clásicos y degradados" placeholderTextColor={KlippColors.muted} style={styles.input} value={serviceDetails.specialty ?? ''} />
-                    </Field>
+                    <KlippTextField label="Especialidad o trabajo principal" onChangeText={(value) => setServiceDetails((current) => ({ ...current, specialty: value }))} placeholder="Ej. cortes clásicos y degradados" value={serviceDetails.specialty ?? ''} />
                     {selectedProfession.code === 'peluqueria' && (
-                      <Field label="Tipos y largos de cabello que atiendes">
-                        <TextInput onChangeText={(value) => setServiceDetails((current) => ({ ...current, hair_lengths: value }))} placeholder="Ej. corto, medio, largo y rizado" placeholderTextColor={KlippColors.muted} style={styles.input} value={serviceDetails.hair_lengths ?? ''} />
-                      </Field>
+                      <KlippTextField label="Tipos y largos de cabello que atiendes" onChangeText={(value) => setServiceDetails((current) => ({ ...current, hair_lengths: value }))} placeholder="Ej. corto, medio, largo y rizado" value={serviceDetails.hair_lengths ?? ''} />
                     )}
                     {selectedProfession.code === 'estetica' && (
-                      <Field label="Higiene y desinfección de instrumentos">
-                        <TextInput multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, hygiene: value }))} placeholder="Describe cómo limpias y desinfectas tus instrumentos" placeholderTextColor={KlippColors.muted} style={[styles.input, styles.multiline]} value={serviceDetails.hygiene ?? ''} />
-                      </Field>
+                      <KlippTextField label="Higiene y desinfección de instrumentos" multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, hygiene: value }))} placeholder="Describe cómo limpias y desinfectas tus instrumentos" value={serviceDetails.hygiene ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
                     )}
                     {selectedProfession.code === 'carwash' && (
-                      <Field label="Agua y energía en el lugar del servicio">
-                        <TextInput multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, utilities: value }))} placeholder="Indica qué necesitas del lugar y cómo trabajas si no hay toma de agua" placeholderTextColor={KlippColors.muted} style={[styles.input, styles.multiline]} value={serviceDetails.utilities ?? ''} />
-                      </Field>
+                      <KlippTextField label="Agua y energía en el lugar del servicio" multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, utilities: value }))} placeholder="Indica qué necesitas del lugar y cómo trabajas si no hay toma de agua" value={serviceDetails.utilities ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
                     )}
                     {selectedProfession.code === 'detailing' && (
-                      <Field label="Tipos de vehículos que atiendes">
-                        <TextInput onChangeText={(value) => setServiceDetails((current) => ({ ...current, vehicle_types: value }))} placeholder="Ej. sedanes, SUV y camionetas" placeholderTextColor={KlippColors.muted} style={styles.input} value={serviceDetails.vehicle_types ?? ''} />
-                      </Field>
+                      <KlippTextField label="Tipos de vehículos que atiendes" onChangeText={(value) => setServiceDetails((current) => ({ ...current, vehicle_types: value }))} placeholder="Ej. sedanes, SUV y camionetas" value={serviceDetails.vehicle_types ?? ''} />
                     )}
                     {['limpieza_regular', 'limpieza-oficinas'].includes(selectedProfession.code) && (
-                      <Field label="Frecuencia y disponibilidad">
-                        <TextInput onChangeText={(value) => setServiceDetails((current) => ({ ...current, frequency: value }))} placeholder="Ej. servicios puntuales, semanales o quincenales" placeholderTextColor={KlippColors.muted} style={styles.input} value={serviceDetails.frequency ?? ''} />
-                      </Field>
+                      <KlippTextField label="Frecuencia y disponibilidad" onChangeText={(value) => setServiceDetails((current) => ({ ...current, frequency: value }))} placeholder="Ej. servicios puntuales, semanales o quincenales" value={serviceDetails.frequency ?? ''} />
                     )}
                     {selectedProfession.code === 'limpieza_profunda' && (
-                      <Field label="Alcance y tareas adicionales">
-                        <TextInput multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, extras: value }))} placeholder="Indica qué tareas profundas o adicionales realizas" placeholderTextColor={KlippColors.muted} style={[styles.input, styles.multiline]} value={serviceDetails.extras ?? ''} />
-                      </Field>
+                      <KlippTextField label="Alcance y tareas adicionales" multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, extras: value }))} placeholder="Indica qué tareas profundas o adicionales realizas" value={serviceDetails.extras ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
                     )}
                     {selectedProfession.code === 'mantenimiento' && (
-                      <Field label="Herramientas y trabajos que puedes realizar">
-                        <TextInput multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, tools: value }))} placeholder="Ej. herramientas propias para plomería y montaje" placeholderTextColor={KlippColors.muted} style={[styles.input, styles.multiline]} value={serviceDetails.tools ?? ''} />
-                      </Field>
+                      <KlippTextField label="Herramientas y trabajos que puedes realizar" multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, tools: value }))} placeholder="Ej. herramientas propias para plomería y montaje" value={serviceDetails.tools ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
                     )}
                   </View>
                 )}
@@ -492,12 +465,8 @@ export function ProRegistrationScreen() {
                         <View key={tier.id} style={styles.tierCard}>
                           <Text style={styles.serviceName}>{tier.label}</Text>
                           <View style={[styles.serviceFields, compact && styles.stackedServiceFields]}>
-                            <Field label="Precio · RD$">
-                              <TextInput keyboardType="decimal-pad" onChangeText={(price) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...draft, price } }))} placeholder="1500" placeholderTextColor={KlippColors.muted} style={styles.input} value={draft.price} />
-                            </Field>
-                            <Field label="Duración · min">
-                              <TextInput keyboardType="number-pad" onChangeText={(minutes) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...draft, minutes } }))} placeholder="60" placeholderTextColor={KlippColors.muted} style={styles.input} value={draft.minutes} />
-                            </Field>
+                            <KlippTextField label="Precio · RD$" keyboardType="decimal-pad" onChangeText={(price) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...draft, price } }))} placeholder="1500" value={draft.price} />
+                            <KlippTextField label="Duración · min" keyboardType="number-pad" onChangeText={(minutes) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...draft, minutes } }))} placeholder="60" value={draft.minutes} />
                           </View>
                         </View>
                       );
@@ -562,12 +531,8 @@ export function ProRegistrationScreen() {
                   ))}
                 </View>
                 <View style={[styles.timeRow, compact && styles.stackedColumns]}>
-                  <Field label="Desde">
-                    <TextInput keyboardType="numbers-and-punctuation" onChangeText={setStartTime} placeholder="08:00" placeholderTextColor={KlippColors.muted} style={styles.input} value={startTime} />
-                  </Field>
-                  <Field label="Hasta">
-                    <TextInput keyboardType="numbers-and-punctuation" onChangeText={setEndTime} placeholder="17:00" placeholderTextColor={KlippColors.muted} style={styles.input} value={endTime} />
-                  </Field>
+                  <KlippTextField label="Desde" keyboardType="numbers-and-punctuation" onChangeText={setStartTime} placeholder="08:00" value={startTime} />
+                  <KlippTextField label="Hasta" keyboardType="numbers-and-punctuation" onChangeText={setEndTime} placeholder="17:00" value={endTime} />
                 </View>
               </View>
             )}
@@ -582,15 +547,9 @@ export function ProRegistrationScreen() {
                   </View>
                 </View>
                 <View style={styles.card}>
-                  <Field label="Correo electrónico">
-                    <TextInput autoCapitalize="none" autoComplete="email" autoCorrect={false} keyboardType="email-address" onChangeText={setEmail} placeholder="nombre@correo.com" placeholderTextColor={KlippColors.muted} style={styles.input} value={email} />
-                  </Field>
-                  <Field label="Contraseña">
-                    <TextInput autoComplete="new-password" onChangeText={setPassword} placeholder="Al menos 8 caracteres" placeholderTextColor={KlippColors.muted} secureTextEntry style={styles.input} value={password} />
-                  </Field>
-                  <Field label="Confirma tu contraseña">
-                    <TextInput autoComplete="new-password" onChangeText={setConfirmPassword} placeholder="Repite tu contraseña" placeholderTextColor={KlippColors.muted} secureTextEntry style={styles.input} value={confirmPassword} />
-                  </Field>
+                  <KlippTextField label="Correo electrónico" autoCapitalize="none" autoComplete="email" autoCorrect={false} keyboardType="email-address" onChangeText={setEmail} placeholder="nombre@correo.com" value={email} />
+                  <KlippTextField label="Contraseña" autoComplete="new-password" onChangeText={setPassword} placeholder="Al menos 8 caracteres" secureTextEntry value={password} />
+                  <KlippTextField label="Confirma tu contraseña" autoComplete="new-password" onChangeText={setConfirmPassword} placeholder="Repite tu contraseña" secureTextEntry value={confirmPassword} />
                   <Text style={styles.privacyNote}>🔒 Tus datos se usan para crear y proteger tu cuenta profesional.</Text>
                 </View>
               </>
@@ -601,24 +560,16 @@ export function ProRegistrationScreen() {
               <View accessibilityRole="status" style={styles.noticeCard}>
                 <Text style={styles.noticeIcon}>✉</Text>
                 <Text style={styles.noticeText}>{notice}</Text>
-                <Pressable accessibilityRole="button" onPress={() => router.replace('/(auth)/login')} style={styles.loginButton}>
-                  <Text style={styles.loginButtonText}>Ir a iniciar sesión</Text>
-                </Pressable>
+                <PrimaryButton title="Ir a iniciar sesión" variant="secondary" onPress={() => router.replace('/(auth)/login')} accentColor={KlippColors.tealDark} />
               </View>
             )}
           </Animated.View>
         </ScrollView>
         <View style={styles.footer}>
           {step < steps.length - 1 ? (
-            <Pressable accessibilityRole="button" onPress={continueRegistration} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryPressed]}>
-              <Text style={styles.primaryButtonText}>Continuar</Text>
-              <Text style={styles.primaryArrow}>→</Text>
-            </Pressable>
+            <PrimaryButton title="Continuar →" onPress={continueRegistration} accentColor={KlippColors.tealDark} style={styles.footerAction} />
           ) : (
-            <Pressable accessibilityRole="button" disabled={busy || Boolean(notice)} onPress={() => void createProfessionalAccount()} style={({ pressed }) => [styles.primaryButton, (busy || notice) && styles.buttonDisabled, pressed && !busy && styles.primaryPressed]}>
-              {busy ? <ActivityIndicator color={KlippColors.white} /> : <Text style={styles.primaryButtonText}>Crear cuenta profesional</Text>}
-              {!busy && <Text style={styles.primaryArrow}>→</Text>}
-            </Pressable>
+            <PrimaryButton title="Crear cuenta profesional →" loading={busy} disabled={busy || Boolean(notice)} onPress={() => void createProfessionalAccount()} accentColor={KlippColors.tealDark} style={styles.footerAction} />
           )}
           <Text style={styles.footerText}>¿Ya tienes una cuenta? <Text onPress={() => router.replace('/(auth)/login')} style={styles.footerLink}>Inicia sesión</Text></Text>
         </View>
@@ -627,16 +578,8 @@ export function ProRegistrationScreen() {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <View style={styles.field}><Text style={styles.label}>{label}</Text>{children}</View>;
-}
-
 function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }} onPress={onPress} style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}>
-      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
-    </Pressable>
-  );
+  return <KlippChip label={label} selected={selected} onPress={onPress} accessibilityRole="button" accentColor={KlippColors.tealDark} accentSoftColor={KlippColors.surfaceTeal} />;
 }
 
 const styles = StyleSheet.create({
@@ -718,6 +661,7 @@ const styles = StyleSheet.create({
   summaryIconText: { color: RoleThemes.pro.accentStrong, fontSize: 17, fontWeight: '900' },
   summaryCopy: { flex: 1, gap: 4 },
   privacyNote: { color: KlippColors.muted, fontSize: 11, lineHeight: 17 },
+  footerAction: { width: '100%' },
   footer: { width: '100%', alignItems: 'center', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 12, borderTopWidth: 1, borderTopColor: KlippColors.border, backgroundColor: KlippColors.white },
   primaryButton: { width: '100%', maxWidth: 720, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 16, backgroundColor: RoleThemes.pro.accentStrong },
   primaryPressed: { opacity: 0.92, transform: [{ scale: 0.99 }] },
