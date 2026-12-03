@@ -13,6 +13,7 @@ on:
       - main
       - security/008-profile-permissions
       - ui/door-hub-inspired-klipp
+      - feat/rootnative-full-app-ui-20261203
     paths:
       - "app/**"
       - "supabase/functions/**"
@@ -63,8 +64,8 @@ jobs:
       - name: Lint the changed client addresses screen
         run: npx eslint src/components/client-addresses-screen.tsx
 
-      - name: Lint the changed authentication screen
-        run: npx eslint src/components/auth-screen.tsx
+      - name: Lint the changed authentication screen and provider
+        run: npx eslint src/components/auth-screen.tsx src/components/auth-provider.tsx
 
       - name: Lint the professional registration flow
         run: npx eslint src/components/pro-registration-screen.tsx
