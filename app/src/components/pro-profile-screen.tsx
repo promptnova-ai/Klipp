@@ -9,6 +9,7 @@ import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { CoverageRadiusPicker, type CoverageCoordinate } from '@/components/coverage-radius-picker';
 import { KlippColors } from '@/lib/brand';
+import { serviceArt } from '@/lib/service-art';
 import { KlippAccordion, KlippChoiceCard, KlippConfirmDialog, KlippSegmentedControl, KlippTextField, MotionPressable, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import type { ProAvailability, ProProfile, PricingTier, ServiceType, VerificationStatus } from '@/lib/types';
@@ -746,7 +747,12 @@ export function ProProfileScreen() {
           const category = (service as ServiceType & { service_categories?: { name: string } | null }).service_categories?.name;
           return (
             <View key={service.id} style={styles.serviceEditor}>
-              <Choice selected={selected} label={`${service.name}${category ? ` · ${category}` : ''}`} onPress={() => toggleService(service.id)} />
+              <View style={styles.serviceEditorHeader}>
+                <Image cachePolicy="memory-disk" source={serviceArt(service.code)} contentFit="cover" transition={240} style={styles.serviceEditorArt} />
+                <View style={styles.serviceEditorChoice}>
+                  <Choice selected={selected} label={`${service.name}${category ? ` · ${category}` : ''}`} onPress={() => toggleService(service.id)} />
+                </View>
+              </View>
               {selected && (
                 <View style={styles.serviceRequirements}>
                   <Text style={styles.requirementsTitle}>Detalles de tu profesión</Text>
@@ -857,6 +863,10 @@ function ActionButton({ label, onPress, disabled = false }: { label: string; onP
 }
 
 const styles = StyleSheet.create({
+  serviceEditorHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  serviceEditorArt: { width: 76, height: 76, borderRadius: 16, backgroundColor: KlippColors.surfaceMuted },
+  serviceEditorChoice: { flex: 1, minWidth: 0 },
+
   page: { width: '100%', maxWidth: 1040, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 52, gap: 20, backgroundColor: KlippColors.canvas },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12, backgroundColor: KlippColors.canvas },
   title: { color: KlippColors.navy, fontSize: 27, fontWeight: '700' },
