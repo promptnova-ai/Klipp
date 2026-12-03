@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image } from 'expo-image';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Location from 'expo-location';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
@@ -663,11 +663,13 @@ export function ProProfileScreen() {
         <KlippTextField label="Tipo de transporte" maxLength={50} onChangeText={setTransportType} placeholder="Ej. Motor, automóvil o transporte público" value={transportType} />
         <Text style={styles.label}>Área de trabajo</Text>
         <Text style={styles.body}>Elige el centro de tu zona y hasta dónde puedes desplazarte. Los clientes verán tu perfil cuando estén dentro de esta cobertura.</Text>
-        <PrimaryButton title="Usar mi ubicación actual" variant="secondary" onPress={() => void setCoverageFromCurrentLocation()} />
+        <PrimaryButton title="Usar mi ubicación actual" variant="secondary" onPress={() => void setCoverageFromCurrentLocation()} accentColor={KlippColors.tealDark} />
         {coverageCenter ? (
           <>
             <CoverageRadiusPicker center={coverageCenter} onChange={setCoverageCenter} radiusMeters={coverageRadiusKm * 1000} />
             <KlippSegmentedControl
+              accentColor={KlippColors.tealDark}
+              accentSoftColor={KlippColors.surfaceTeal}
               accessibilityLabel="Radio de cobertura"
               options={serviceRadiiKm.map((radius) => ({ label: `${radius} km`, value: String(radius) }))}
               value={String(coverageRadiusKm)}
@@ -765,6 +767,8 @@ export function ProProfileScreen() {
       <Section title="Disponibilidad semanal">
         <Text style={styles.body}>Indica los horarios en que puedes recibir servicios.</Text>
         <KlippSegmentedControl
+          accentColor={KlippColors.tealDark}
+          accentSoftColor={KlippColors.surfaceTeal}
           accessibilityLabel="Día de disponibilidad"
           options={weekdayLabels.map((label, index) => ({ label, value: String(index + 1) }))}
           value={String(weekday)}
@@ -806,11 +810,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Choice({ selected, label, onPress }: { selected: boolean; label: string; onPress: () => void }) {
-  return <KlippChoiceCard title={label} selected={selected} onPress={onPress} mode="radio" />;
+  return <KlippChoiceCard title={label} selected={selected} onPress={onPress} mode="radio" accentColor={KlippColors.tealDark} accentSoftColor={KlippColors.surfaceTeal} />;
 }
 
 function ActionButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return <PrimaryButton title={label} onPress={onPress} disabled={disabled} />;
+  return <PrimaryButton title={label} onPress={onPress} disabled={disabled} accentColor={KlippColors.tealDark} />;
 }
 
 const styles = StyleSheet.create({
