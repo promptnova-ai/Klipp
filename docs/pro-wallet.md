@@ -55,6 +55,8 @@ for failed/late transfers.
 - `20261203111000_booking_completion_confirmation_guards.sql`
 - `20261203111500_fix_booking_confirmed_notification.sql`
 - `20261203112000_revoke_direct_booking_mutations.sql`
+- `20261203112500_wallet_payment_proof_fail_closed.sql`
+- `20261203113000_wallet_dashboard_metrics_consistency.sql`
 
 ## QA checks
 
