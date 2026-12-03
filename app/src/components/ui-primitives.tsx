@@ -1,52 +1,70 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
-  ActivityIndicator,
-  Animated,
-  Easing,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
+  AccessibilityInfo, ActivityIndicator, Animated, Easing, Modal, Platform,
+  Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 
-import { KlippColors, KlippLayout, KlippMotion } from '@/lib/brand';
+import {
+  KlippColors, KlippElevation, KlippLayout, KlippMotion, KlippShape,
+  KlippSpacing, KlippState, KlippTypography,
+} from '@/lib/brand';
 
-type ScreenEntranceProps = {
-  children: ReactNode;
-  style?: StyleProp<ViewStyle>;
-  delay?: number;
-};
+/* One native reduced-motion listener shared by all animated controls. */
+let reducedMotionValue = false;
+let reducedMotionInitialized = false;
+const reducedMotionSubscribers = new Set<() => void>();
 
-/** Small, consistent entrance motion for routed screens and important panels. */
+function publishReducedMotion(value: boolean) {
+  if (reducedMotionValue === value) return;
+  reducedMotionValue = value;
+  reducedMotionSubscribers.forEach((subscriber) => subscriber());
+}
+
+function subscribeReducedMotion(subscriber: () => void) {
+  reducedMotionSubscribers.add(subscriber);
+  if (!reducedMotionInitialized) {
+    reducedMotionInitialized = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(publishReducedMotion).catch(() => undefined);
+    AccessibilityInfo.addEventListener('reduceMotionChanged', publishReducedMotion);
+  }
+  return () => { reducedMotionSubscribers.delete(subscriber); };
+}
+
+function getReducedMotionSnapshot() {
+  return reducedMotionValue;
+}
+
+function useReducedMotionPreference() {
+  return useSyncExternalStore(subscribeReducedMotion, getReducedMotionSnapshot, getReducedMotionSnapshot);
+}
+
+type ScreenEntranceProps = { children: ReactNode; style?: StyleProp<ViewStyle>; delay?: number };
+
+/** Short route entrance that respects the operating-system reduced-motion setting. */
 export function ScreenEntrance({ children, style, delay = 0 }: ScreenEntranceProps) {
-  const progress = useMemo(() => new Animated.Value(0), []);
+  const progress = useRef(new Animated.Value(0)).current;
+  const reducedMotion = useReducedMotionPreference();
 
   useEffect(() => {
+    if (reducedMotion) {
+      progress.setValue(1);
+      return;
+    }
     progress.setValue(0);
     const animation = Animated.timing(progress, {
-      toValue: 1,
-      duration: KlippMotion.screen,
-      delay,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== 'web',
+      toValue: 1, duration: KlippMotion.screen, delay,
+      easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web',
     });
     animation.start();
     return () => animation.stop();
-  }, [delay, progress]);
+  }, [delay, progress, reducedMotion]);
 
   const translateY = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [KlippMotion.screenOffset, 0],
+    inputRange: [0, 1], outputRange: [KlippMotion.screenOffset, 0],
   });
 
-  return (
-    <Animated.View style={[style, { opacity: progress, transform: [{ translateY }] }]}>
-      {children}
-    </Animated.View>
-  );
+  return <Animated.View style={[style, { opacity: progress, transform: [{ translateY }] }]}>{children}</Animated.View>;
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -60,23 +78,20 @@ type MotionPressableProps = {
   accessibilityRole?: 'button' | 'link' | 'tab' | 'radio' | 'checkbox';
 };
 
-/** Tactile press feedback that behaves the same in the web and native clients. */
+/** Shared tactile feedback with a no-animation path for reduced-motion users. */
 export function MotionPressable({
-  children,
-  onPress,
-  style,
-  disabled = false,
-  accessibilityLabel,
-  accessibilityRole = 'button',
+  children, onPress, style, disabled = false, accessibilityLabel, accessibilityRole = 'button',
 }: MotionPressableProps) {
-  const scale = useMemo(() => new Animated.Value(1), []);
+  const scale = useRef(new Animated.Value(1)).current;
+  const reducedMotion = useReducedMotionPreference();
 
   function animateScale(value: number) {
+    if (reducedMotion) {
+      scale.setValue(1);
+      return;
+    }
     Animated.spring(scale, {
-      toValue: value,
-      speed: 32,
-      bounciness: 2,
-      useNativeDriver: Platform.OS !== 'web',
+      toValue: value, speed: 32, bounciness: 2, useNativeDriver: Platform.OS !== 'web',
     }).start();
   }
 
@@ -84,6 +99,7 @@ export function MotionPressable({
     <AnimatedPressable
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       onPressIn={() => animateScale(KlippMotion.pressScale)}
@@ -97,19 +113,24 @@ export function MotionPressable({
 type SurfaceCardProps = {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  variant?: 'default' | 'outlined' | 'muted' | 'raised';
 };
 
-/** Standard Klipp surface for content groups, forms and booking cards. */
-export function SurfaceCard({ children, style }: SurfaceCardProps) {
-  return <View style={[styles.surface, style]}>{children}</View>;
+export function SurfaceCard({ children, style, variant = 'default' }: SurfaceCardProps) {
+  return (
+    <View style={[
+      styles.surface,
+      variant === 'outlined' && styles.surfaceOutlined,
+      variant === 'muted' && styles.surfaceMuted,
+      variant === 'raised' && styles.surfaceRaised,
+      style,
+    ]}>
+      {children}
+    </View>
+  );
 }
 
-type SectionHeadingProps = {
-  eyebrow?: string;
-  title: string;
-  subtitle?: string;
-  trailing?: ReactNode;
-};
+type SectionHeadingProps = { eyebrow?: string; title: string; subtitle?: string; trailing?: ReactNode };
 
 export function SectionHeading({ eyebrow, title, subtitle, trailing }: SectionHeadingProps) {
   return (
@@ -124,10 +145,7 @@ export function SectionHeading({ eyebrow, title, subtitle, trailing }: SectionHe
   );
 }
 
-type StatusPillProps = {
-  label: string;
-  tone?: 'info' | 'success' | 'warning' | 'danger' | 'neutral';
-};
+type StatusPillProps = { label: string; tone?: 'info' | 'success' | 'warning' | 'danger' | 'neutral' | 'pro' | 'admin' };
 
 const toneStyles = {
   info: { backgroundColor: KlippColors.surfaceBlue, color: KlippColors.blueDark },
@@ -135,31 +153,22 @@ const toneStyles = {
   warning: { backgroundColor: KlippColors.surfaceAmber, color: KlippColors.warning },
   danger: { backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger },
   neutral: { backgroundColor: KlippColors.surfaceMuted, color: KlippColors.slate },
+  pro: { backgroundColor: KlippColors.surfaceTeal, color: KlippColors.tealDark },
+  admin: { backgroundColor: KlippColors.surfaceViolet, color: '#593DAA' },
 } as const;
 
 export function StatusPill({ label, tone = 'neutral' }: StatusPillProps) {
   const palette = toneStyles[tone];
-  return (
-    <View style={[styles.statusPill, { backgroundColor: palette.backgroundColor }]}>
-      <Text style={[styles.statusPillText, { color: palette.color }]}>{label}</Text>
-    </View>
-  );
+  return <View style={[styles.statusPill, { backgroundColor: palette.backgroundColor }]}><Text style={[styles.statusPillText, { color: palette.color }]}>{label}</Text></View>;
 }
 
 type PrimaryButtonProps = {
-  title: string;
-  onPress: () => void;
-  disabled?: boolean;
-  loading?: boolean;
-  variant?: 'primary' | 'secondary' | 'quiet' | 'danger';
+  title: string; onPress: () => void; disabled?: boolean; loading?: boolean;
+  variant?: 'primary' | 'secondary' | 'quiet' | 'danger'; style?: StyleProp<ViewStyle>;
 };
 
 export function PrimaryButton({
-  title,
-  onPress,
-  disabled = false,
-  loading = false,
-  variant = 'primary',
+  title, onPress, disabled = false, loading = false, variant = 'primary', style,
 }: PrimaryButtonProps) {
   const isPrimary = variant === 'primary';
   const isDanger = variant === 'danger';
@@ -169,67 +178,262 @@ export function PrimaryButton({
       onPress={onPress}
       disabled={disabled || loading}
       style={[
-        styles.button,
-        isPrimary && styles.buttonPrimary,
+        styles.button, isPrimary && styles.buttonPrimary,
         variant === 'secondary' && styles.buttonSecondary,
         variant === 'quiet' && styles.buttonQuiet,
         isDanger && styles.buttonDanger,
-        (disabled || loading) && styles.buttonDisabled,
+        (disabled || loading) && styles.buttonDisabled, style,
       ]}>
-      {loading ? (
-        <ActivityIndicator color={isPrimary || isDanger ? '#FFFFFF' : KlippColors.navy} />
-      ) : (
-        <Text style={[
-          styles.buttonText,
-          (isPrimary || isDanger) && styles.buttonTextOnColor,
-          variant === 'quiet' && styles.buttonTextQuiet,
-        ]}>
-          {title}
-        </Text>
-      )}
+      {loading
+        ? <ActivityIndicator color={isPrimary || isDanger ? '#FFFFFF' : KlippColors.navy} />
+        : <Text style={[
+            styles.buttonText,
+            (isPrimary || isDanger) && styles.buttonTextOnColor,
+            variant === 'quiet' && styles.buttonTextQuiet,
+          ]}>{title}</Text>}
     </MotionPressable>
   );
 }
 
+type KlippTextFieldProps = Omit<TextInputProps, 'style'> & {
+  label: string; helperText?: string; error?: string; leading?: ReactNode; trailing?: ReactNode;
+  containerStyle?: StyleProp<ViewStyle>; inputStyle?: StyleProp<TextStyle>;
+};
+
+export function KlippTextField({
+  label, helperText, error, leading, trailing, containerStyle, inputStyle, ...inputProps
+}: KlippTextFieldProps) {
+  return (
+    <View style={[styles.field, containerStyle]}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <View style={[styles.fieldControl, !!error && styles.fieldControlError]}>
+        {leading ? <View style={styles.fieldAffix}>{leading}</View> : null}
+        <TextInput
+          accessibilityLabel={inputProps.accessibilityLabel ?? label}
+          placeholderTextColor={KlippColors.hint}
+          {...inputProps}
+          style={[styles.fieldInput, inputStyle]}
+        />
+        {trailing ? <View style={styles.fieldAffix}>{trailing}</View> : null}
+      </View>
+      {error ? <Text accessibilityRole="alert" style={styles.fieldError}>{error}</Text> : null}
+      {!error && helperText ? <Text style={styles.fieldHelper}>{helperText}</Text> : null}
+    </View>
+  );
+}
+
+type KlippChipProps = {
+  label: string; selected?: boolean; onPress: () => void; disabled?: boolean;
+  accessibilityRole?: 'button' | 'radio' | 'tab';
+};
+
+export function KlippChip({
+  label, selected = false, onPress, disabled = false, accessibilityRole = 'button',
+}: KlippChipProps) {
+  return (
+    <MotionPressable
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={label}
+      onPress={onPress}
+      disabled={disabled}
+      style={[styles.chip, selected && styles.chipSelected, disabled && styles.buttonDisabled]}>
+      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
+    </MotionPressable>
+  );
+}
+
+type KlippSegmentedControlProps = {
+  options: readonly { label: string; value: string }[];
+  value: string; onChange: (value: string) => void; accessibilityLabel: string;
+};
+
+export function KlippSegmentedControl({
+  options, value, onChange, accessibilityLabel,
+}: KlippSegmentedControlProps) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.segmentedContent} accessibilityLabel={accessibilityLabel}>
+      {options.map((option) => (
+        <KlippChip
+          key={option.value}
+          label={option.label}
+          selected={value === option.value}
+          accessibilityRole="tab"
+          onPress={() => onChange(option.value)}
+        />
+      ))}
+    </ScrollView>
+  );
+}
+
+type KlippAccordionProps = {
+  title: string; subtitle?: string; children: ReactNode; defaultExpanded?: boolean; accessibilityLabel?: string;
+};
+
+/** Animated disclosure pattern for forms, profile sections and secondary detail. */
+export function KlippAccordion({
+  title, subtitle, children, defaultExpanded = false, accessibilityLabel,
+}: KlippAccordionProps) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const progress = useRef(new Animated.Value(defaultExpanded ? 1 : 0)).current;
+  const reducedMotion = useReducedMotionPreference();
+
+  useEffect(() => {
+    if (reducedMotion) {
+      progress.setValue(expanded ? 1 : 0);
+      return;
+    }
+    const animation = Animated.timing(progress, {
+      toValue: expanded ? 1 : 0, duration: KlippMotion.standard,
+      easing: Easing.out(Easing.cubic), useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [expanded, progress, reducedMotion]);
+
+  const maxHeight = progress.interpolate({ inputRange: [0, 1], outputRange: [0, 1800] });
+  const opacity = progress.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0, 1] });
+  const rotate = progress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
+
+  return (
+    <View style={styles.accordion}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? title}
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded((current) => !current)}
+        style={styles.accordionHeader}>
+        <View style={styles.accordionCopy}>
+          <Text style={styles.accordionTitle}>{title}</Text>
+          {subtitle ? <Text style={styles.accordionSubtitle}>{subtitle}</Text> : null}
+        </View>
+        <Animated.Text style={[styles.accordionChevron, { transform: [{ rotate }] }]}>⌄</Animated.Text>
+      </Pressable>
+      <Animated.View pointerEvents={expanded ? 'auto' : 'none'} style={[styles.accordionBody, { maxHeight, opacity }]}>
+        <View style={styles.accordionInner}>{children}</View>
+      </Animated.View>
+    </View>
+  );
+}
+
+type KlippBottomSheetProps = { visible: boolean; onClose: () => void; children: ReactNode; maxHeight?: number | string; accessibilityLabel?: string };
+
+/** Mobile-first sheet used for service detail, selection and secondary flows. */
+export function KlippBottomSheet({
+  visible, onClose, children, maxHeight = '92%', accessibilityLabel = 'Panel de selección',
+}: KlippBottomSheetProps) {
+  const reducedMotion = useReducedMotionPreference();
+  return (
+    <Modal animationType={reducedMotion ? 'none' : 'slide'} transparent visible={visible} statusBarTranslucent onRequestClose={onClose}>
+      <View style={styles.sheetOverlay}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar panel" onPress={onClose} style={StyleSheet.absoluteFillObject} />
+        <View accessibilityViewIsModal accessibilityLabel={accessibilityLabel} style={[styles.sheetPanel, { maxHeight: maxHeight as number | string }]}>
+          <View style={styles.sheetHandle} />
+          {children}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+type KlippConfirmDialogProps = {
+  visible: boolean; title: string; description: string; confirmLabel: string; cancelLabel?: string;
+  busy?: boolean; onConfirm: () => void; onCancel: () => void;
+};
+
+/** Confirmation dialog used before irreversible or operational actions. */
+export function KlippConfirmDialog({
+  visible, title, description, confirmLabel, cancelLabel = 'Cancelar', busy = false, onConfirm, onCancel,
+}: KlippConfirmDialogProps) {
+  const reducedMotion = useReducedMotionPreference();
+  return (
+    <Modal visible={visible} transparent animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={onCancel}>
+      <View style={styles.dialogOverlay}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar confirmación" disabled={busy} onPress={onCancel} style={StyleSheet.absoluteFillObject} />
+        <View accessibilityViewIsModal style={styles.dialogCard}>
+          <Text accessibilityRole="header" style={styles.dialogTitle}>{title}</Text>
+          <Text style={styles.dialogDescription}>{description}</Text>
+          <View style={styles.dialogActions}>
+            <PrimaryButton title={cancelLabel} variant="secondary" disabled={busy} onPress={onCancel} style={styles.dialogButton} />
+            <PrimaryButton title={confirmLabel} variant="primary" loading={busy} disabled={busy} onPress={onConfirm} style={styles.dialogButton} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+type EmptyStateProps = { title: string; description?: string; action?: ReactNode; icon?: ReactNode };
+
+export function EmptyState({ title, description, action, icon }: EmptyStateProps) {
+  return (
+    <View style={styles.emptyState}>
+      {icon}
+      <Text style={styles.emptyTitle}>{title}</Text>
+      {description ? <Text style={styles.emptyDescription}>{description}</Text> : null}
+      {action}
+    </View>
+  );
+}
+
+type SkeletonBlockProps = { width?: number | string; height?: number; radius?: number };
+
+export function SkeletonBlock({ width = '100%', height = 16, radius = KlippShape.control }: SkeletonBlockProps) {
+  return <View accessibilityLabel="Cargando contenido" style={[styles.skeleton, { width: width as number | string, height, borderRadius: radius }]} />;
+}
+
 const styles = StyleSheet.create({
-  surface: {
-    padding: 20,
-    borderWidth: 1,
-    borderColor: KlippColors.border,
-    borderRadius: KlippLayout.radiusCard,
-    backgroundColor: KlippColors.white,
-    shadowColor: KlippColors.navy,
-    shadowOpacity: 0.045,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 18,
-    elevation: 2,
-  },
-  sectionHeading: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 14,
-  },
+  surface: { padding: KlippSpacing[5], borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.card, backgroundColor: KlippColors.surface, shadowColor: KlippColors.navy, ...KlippElevation.card },
+  surfaceOutlined: { backgroundColor: KlippColors.white, shadowOpacity: 0 },
+  surfaceMuted: { backgroundColor: KlippColors.surfaceMuted, shadowOpacity: 0, borderColor: 'transparent' },
+  surfaceRaised: { ...KlippElevation.raised },
+  sectionHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 14 },
   sectionCopy: { flex: 1, gap: 5 },
-  eyebrow: { color: KlippColors.blueDark, fontSize: 10, fontWeight: '800', letterSpacing: 1.1 },
-  sectionTitle: { color: KlippColors.navy, fontSize: 21, lineHeight: 27, fontWeight: '800', letterSpacing: -0.35 },
-  sectionSubtitle: { color: KlippColors.muted, fontSize: 13, lineHeight: 19 },
-  statusPill: { alignSelf: 'flex-start', paddingHorizontal: 11, paddingVertical: 7, borderRadius: 999 },
+  eyebrow: { color: KlippColors.blueDark, ...KlippTypography.caption, letterSpacing: 1.1 },
+  sectionTitle: { color: KlippColors.navy, ...KlippTypography.titleLarge },
+  sectionSubtitle: { color: KlippColors.muted, ...KlippTypography.bodySmall },
+  statusPill: { alignSelf: 'flex-start', paddingHorizontal: 11, paddingVertical: 7, borderRadius: KlippShape.chip },
   statusPillText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.25 },
-  button: {
-    minHeight: 52,
-    paddingHorizontal: 22,
-    borderRadius: KlippLayout.radiusControl,
-    minWidth: 112,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  button: { minHeight: KlippLayout.controlHeight, paddingHorizontal: 22, borderRadius: KlippShape.control, minWidth: 112, alignItems: 'center', justifyContent: 'center' },
   buttonPrimary: { backgroundColor: KlippColors.blueDark, shadowColor: KlippColors.blueDark, shadowOpacity: 0.18, shadowOffset: { width: 0, height: 5 }, shadowRadius: 12, elevation: 3 },
   buttonSecondary: { backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border },
   buttonQuiet: { backgroundColor: KlippColors.surfaceMuted },
   buttonDanger: { backgroundColor: KlippColors.danger },
-  buttonDisabled: { opacity: 0.5 },
+  buttonDisabled: { opacity: KlippState.disabledOpacity },
   buttonText: { color: KlippColors.navy, fontSize: 14, fontWeight: '800' },
   buttonTextOnColor: { color: '#FFFFFF' },
   buttonTextQuiet: { color: KlippColors.blueDark },
+  field: { gap: 7 },
+  fieldLabel: { color: KlippColors.slate, ...KlippTypography.label },
+  fieldControl: { minHeight: KlippLayout.controlHeight, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.input, backgroundColor: KlippColors.white },
+  fieldControlError: { borderColor: KlippColors.danger, backgroundColor: KlippColors.surfaceRose },
+  fieldInput: { flex: 1, minWidth: 0, minHeight: 48, paddingVertical: 10, color: KlippColors.navy, fontSize: 15 },
+  fieldAffix: { alignItems: 'center', justifyContent: 'center' },
+  fieldHelper: { color: KlippColors.muted, fontSize: 11, lineHeight: 16 },
+  fieldError: { color: KlippColors.danger, fontSize: 11, lineHeight: 16, fontWeight: '700' },
+  chip: { minHeight: 42, paddingHorizontal: 15, borderRadius: KlippShape.chip, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white, alignItems: 'center', justifyContent: 'center' },
+  chipSelected: { borderColor: KlippColors.blueDark, backgroundColor: KlippColors.surfaceBlue },
+  chipText: { color: KlippColors.slate, fontSize: 12, fontWeight: '700' },
+  chipTextSelected: { color: KlippColors.blueDark },
+  segmentedContent: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },
+  accordion: { borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.panel, backgroundColor: KlippColors.white, overflow: 'hidden' },
+  accordionHeader: { minHeight: 62, paddingHorizontal: 16, paddingVertical: 13, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  accordionCopy: { flex: 1, gap: 3 },
+  accordionTitle: { color: KlippColors.navy, fontSize: 15, fontWeight: '800' },
+  accordionSubtitle: { color: KlippColors.muted, fontSize: 11, lineHeight: 16 },
+  accordionChevron: { color: KlippColors.blueDark, fontSize: 22, fontWeight: '800' },
+  accordionBody: { overflow: 'hidden' },
+  accordionInner: { paddingHorizontal: 16, paddingBottom: 16, gap: 12 },
+  sheetOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: KlippColors.overlay },
+  sheetPanel: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 10, paddingBottom: Platform.OS === 'ios' ? 30 : 20, borderTopLeftRadius: KlippShape.sheetTop, borderTopRightRadius: KlippShape.sheetTop, backgroundColor: KlippColors.white, overflow: 'hidden' },
+  sheetHandle: { width: 42, height: 5, borderRadius: 999, alignSelf: 'center', marginBottom: 12, backgroundColor: '#D9E1EA' },
+  dialogOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 22, backgroundColor: KlippColors.overlay },
+  dialogCard: { width: '100%', maxWidth: 440, padding: 22, borderRadius: KlippShape.dialog, backgroundColor: KlippColors.white, gap: 14, ...KlippElevation.raised },
+  dialogTitle: { color: KlippColors.navy, fontSize: 20, lineHeight: 26, fontWeight: '900' },
+  dialogDescription: { color: KlippColors.slate, fontSize: 14, lineHeight: 22 },
+  dialogActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 },
+  dialogButton: { flex: 1, minWidth: 0 },
+  emptyState: { minHeight: 190, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: KlippColors.border, borderRadius: KlippShape.card, backgroundColor: KlippColors.surfaceMuted },
+  emptyTitle: { color: KlippColors.navy, fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  emptyDescription: { maxWidth: 420, color: KlippColors.muted, fontSize: 13, lineHeight: 19, textAlign: 'center' },
+  skeleton: { backgroundColor: '#E8EDF3' },
 });
