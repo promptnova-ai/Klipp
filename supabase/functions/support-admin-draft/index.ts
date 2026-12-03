@@ -103,7 +103,10 @@ Deno.serve(async (req: Request) => {
     }
 
     const safeLatestMessage = redactSensitiveText(latestMessage.content);
-    const sensitiveCase = /reembolso|devoluci[oó]n|devolver dinero|revers(?:o|ar)|contracargo|chargeback|cobro duplicado|cargo no reconocido|pago no autorizado|fraude|estafa|acoso|amenaza|agresi[oó]n|accidente|lesi[oó]n|dañ[oó]|disputa|compensaci[oó]n/i.test(latestMessage.content);
+    const safeSubject = redactSensitiveText(conversation.subject);
+    const sensitiveCasePattern = /reembolso|devoluci[oó]n|devolver dinero|revers(?:o|ar)|contracargo|chargeback|cobro duplicado|cargo no reconocido|pago no autorizado|fraude|estafa|acoso|amenaza|agresi[oó]n|accidente|lesi[oó]n|dañ[oó]|disputa|compensaci[oó]n/i;
+    const sensitiveCase = sensitiveCasePattern.test(conversation.subject)
+      || publicMessages.some((message) => sensitiveCasePattern.test(message.content));
     if (sensitiveCase) {
       return jsonResponse({ error: "This message requires a human-written response because it may involve payment, fraud or safety." }, 409);
     }
@@ -169,7 +172,7 @@ Deno.serve(async (req: Request) => {
           "No afirmes que la respuesta se ha enviado. Esto es solo un borrador que un agente debe revisar y aprobar.",
         ].join("\n"),
         input: JSON.stringify({
-          subject: conversation.subject,
+          subject: safeSubject,
           requester_role: conversation.requester_role,
           latest_customer_message: safeLatestMessage,
           recent_public_conversation: recentConversation,
