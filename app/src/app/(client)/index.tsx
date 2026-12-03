@@ -276,7 +276,7 @@ export default function ClientHomeScreen() {
         </View>
         <MotionPressable
           accessibilityRole="button"
-          accessibilityLabel="Ver mis direcciones"
+          accessibilityLabel={coordinate ? "Ver mis direcciones" : "Usar mi ubicación"}
           onPress={() => coordinate ? router.push('/(client)/addresses') : void requestLocation()}
           style={styles.locationButton}>
           <SymbolView name={{ ios: 'mappin.and.ellipse', android: 'location_on', web: 'place' }} tintColor={KlippColors.blueDark} size={17} />
