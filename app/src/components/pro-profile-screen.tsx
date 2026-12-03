@@ -106,6 +106,7 @@ export function ProProfileScreen() {
   const [uploadingVerification, setUploadingVerification] = useState(false);
   const [portfolio, setPortfolio] = useState<PortfolioPhoto[]>([]);
   const [uploadingPortfolio, setUploadingPortfolio] = useState(false);
+  const onboardingMetadata = session?.user.user_metadata?.pro_onboarding;
 
   const loadProfile = useCallback(async () => {
     if (!userId) {
@@ -134,7 +135,7 @@ export function ProProfileScreen() {
     }
     setPortfolio((portfolioResult.data ?? []) as PortfolioPhoto[]);
     const savedProfile = profileResult.data as ProProfile;
-    const registrationDraft = getRegistrationDraft(session?.user.user_metadata?.pro_onboarding);
+    const registrationDraft = getRegistrationDraft(onboardingMetadata);
     setProProfile(savedProfile);
     setPhone(typeof accountProfileResult.data?.phone === 'string' ? accountProfileResult.data.phone : '');
     setBio(savedProfile.bio ?? registrationDraft?.bio ?? '');
@@ -193,7 +194,7 @@ export function ProProfileScreen() {
     } finally {
       setLoading(false);
     }
-  }, [userId, session?.user.user_metadata?.pro_onboarding]);
+  }, [userId, onboardingMetadata]);
 
   useEffect(() => {
     void Promise.resolve().then(loadProfile);
