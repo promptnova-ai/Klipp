@@ -33,6 +33,7 @@ The second interaction pass also standardizes the client/professional chat surfa
 - Screen entrances and press feedback respect operating-system reduced-motion.
 - The admin page uses the same horizontal segmented-control contract as other section switches.
 - Client search, category filters, service selection, booking date/time/professional choices and review controls use shared search, chip, choice, field and button primitives.
+- Web root document declares the correct Dominican Spanish locale, Spanish-language metadata and Klipp page title, while preserving Expo SDK 58 `headNodes` / `bodyNodes` hydration content.
 - PRO onboarding, profile, availability and agenda use shared teal-accented fields, choices, selectors, switches, status badges and action buttons.
 - Admin catalog, permissions, account roles, order interventions and issue forms use shared violet-accented selectors, fields, status badges and action buttons.
 - Notification preference switches and notification rows use shared accessible controls and reduced-motion press feedback.
@@ -54,7 +55,7 @@ Test at minimum:
 ## Outstanding review
 
 - No device screenshot comparison is claimed by this branch yet. Capture approved screenshots after CI succeeds and compare the same viewport before/after.
-- Confirm web export, TypeScript and targeted lint checks through GitHub Actions on the draft PR; the expanded workflow includes the PRO profile, agenda, requests and admin operations routes.
+- Confirm TypeScript, targeted lint, Expo JavaScript exports for iOS/Android and web export through GitHub Actions on the draft PR; the workflow includes the localized root document, PRO profile, agenda, requests and admin operations routes.
 - Validate the iOS and Android native builds before considering a direct RootNative package dependency.
 - Social sign-in providers and payment UX remain separate integration work; this visual pass must not imply OAuth or Stripe is configured.
 
@@ -64,3 +65,8 @@ Test at minimum:
 The second visual pass removed remaining ad hoc text fields and standard action buttons from the principal route components. Shared search, choice cards, role-accented selectors, switch rows, confirmations, status pills and surface cards now cover Client discovery/booking/reviews/tracking, PRO onboarding/profile/agenda/requests, Notifications and Administration. The two intentional long-press/swipe offer gestures remain custom because their interaction semantics are essential to the PRO response flow.
 
 This is source-level coverage, not a claim that every device viewport or native gesture has been accepted. The expanded GitHub Actions workflow runs targeted lint on the changed screen families plus TypeScript and web export. Screenshot comparison and real-device QA remain release gates.
+
+
+## Web document and native bundle QA — 2026-12-03
+
+The preview HTML initially exposed an English root document for a Spanish Dominican market. Added `src/app/+html.tsx` with `lang="es-DO"`, Spanish page metadata and explicit theme colour, retaining the SDK 58 server document nodes required for hydration. CI now lints this root document and exports JS bundles for iOS and Android as well as web. Native bundle export is not a substitute for installing/running on physical devices; device screenshot QA remains outstanding.
