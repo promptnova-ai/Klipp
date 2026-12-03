@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors, RoleThemes } from '@/lib/brand';
-import { KlippConfirmDialog, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
+import { PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 
 type ConversationRow = {
@@ -122,6 +122,9 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const selectedRef = useRef<ConversationRow | null>(selected);
+  selectedRef.current = selected;
+  const selectedConversationId = selected?.conversation_id;
 
   const loadConversations = useCallback(async () => {
     if (!canManage) return;
@@ -132,12 +135,12 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
     if (listError) throw listError;
     const rows = (data ?? []) as ConversationRow[];
     setConversations(rows);
-    if (selected) {
-      const current = rows.find((row) => row.conversation_id === selected.conversation_id);
+    if (selectedConversationId) {
+      const current = rows.find((row) => row.conversation_id === selectedConversationId);
       if (current) setSelected(current);
       else if (filter !== 'all') setSelected(null);
     }
-  }, [canManage, filter, search, selected?.conversation_id]);
+  }, [canManage, filter, search, selectedConversationId]);
 
   const loadDetail = useCallback(async (conversation: ConversationRow) => {
     setDetailLoading(true);
@@ -171,8 +174,6 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
 
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
-    setError(null);
     void loadConversations()
       .catch((cause) => { if (mounted) setError(cause instanceof Error ? cause.message : 'No pudimos cargar la bandeja.'); })
       .finally(() => { if (mounted) setLoading(false); });
@@ -180,30 +181,30 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
   }, [loadConversations]);
 
   useEffect(() => {
-    if (!selected) {
-      setMessages([]);
-      setPayments([]);
-      setRefunds([]);
-      return;
-    }
-    void loadDetail(selected);
+    if (!selectedConversationId) return;
+    const initialSelected = selectedRef.current;
+    if (!initialSelected) return;
+    void loadDetail(initialSelected);
     const channel = supabase
-      .channel(`support-admin-${selected.conversation_id}`)
+      .channel(`support-admin-${selectedConversationId}`)
       .on('postgres_changes', {
         event: 'INSERT',
         schema: 'public',
         table: 'support_messages',
-        filter: `conversation_id=eq.${selected.conversation_id}`,
-      }, () => { void loadDetail(selected); })
+        filter: `conversation_id=eq.${selectedConversationId}`,
+      }, () => {
+        const latestSelected = selectedRef.current;
+        if (latestSelected?.conversation_id === selectedConversationId) void loadDetail(latestSelected);
+      })
       .on('postgres_changes', {
         event: 'UPDATE',
         schema: 'public',
         table: 'support_conversations',
-        filter: `id=eq.${selected.conversation_id}`,
+        filter: `id=eq.${selectedConversationId}`,
       }, () => { void loadConversations(); })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [selected?.conversation_id, loadDetail, loadConversations]);
+  }, [selectedConversationId, loadDetail, loadConversations]);
 
   const loadKnowledgeArticles = useCallback(async () => {
     const { data, error: articleError } = await supabase.from('support_knowledge_articles')
@@ -213,12 +214,17 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
     setKnowledgeArticles((data ?? []) as KnowledgeArticle[]);
   }, []);
 
-  useEffect(() => {
-    if (!knowledgeOpen) return;
-    void loadKnowledgeArticles().catch((cause) => {
+  async function toggleKnowledge() {
+    const opening = !knowledgeOpen;
+    setKnowledgeOpen(opening);
+    if (!opening) return;
+    setError(null);
+    try {
+      await loadKnowledgeArticles();
+    } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No pudimos cargar los artículos de ayuda.');
-    });
-  }, [knowledgeOpen, loadKnowledgeArticles]);
+    }
+  }
 
   function beginArticle(article?: KnowledgeArticle) {
     setEditingArticleId(article?.id ?? null);
@@ -383,7 +389,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
         <View style={styles.counter}><Text style={styles.counterValue}>{waitingCount}</Text><Text style={styles.counterLabel}>Por atender</Text></View>
       </View>
 
-      <Pressable onPress={() => setKnowledgeOpen((value) => !value)} style={styles.knowledgeToggle}>
+      <Pressable onPress={() => void toggleKnowledge()} style={styles.knowledgeToggle}>
         <View style={styles.knowledgeToggleCopy}>
           <Text style={styles.sectionTitle}>Base de conocimiento del asistente</Text>
           <Text style={styles.muted}>Edita guías y respuestas que la IA puede utilizar dentro de Klipp.</Text>
