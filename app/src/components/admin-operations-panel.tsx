@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { KlippColors } from '@/lib/brand';
+import { KlippAccordion, KlippSegmentedControl } from '@/components/ui-primitives';
 import { AdminOperationsMap } from '@/components/admin-operations-map';
 import { supabase } from '../../lib/supabase';
 
@@ -303,24 +304,27 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
           }))}
       />
 
-      <View style={styles.filters}>
-        {([
-          ['active', 'Activas'],
-          ['attention', 'Requieren atención'],
-          ['all', 'Todas'],
-        ] as [StatusFilter, string][]).map(([value, label]) => (
-          <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: filter === value }} onPress={() => setFilter(value)} style={[styles.filter, filter === value && styles.filterSelected]}>
-            <Text style={[styles.filterText, filter === value && styles.filterTextSelected]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <KlippSegmentedControl
+        accessibilityLabel="Filtrar órdenes de operaciones"
+        options={[
+          { label: 'Activas', value: 'active' },
+          { label: 'Requieren atención', value: 'attention' },
+          { label: 'Todas', value: 'all' },
+        ]}
+        value={filter}
+        onChange={(value) => setFilter(value as StatusFilter)}
+      />
 
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
 
       {selectedBooking && (
-        <View style={styles.detailCard}>
+        <KlippAccordion
+          title={`Orden #${selectedBooking.booking_id.slice(0, 8)}`}
+          subtitle={`${selectedBooking.service_name || 'Servicio Klipp'} · ${statusNames[selectedBooking.status] ?? selectedBooking.status}`}
+          defaultExpanded>
+          <View style={styles.detailCard}>
           <View style={styles.headerRow}>
-            <Text style={styles.title}>Detalle de orden · {selectedBooking.booking_id.slice(0, 8)}</Text>
+            <Text style={styles.sectionTitle}>Detalle operativo</Text>
             <Pressable accessibilityRole="button" onPress={() => { setSelectedId(null); setTimeline([]); }}><Text style={styles.link}>Cerrar</Text></Pressable>
           </View>
           <Text style={styles.body}>Cliente: {selectedBooking.client_name || 'Sin nombre'} · Profesional: {selectedBooking.professional_name || 'Sin asignar'}</Text>
@@ -436,7 +440,8 @@ export function AdminOperationsPanel({ canManage = false }: { canManage?: boolea
               <Text style={styles.caption}>{dateLabel(event.occurred_at)} · {event.actor_name || 'Sistema'}</Text>
             </View>
           ))}
-        </View>
+          </View>
+        </KlippAccordion>
       )}
 
       {visibleBookings.length === 0 ? <Text style={styles.empty}>No hay órdenes en este filtro.</Text> : visibleBookings.map((booking) => {
