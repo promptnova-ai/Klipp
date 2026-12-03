@@ -52,3 +52,38 @@ Revisión estática del repositorio `main`, lectura de configuración/migracione
 - Flujo Cliente→oferta→aceptación→pago validado sin confirmación falsa.
 - CI verde con controles bloqueantes.
 - Aceptación de interfaz en web, iOS y Android.
+
+
+## Resultados de verificación ampliada — 3 de diciembre de 2026
+
+### CI de PR #41
+- Workflow run 47068276653 terminó con conclusión `success`.
+- `Edge Function checks`: correcto (tests de utilidades compartidas y type-check de los dispatchers y ETA).
+- `Lint and TypeScript`: correcto; pasaron los lint dirigidos de pantallas/componentes modificados, TypeScript y export web.
+- Esto valida el commit probado en CI, no sustituye pruebas de sesión real, pagos, GPS ni dispositivos físicos.
+
+### Diferencia de migraciones entre producción y QA
+- Producción registra 54 migraciones; QA registra 121.
+- Sólo 30 nombres de migración coinciden literalmente entre ambos historiales. Los identificadores/versiones tampoco coinciden en la mayoría de los casos, por lo que comparar únicamente números de versión sería engañoso.
+- QA incorpora una línea de trabajo de pagos prepago AZUL, conciliación de callbacks, Stripe/Connect, soporte/IA, privacidad de reservas y ajustes operativos que no aparecen como migraciones equivalentes en el historial de producción consultado.
+- La divergencia no se resuelve copiando las 67 entradas de QA: primero hay que comparar el esquema efectivo (tablas, columnas, constraints, índices, policies, triggers, funciones, grants, buckets y Edge Functions) y decidir qué características forman parte del producto aprobado.
+- Resultado: promoción QA→producción bloqueada hasta generar y revisar un diff semántico y un plan de migración reproducible.
+
+### Revisión de SECURITY DEFINER en producción
+- El asesor de Supabase muestra 53 funciones SECURITY DEFINER ejecutables por `authenticated`; la consulta de QA mostró 69. El aviso es de exposición del RPC, no una prueba automática de bypass.
+- Las funciones de producción consultadas tienen `search_path` fijado. Se comprobó que las funciones internas/trigger no son ejecutables por `authenticated` o `anon` cuando corresponde.
+- En el subconjunto ejecutable por `authenticated`, dos funciones no contienen una comprobación explícita de identidad/rol en el cuerpo: `get_available_pros_at_location` e `is_approved_active_professional`. Ambas son consultas de descubrimiento/estado, no operaciones de escritura; `anon` no tiene EXECUTE. Deben conservarse sólo si su exposición de datos públicos está aprobada, con límites de tasa y revisión de campos devueltos.
+- Las RPC administrativas revisadas sí muestran controles como `auth.uid()`, `has_admin_permission(...)` o `is_super_admin()`. Esto reduce el riesgo, pero no sustituye pruebas negativas con cuentas Cliente, PRO, empleado y propietario.
+- No se revocaron permisos ni se alteraron funciones en producción: hacerlo en bloque podría romper el flujo de Administración y de operaciones.
+
+### Advertencias de seguridad y rendimiento pendientes
+- Protección de contraseñas filtradas desactivada en producción.
+- Funciones SECURITY DEFINER expuestas a authenticated: revisar allowlist de RPC y reducir grants sólo después de mapear llamadas reales desde la app.
+- Avisos RLS/performance: políticas permisivas múltiples y expresiones RLS que pueden optimizarse; cada política debe fusionarse sólo tras probar acceso propio, ajeno, rol Cliente, PRO y Admin.
+- `pg_net` aparece instalado en `public`; revisar traslado a un esquema no expuesto sin interrumpir jobs/webhooks.
+
+### Decisiones y bloqueos
+- AZUL sigue siendo la pasarela documentada para el MVP. Stripe existe en QA, pero no se promueve ni se considera habilitado para producción.
+- No se activaron pagos ni se generaron cobros; la documentación AZUL confirma que faltan afiliación, credenciales, homologación y pruebas de callbacks.
+- No se fusionó PR #40 (rediseño) ni PR #41 (estabilización). PR #41 sigue Draft deliberadamente hasta completar diff de esquema, pruebas negativas de autorización y aceptación E2E en dispositivos.
+- No se cambió Auth, RLS, grants, extensiones ni migraciones en producción.
