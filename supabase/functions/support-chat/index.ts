@@ -131,6 +131,10 @@ Deno.serve(async (req: Request) => {
         content: acknowledgement,
       });
       if (error) throw error;
+      await adminClient.from("support_conversations")
+        .update({ updated_at: new Date().toISOString(), last_message_at: new Date().toISOString() })
+        .eq("id", conversationId)
+        .eq("requester_id", user.id);
       return jsonResponse({ answer: acknowledgement, handoffRequested: true, status: "in_review" });
     }
 
@@ -140,7 +144,7 @@ Deno.serve(async (req: Request) => {
     let knowledgeFallback = "";
     let handedOff = requiresHuman(conversation.category, message);
 
-    if (aiKey && aiModel && !handedOff) {
+    if (!handedOff) {
       const [{ data: booking }, { data: matchedKnowledge }] = await Promise.all([
         conversation.booking_id
           ? userClient.from("bookings")
@@ -190,7 +194,7 @@ Deno.serve(async (req: Request) => {
       }));
       knowledgeFallback = safeKnowledge[0]?.content ?? "";
 
-      if (safeKnowledge.length > 0) {
+      if (aiKey && aiModel && safeKnowledge.length > 0) {
         const prompt = JSON.stringify({
           customer_message: redactSensitiveText(message),
           booking_context: safeBooking,
