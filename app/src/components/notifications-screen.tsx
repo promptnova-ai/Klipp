@@ -67,7 +67,7 @@ function relativeDate(value: string) {
 }
 
 function notificationIcon(type: string) {
-  if (type === 'chat_message') {
+  if (type === 'chat_message' || type === 'support_message') {
     return { ios: 'message.fill', android: 'chat', web: 'chat' } as const;
   }
   if (type === 'booking_request' || type === 'booking_reassignment_request') {
