@@ -620,10 +620,10 @@ tokens de sesión, enlaces de confirmación ni coordenadas privadas.
 2. Comprobar el saldo disponible, el importe pendiente y el mínimo de retirada.
 3. Completar una reserva de prueba y dejarla en estado `completed` con pago `held`.
 4. Revisar el monedero antes de la confirmación del cliente.
-5. Confirmar la reserva y comprobar que el pago cambia a `released`.
+5. Confirmar la reserva desde la cuenta del cliente propietario.
 6. Volver a cargar el dashboard y consultar el historial.
 
-**Resultado esperado:** La reserva completada con pago retenido solo incrementa el saldo pendiente. Cuando el cliente confirma y el pago se libera, se registra una única entrada de ganancia en el libro contable y aumenta el saldo disponible. Repetir el webhook no duplica el movimiento.
+**Resultado esperado:** La reserva completada con pago verificado en estado `held` solo incrementa el saldo pendiente. Cuando el cliente confirma, se registra una única entrada de ganancia y aumenta el saldo disponible. No se exige cambiar el estado interno del pago a `released`. Repetir el webhook no duplica el movimiento.
 
 ### QA-WAL-02 — Retirada mínima y bloqueo de fondos
 
@@ -649,3 +649,69 @@ tokens de sesión, enlaces de confirmación ni coordenadas privadas.
 4. Intentar modificar o eliminar un movimiento con rol de backend de pruebas.
 
 **Resultado esperado:** Cada profesional solo obtiene su propio resumen. Los roles de cliente no pueden leer ni escribir directamente en las tablas financieras. El libro contable rechaza UPDATE y DELETE; los ajustes se registran con nuevos movimientos compensatorios. La configuración de producción permanece desactivada.
+
+
+### QA-WAL-04 — Bloqueo de ingresos falsos y saltos de estado
+
+**Prioridad:** Crítica  
+**Precondición:** Reserva de QA con profesional asignado y cliente propietario; entorno QA aislado.
+
+1. Como profesional, intentar llamar a `advance_booking` para pasar directamente de `awaiting_payment` o `scheduled` a `completed` o `confirmed`.
+2. Como cliente, intentar marcar la reserva como `completed`.
+3. Como profesional, iniciar un servicio y tratar de completarlo antes de que transcurran tres minutos.
+4. Como cliente, intentar confirmar una reserva completada sin un pago capturado y verificado.
+5. Intentar actualizar directamente `bookings.status` e insertar eventos en `booking_status_events` desde el cliente.
+6. Intentar insertar un `earning_credit` directamente con un importe arbitrario o un `payment_id` ajeno.
+
+**Resultado esperado:** Se rechazan los saltos de estado, la finalización prematura, la confirmación sin pago, las escrituras directas y los asientos contables falsificados. Solo el profesional asignado puede completar y solo el cliente propietario puede confirmar.
+
+### QA-WAL-05 — Prueba positiva de servicio confirmado y cobro verificado
+
+**Prioridad:** Crítica  
+**Precondición:** Reserva aceptada, pago de prueba con webhook firmado/procesado, importe exacto y moneda DOP.
+
+1. Registrar los eventos autenticados de en-route, llegada, inicio y finalización por el profesional asignado.
+2. Confirmar que el pago capturado figura como `held`, con referencia del proveedor, importe verificado y sin marca de reembolso/conciliación.
+3. Intentar confirmar desde otra cuenta de cliente: debe rechazarse.
+4. Confirmar desde la cuenta propietaria de la reserva.
+5. Consultar el historial del monedero y repetir el procesamiento del evento.
+
+**Resultado esperado:** Solo la confirmación de la cuenta cliente propietaria crea un abono, por el importe `pro_payout_dop` calculado en servidor. El reintento no duplica el asiento.
+
+### QA-WAL-06 — Pago falso, importe manipulado y cobro duplicado
+
+**Prioridad:** Crítica  
+**Precondición:** Reserva de QA y capacidad de generar intentos de pago simulados sin fondos reales.
+
+1. Intentar confirmar con proveedor desconocido o pago sin prueba de webhook/firma.
+2. Repetir con importe del proveedor distinto de `bookings.price_dop`.
+3. Repetir con moneda distinta de DOP.
+4. Marcar el intento con `refund_required_at` o `reconciliation_required_at`.
+5. Crear dos capturas válidas para la misma reserva.
+6. Intentar confirmar la reserva y forzar un refresh del monedero.
+
+**Resultado esperado:** Todos los casos anteriores fallan cerrados; no se crea saldo disponible. Si hay más de una captura válida, la reserva queda pendiente de conciliación y no genera abono automático.
+
+### QA-WAL-07 — Reembolso y reversión única
+
+**Prioridad:** Crítica  
+**Precondición:** Reserva de QA previamente abonada al monedero, sin retirar fondos reales.
+
+1. Cambiar el pago a estado reembolsado desde el flujo de backend de QA.
+2. Reprocesar el mismo evento de reembolso.
+3. Consultar el libro contable y el saldo neto.
+
+**Resultado esperado:** Se añade una sola reversión por el mismo importe del abono original. El asiento original permanece inmutable y el efecto neto del servicio queda a cero.
+
+### QA-WAL-08 — Inmutabilidad de eventos y privilegios mínimos
+
+**Prioridad:** Crítica  
+**Precondición:** Sesión de cliente y sesión de profesional en QA.
+
+1. Intentar insertar, modificar o borrar directamente eventos de estado.
+2. Intentar modificar o borrar movimientos del monedero.
+3. Intentar llamar a las funciones privadas de refresh/eligibilidad desde una sesión autenticada.
+4. Intentar modificar directamente los estados de la reserva y del pago.
+5. Repetir con un segundo profesional y comprobar que no puede consultar el monedero del primero.
+
+**Resultado esperado:** Las escrituras directas y las funciones internas están denegadas. Solo los RPC autorizados pueden avanzar reservas; el resumen financiero solo devuelve los datos del profesional autenticado.
