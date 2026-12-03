@@ -202,8 +202,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                           </View>
                         </MotionPressable>
                         <MotionPressable
-                          accessibilityRole="radio"
-                          accessibilityState={{ selected: false }}
+                          accessibilityRole="button"
                           onPress={() => router.push('/(auth)/pro-register')}
                           style={styles.roleOption}>
                           <View style={styles.roleIcon}>
