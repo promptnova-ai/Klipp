@@ -569,7 +569,7 @@ const styles = StyleSheet.create({
   pushActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
   pushButton: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16, borderRadius: 14 },
   pushButtonText: { color: KlippColors.white, fontSize: 12, fontWeight: '900' },
-  removePushButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 13, backgroundColor: '#F8FAFC' },
+  removePushButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 13, backgroundColor: KlippColors.surfaceMuted },
   removePushText: { color: KlippColors.muted, fontSize: 11, fontWeight: '800' },
   notice: { padding: 12, borderWidth: 1, borderColor: KlippColors.surfaceTeal, borderRadius: 13, backgroundColor: KlippColors.surfaceTeal, color: KlippColors.success, fontSize: 12, lineHeight: 18 },
   error: { padding: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 13, backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger, fontSize: 12, lineHeight: 18 },
