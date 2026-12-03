@@ -56,6 +56,98 @@ Deno.serve(async (req: Request) => {
     if (ownerError || permissionError) return response({ error: "Could not verify refund permissions" }, 403);
     if (owner !== true && refundPermission !== true) return response({ error: "Refund permission required" }, 403);
 
+    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const finalize = async (args: {
+      stripeRefundId: string | null;
+      transferReversalId: string | null;
+      failureCode: string | null;
+      failureMessage: string | null;
+      reversalPending: boolean;
+      status: string;
+    }) => {
+      const { error } = await admin.rpc("complete_stripe_refund", {
+        p_refund_id: refundRequestId,
+        p_stripe_refund_id: args.stripeRefundId,
+        p_transfer_reversal_id: args.transferReversalId,
+        p_failure_code: args.failureCode,
+        p_failure_message: args.failureMessage,
+        p_reversal_pending: args.reversalPending,
+        p_refund_status: args.status,
+      });
+      if (error) throw error;
+    };
+
+    const { data: existingRefund, error: existingRefundError } = await admin
+      .from("stripe_refund_requests")
+      .select("id, booking_id, payment_id, amount_minor, status, stripe_refund_id, transfer_reversal_pending, transfer_reversal_amount_minor")
+      .eq("id", refundRequestId)
+      .maybeSingle();
+    if (existingRefundError) throw existingRefundError;
+    if (!existingRefund) return response({ error: "Refund request not found" }, 404);
+
+    // Reconcile a succeeded customer refund whose professional transfer reversal is still pending.
+    if (existingRefund.status === "succeeded") {
+      if (!existingRefund.transfer_reversal_pending) {
+        return response({ success: true, status: "succeeded", idempotent: true, stripeRefundId: existingRefund.stripe_refund_id });
+      }
+      const { data: transfer, error: transferError } = await admin
+        .from("stripe_transfers")
+        .select("stripe_transfer_id")
+        .eq("booking_id", existingRefund.booking_id)
+        .maybeSingle();
+      if (transferError) throw transferError;
+      if (!transfer?.stripe_transfer_id || Number(existingRefund.transfer_reversal_amount_minor) <= 0) {
+        return response({ status: "processing", message: "The professional transfer reversal cannot be reconciled automatically yet." }, 202);
+      }
+      const reversalForm = new URLSearchParams();
+      reversalForm.set("amount", String(existingRefund.transfer_reversal_amount_minor));
+      reversalForm.set("metadata[klipp_refund_request_id]", refundRequestId);
+      try {
+        const reversalResponse = await stripePost(
+          `transfers/${encodeURIComponent(transfer.stripe_transfer_id)}/reversals`,
+          stripeKey,
+          reversalForm,
+          `klipp-support-transfer-reversal-${refundRequestId}`,
+        );
+        const reversalPayload = await reversalResponse.json();
+        if (reversalResponse.ok && typeof reversalPayload?.id === "string") {
+          await finalize({
+            stripeRefundId: existingRefund.stripe_refund_id,
+            transferReversalId: reversalPayload.id,
+            failureCode: null,
+            failureMessage: null,
+            reversalPending: false,
+            status: "succeeded",
+          });
+          return response({ success: true, status: "succeeded", stripeRefundId: existingRefund.stripe_refund_id, transferReversalId: reversalPayload.id });
+        }
+        const stripeError = reversalPayload?.error ?? {};
+        await finalize({
+          stripeRefundId: existingRefund.stripe_refund_id,
+          transferReversalId: null,
+          failureCode: typeof stripeError.code === "string" ? stripeError.code : "transfer_reversal_pending",
+          failureMessage: typeof stripeError.message === "string" ? stripeError.message : "The professional transfer reversal still needs reconciliation.",
+          reversalPending: true,
+          status: "succeeded",
+        });
+        return response({ status: "processing", transferReversalPending: true }, 202);
+      } catch {
+        await finalize({
+          stripeRefundId: existingRefund.stripe_refund_id,
+          transferReversalId: null,
+          failureCode: "transfer_reversal_network_error",
+          failureMessage: "The professional transfer reversal response is unknown; retry this same refund request to reconcile it.",
+          reversalPending: true,
+          status: "succeeded",
+        });
+        return response({ status: "processing", transferReversalPending: true }, 202);
+      }
+    }
+
+    if (["failed", "rejected"].includes(existingRefund.status)) {
+      return response({ error: "This refund request is closed. Review the Stripe response before creating a new request.", status: existingRefund.status }, 409);
+    }
+
     // Locks the request/payment and computes any proportional transfer reversal.
     const { data: rows, error: prepareError } = await userClient.rpc("prepare_stripe_refund", {
       p_refund_request_id: refundRequestId,
@@ -70,27 +162,6 @@ Deno.serve(async (req: Request) => {
     }
     const amountMinor = Number(prepared.amount_minor);
     if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) return response({ error: "Invalid refund amount." }, 409);
-
-    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const finalize = async (args: {
-      stripeRefundId: string | null;
-      transferReversalId: string | null;
-      failureCode: string | null;
-      failureMessage: string | null;
-      reversalPending: boolean;
-      status: string;
-    }) => {
-      const { error } = await admin.rpc("complete_stripe_refund", {
-        p_refund_id: prepared.refund_id,
-        p_stripe_refund_id: args.stripeRefundId,
-        p_transfer_reversal_id: args.transferReversalId,
-        p_failure_code: args.failureCode,
-        p_failure_message: args.failureMessage,
-        p_reversal_pending: args.reversalPending,
-        p_refund_status: args.status,
-      });
-      if (error) throw error;
-    };
 
     const form = new URLSearchParams();
     form.set("payment_intent", prepared.payment_intent_id);
