@@ -6,7 +6,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { KlippColors } from '@/lib/brand';
-import { KlippBottomSheet, KlippConfirmDialog, KlippTextField, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
+import { EmptyState, KlippBottomSheet, KlippConfirmDialog, KlippSwitchRow, KlippTextField, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
 import { getProLocationTaskError, updateActiveProTrackingBookings } from '@/lib/pro-location-task';
@@ -391,24 +391,23 @@ export function ProAgendaScreen() {
       />
       <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor={KlippColors.blueDark} />}>
       <BrandScreenHeader role="pro" eyebrow="ESPACIO PROFESIONAL" title="Mi agenda" subtitle="Servicios confirmados y en curso." />
-      <View style={styles.presenceCard}>
-        <View style={styles.presenceCopy}>
-          <View style={styles.presenceStatusRow}>
-            <View style={[styles.presenceDot, isOnline ? styles.presenceDotOnline : styles.presenceDotOffline]} />
-            <Text style={styles.presenceTitle}>{isOnline ? 'ONLINE · Estás disponible' : 'OFFLINE · No recibirás solicitudes'}</Text>
-          </View>
-          <Text style={styles.body}>{isOnline ? 'Klipp puede enviarte solicitudes inmediatas mientras tu ubicación siga activa. Si dejas vencer una solicitud sin responder, pasarás automáticamente a OFFLINE.' : 'Conéctate cuando quieras recibir solicitudes inmediatas. Tus reservas programadas no cambian.'}</Text>
+      <SurfaceCard style={styles.presenceCard}>
+        <View style={styles.presenceStatusRow}>
+          <StatusPill label={isOnline ? 'ONLINE' : 'OFFLINE'} tone={isOnline ? 'success' : 'neutral'} />
+          <Text style={styles.presenceTitle}>{isOnline ? 'Estás disponible' : 'No recibirás solicitudes'}</Text>
         </View>
-        <Pressable accessibilityRole="switch" accessibilityState={{ checked: isOnline }} disabled={presenceBusy} onPress={() => void togglePresence()} style={[styles.presenceButton, isOnline && styles.presenceButtonOnline, presenceBusy && styles.disabled]}>
-          <Text style={styles.presenceButtonText}>{presenceBusy ? 'Actualizando…' : isOnline ? 'Desconectarme' : 'Conectarme'}</Text>
-        </Pressable>
-      </View>
+        <KlippSwitchRow
+          title="Recibir solicitudes inmediatas"
+          description={isOnline ? 'Klipp puede enviarte solicitudes mientras tu ubicación esté activa. Si dejas vencer una solicitud, pasarás automáticamente a OFFLINE.' : 'Conéctate cuando quieras recibir solicitudes inmediatas. Tus reservas programadas no cambian.'}
+          value={isOnline}
+          disabled={presenceBusy}
+          accentColor={KlippColors.tealDark}
+          onValueChange={() => void togglePresence()}
+        />
+      </SurfaceCard>
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {!error && bookings.length === 0 && (
-        <View style={styles.empty}>
-          <Text style={styles.cardTitle}>No tienes servicios próximos</Text>
-          <Text style={styles.body}>Las reservas aceptadas aparecerán aquí.</Text>
-        </View>
+        <EmptyState title="No tienes servicios próximos" description="Las reservas aceptadas aparecerán aquí." />
       )}
       {bookings.map((booking) => {
         const step = nextStep[booking.status];
@@ -429,15 +428,13 @@ export function ProAgendaScreen() {
             {booking.status === 'en_route' && <Text style={styles.locationNotice}>Compartiendo ubicación en vivo con el cliente.</Text>}
             {booking.status === 'en_route' && (
               <>
-                <Pressable accessibilityRole="button" onPress={() => void toggleChat(booking.id)} style={({ pressed }) => [styles.chatButton, pressed && styles.disabled]}>
-                  <Text style={styles.chatButtonText}>{chatBookingId === booking.id ? 'Cerrar chat con cliente' : 'Mensaje del cliente'}</Text>
-                </Pressable>
+                <PrimaryButton title={chatBookingId === booking.id ? 'Cerrar chat con cliente' : 'Mensaje del cliente'} variant="secondary" accentColor={KlippColors.tealDark} onPress={() => void toggleChat(booking.id)} />
 
               </>
             )}
             {booking.status === 'awaiting_payment' && <Text style={styles.paymentNotice}>Pendiente de pago del cliente. No te desplaces ni inicies el servicio hasta que Klipp confirme la reserva.</Text>}
             <Text style={styles.payout}>{booking.status === 'awaiting_payment' ? 'Pago estimado al profesional:' : 'Pago al profesional:'} {formatDop(booking.pro_payout_dop)}</Text>
-            {step && <Pressable accessibilityRole="button" disabled={busyId === booking.id || reassignmentLockedIds.includes(booking.id)} onPress={() => void advance(booking)} style={[styles.button, busyId === booking.id && styles.disabled]}><Text style={styles.buttonText}>{busyId === booking.id ? 'Actualizando...' : step.label}</Text></Pressable>}
+            {step && <PrimaryButton title={busyId === booking.id ? 'Actualizando…' : step.label} loading={busyId === booking.id} disabled={busyId === booking.id || reassignmentLockedIds.includes(booking.id)} accentColor={KlippColors.tealDark} onPress={() => void advance(booking)} />}
           </SurfaceCard>
         );
       })}
