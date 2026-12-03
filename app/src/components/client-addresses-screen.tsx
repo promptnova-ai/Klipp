@@ -16,6 +16,7 @@ type AddressCoordinate = { latitude: number; longitude: number };
 
 export function ClientAddressesScreen() {
   const { session } = useAuth();
+  const userId = session?.user.id;
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [coordinate, setCoordinate] = useState<AddressCoordinate | null>(null);
   const [label, setLabel] = useState('');
@@ -28,14 +29,14 @@ export function ClientAddressesScreen() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const loadAddresses = useCallback(async () => {
-    if (!session?.user.id) {
+    if (!userId) {
       setAddresses([]);
       setLoading(false);
       return;
     }
     setError(null);
     try {
-      const { data, error: addressError } = await supabase.from('addresses').select('id, client_id, label, street, references_text, location, created_at').eq('client_id', session.user.id).order('created_at', { ascending: false });
+      const { data, error: addressError } = await supabase.from('addresses').select('id, client_id, label, street, references_text, location, created_at').eq('client_id', userId).order('created_at', { ascending: false });
       if (addressError) setError(addressError.message);
       else setAddresses((data ?? []) as SavedAddress[]);
     } catch (cause) {
@@ -43,7 +44,7 @@ export function ClientAddressesScreen() {
     } finally {
       setLoading(false);
     }
-  }, [session?.user.id]);
+  }, [userId]);
 
   useFocusEffect(useCallback(() => { void loadAddresses(); }, [loadAddresses]));
 
@@ -90,7 +91,7 @@ export function ClientAddressesScreen() {
   }
 
   async function saveAddress() {
-    if (!session?.user.id || !coordinate) {
+    if (!userId || !coordinate) {
       setError('Comparte tu ubicación o ajusta el pin en el mapa.');
       return;
     }
@@ -119,7 +120,7 @@ export function ClientAddressesScreen() {
       }
       const labelValue = label.trim();
       const { error: labelError } = labelValue
-        ? await supabase.from('addresses').update({ label: labelValue }).eq('id', addressId).eq('client_id', session.user.id)
+        ? await supabase.from('addresses').update({ label: labelValue }).eq('id', addressId).eq('client_id', userId)
         : { error: null };
       setLabel('');
       setReferences('');
