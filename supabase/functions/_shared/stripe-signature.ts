@@ -35,9 +35,11 @@ export async function verifyStripeSignature(
   } catch {
     return false;
   }
+  const keyMaterial = new ArrayBuffer(secretBytes.byteLength);
+  new Uint8Array(keyMaterial).set(secretBytes);
   const key = await crypto.subtle.importKey(
     "raw",
-    secretBytes,
+    keyMaterial,
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
