@@ -336,7 +336,7 @@ returns jsonb
 language sql
 security invoker
 set search_path = ''
-as $ select private.get_my_pro_wallet(); $;
+as $wallet_read$ select private.get_my_pro_wallet(); $wallet_read$;
 revoke all on function public.get_my_pro_wallet() from public, anon;
 grant execute on function public.get_my_pro_wallet() to authenticated;
 
@@ -443,7 +443,7 @@ returns uuid
 language sql
 security invoker
 set search_path = ''
-as $ select private.request_pro_wallet_withdrawal(p_amount_dop, p_idempotency_key); $;
+as $wallet_request$ select private.request_pro_wallet_withdrawal(p_amount_dop, p_idempotency_key); $wallet_request$;
 revoke all on function public.request_pro_wallet_withdrawal(numeric, text) from public, anon;
 grant execute on function public.request_pro_wallet_withdrawal(numeric, text) to authenticated;
 
