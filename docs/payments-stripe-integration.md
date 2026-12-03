@@ -54,3 +54,11 @@ Do not create Dominican connected accounts or move funds cross-border until Stri
 
 ## Current implementation boundary
 The branch contains the Stripe Checkout client flow, Edge Functions, signature tests and a production-compatible database migration. It is not deployed to production and no live Stripe keys, webhook secrets or payments were used. The migration must be reviewed and applied to QA first; production stays unchanged until acceptance.
+
+
+## Funds custody and payout warning
+The database payment status `held` is Klipp's internal accounting state only. It is **not Stripe escrow**, does not ring-fence funds, and does not prevent Stripe from settling the platform balance under its normal schedule. This checkout flow captures the customer payment to the Spanish platform account. It does not split or transfer the professional share.
+
+Stripe's current self-serve Connect cross-border payout documentation allows platform countries in the US, UK, EEA, Canada or Switzerland to pay connected accounts in those same regions. Dominican Republic is outside those regions, so Spain-to-Dominican-Republic Connect payouts are not a self-serve supported route. Stripe says to contact Sales for alternatives. Its Spanish Global Payouts page currently says the product is not available in Spain. The payout route is therefore a launch blocker unless Stripe Sales approves an alternative or Klipp adopts a separate compliant local payout partner.
+
+The production migration and webhook also require `booking_requests.status = 'accepted'` and `bookings.accepted_at IS NOT NULL`; a legacy booking row marked `awaiting_payment` without an accepted professional cannot be charged.
