@@ -2,21 +2,19 @@ import { Link, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/components/auth-provider';
-import { ScreenEntrance } from '@/components/ui-primitives';
+import { KlippTextField, PrimaryButton, ScreenEntrance } from '@/components/ui-primitives';
 import { KlippMark } from '@/components/klipp-mark';
 import { KlippColors } from '@/lib/brand';
 import type { ExtractRole } from '@/lib/types';
@@ -118,6 +116,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<ExtractRole>('client');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -176,18 +175,14 @@ export function AuthScreen({ mode }: AuthScreenProps) {
 
                 {isRegister && (
                   <>
-                    <View style={styles.field}>
-                      <Text style={styles.label}>Nombre completo</Text>
-                      <TextInput
-                        autoComplete="name"
-                        autoCapitalize="words"
-                        onChangeText={setFullName}
-                        placeholder="Tu nombre y apellido"
-                        placeholderTextColor={KlippColors.muted}
-                        style={styles.input}
-                        value={fullName}
-                      />
-                    </View>
+                    <KlippTextField
+                      label="Nombre completo"
+                      autoComplete="name"
+                      autoCapitalize="words"
+                      onChangeText={setFullName}
+                      placeholder="Tu nombre y apellido"
+                      value={fullName}
+                    />
                     <View style={styles.field}>
                       <Text style={styles.label}>¿Cómo usarás Klipp?</Text>
                       <View style={styles.roleOptions}>
@@ -226,51 +221,49 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   </>
                 )}
 
-                <View style={styles.field}>
-                  <Text style={styles.label}>Correo electrónico</Text>
-                  <TextInput
-                    autoCapitalize="none"
-                    autoComplete="email"
-                    autoCorrect={false}
-                    keyboardType="email-address"
-                    onChangeText={setEmail}
-                    placeholder="nombre@correo.com"
-                    placeholderTextColor={KlippColors.muted}
-                    style={styles.input}
-                    value={email}
-                  />
-                </View>
-                <View style={styles.field}>
-                  <Text style={styles.label}>Contraseña</Text>
-                  <TextInput
-                    autoComplete={isRegister ? 'new-password' : 'current-password'}
-                    onChangeText={setPassword}
-                    placeholder={isRegister ? 'Mínimo 6 caracteres' : 'Tu contraseña'}
-                    placeholderTextColor={KlippColors.muted}
-                    secureTextEntry
-                    style={styles.input}
-                    value={password}
-                  />
-                </View>
+                <KlippTextField
+                  label="Correo electrónico"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  autoCorrect={false}
+                  keyboardType="email-address"
+                  onChangeText={setEmail}
+                  placeholder="nombre@correo.com"
+                  value={email}
+                />
+                <KlippTextField
+                  label="Contraseña"
+                  autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  onChangeText={setPassword}
+                  placeholder={isRegister ? 'Mínimo 6 caracteres' : 'Tu contraseña'}
+                  secureTextEntry={!showPassword}
+                  value={password}
+                  trailing={(
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      onPress={() => setShowPassword((current) => !current)}
+                      style={{ padding: 8 }}>
+                      <SymbolView
+                        name={{ ios: showPassword ? 'eye.slash' : 'eye', android: showPassword ? 'visibility_off' : 'visibility', web: showPassword ? 'visibility_off' : 'visibility' }}
+                        tintColor={KlippColors.muted}
+                        size={18}
+                      />
+                    </Pressable>
+                  )}
+                />
 
                 {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
                 {authError && <Text accessibilityRole="alert" style={styles.error}>{authError}</Text>}
                 {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
 
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={busy || !email.trim() || !password}
+                <PrimaryButton
+                  title={isRegister ? 'Crear cuenta' : 'Entrar'}
+                  loading={busy}
+                  disabled={busy || !email.trim() || !password || (isRegister && !fullName.trim())}
                   onPress={() => void handleSubmit()}
-                  style={({ pressed }) => [
-                    styles.submit,
-                    (busy || !email.trim() || !password) && styles.submitDisabled,
-                    pressed && !busy && styles.submitPressed,
-                  ]}>
-                  {busy
-                    ? <ActivityIndicator color={KlippColors.white} />
-                    : <Text style={styles.submitText}>{isRegister ? 'Crear cuenta' : 'Entrar'}</Text>}
-                  {!busy && <SymbolView name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }} tintColor={KlippColors.white} size={17} />}
-                </Pressable>
+                  style={{ width: '100%', marginTop: 5 }}
+                />
 
                 <View style={styles.switchRow}>
                   <Text style={styles.switchText}>{isRegister ? '¿Ya tienes cuenta?' : '¿Aún no tienes cuenta?'}</Text>
