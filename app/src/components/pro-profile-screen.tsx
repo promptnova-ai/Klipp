@@ -193,7 +193,7 @@ export function ProProfileScreen() {
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, session?.user.user_metadata?.pro_onboarding]);
 
   useEffect(() => {
     void Promise.resolve().then(loadProfile);
@@ -534,7 +534,7 @@ export function ProProfileScreen() {
       service_area_longitude: coverageCenter?.longitude ?? null,
       service_area_radius_m: coverageCenter ? coverageRadiusKm * 1000 : null,
     });
-    } catch (cause) {
+    } catch {
       setError('No pudimos terminar de guardar todos los cambios. Revisa de nuevo el perfil antes de repetir la operación.');
     } finally {
       setSaving(false);
