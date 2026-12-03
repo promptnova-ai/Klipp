@@ -82,13 +82,17 @@ export function ProAgendaScreen() {
     if (!userId) return;
     let active = true;
     const refreshPresence = async () => {
-      const { data, error: presenceError } = await supabase.from('pro_presence')
-        .select('is_online, last_seen_at')
-        .eq('pro_id', userId)
-        .maybeSingle();
-      if (!active) return;
-      if (presenceError) setError(presenceError.message);
-      else setIsOnline(Boolean(data?.is_online && data.last_seen_at && Date.now() - new Date(data.last_seen_at).getTime() < 90000));
+      try {
+        const { data, error: presenceError } = await supabase.from('pro_presence')
+          .select('is_online, last_seen_at')
+          .eq('pro_id', userId)
+          .maybeSingle();
+        if (!active) return;
+        if (presenceError) setError(presenceError.message);
+        else setIsOnline(Boolean(data?.is_online && data.last_seen_at && Date.now() - new Date(data.last_seen_at).getTime() < 90000));
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : 'No pudimos comprobar tu disponibilidad.');
+      }
     };
     void refreshPresence();
     const channel = supabase.channel(`pro-presence-status:${userId}`)
@@ -296,11 +300,15 @@ export function ProAgendaScreen() {
           distanceInterval: 25,
           timeInterval: 15000,
         }, async ({ coords }) => {
-          const { error: heartbeatError } = await supabase.rpc('heartbeat_pro_presence', {
-            p_latitude: coords.latitude,
-            p_longitude: coords.longitude,
-          });
-          if (heartbeatError && active) setError(heartbeatError.message);
+          try {
+            const { error: heartbeatError } = await supabase.rpc('heartbeat_pro_presence', {
+              p_latitude: coords.latitude,
+              p_longitude: coords.longitude,
+            });
+            if (heartbeatError && active) setError(heartbeatError.message);
+          } catch (cause) {
+            if (active) setError(cause instanceof Error ? cause.message : 'No pudimos mantener tu disponibilidad activa.');
+          }
         });
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'No pudimos mantener tu conexión activa.');
