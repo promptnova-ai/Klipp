@@ -306,42 +306,47 @@ export function NotificationsScreen() {
     if (openingId) return;
     setOpeningId(item.id);
     setError(null);
-    if (!item.read_at && userId) {
-      const timestamp = new Date().toISOString();
-      const previous = items;
-      setItems((current) => current.map((row) => row.id === item.id ? { ...row, read_at: timestamp } : row));
-      try {
-        const { error: updateError } = await supabase
-          .from('notifications')
-          .update({ read_at: timestamp })
-          .eq('id', item.id)
-          .eq('user_id', userId);
-        if (updateError) {
+    try {
+      if (!item.read_at && userId) {
+        const timestamp = new Date().toISOString();
+        const previous = items;
+        setItems((current) => current.map((row) => row.id === item.id ? { ...row, read_at: timestamp } : row));
+        try {
+          const { error: updateError } = await supabase
+            .from('notifications')
+            .update({ read_at: timestamp })
+            .eq('id', item.id)
+            .eq('user_id', userId);
+          if (updateError) {
+            setItems(previous);
+            setError(updateError.message);
+          }
+        } catch (cause) {
           setItems(previous);
-          setError(updateError.message);
+          setError(cause instanceof Error ? cause.message : 'No pudimos marcar el aviso como leído.');
         }
-      } catch (cause) {
-        setItems(previous);
-        setError(cause instanceof Error ? cause.message : 'No pudimos marcar el aviso como leído.');
       }
-    }
 
-    if (isPro) {
-      if (item.type === 'booking_request' || item.type === 'booking_reassignment_request') {
-        router.push('/(pro)');
+      if (isPro) {
+        if (item.type === 'booking_request' || item.type === 'booking_reassignment_request') {
+          router.push('/(pro)');
+        } else if (item.booking_id) {
+          router.push({ pathname: '/(pro)/agenda', params: { bookingId: item.booking_id } });
+        } else {
+          router.push('/(pro)/agenda');
+        }
+      } else if (item.type === 'chat_message' && item.booking_id) {
+        router.push({ pathname: '/(client)/bookings', params: { bookingId: item.booking_id } });
       } else if (item.booking_id) {
-        router.push({ pathname: '/(pro)/agenda', params: { bookingId: item.booking_id } });
+        router.push({ pathname: '/(client)/tracking', params: { bookingId: item.booking_id } });
       } else {
-        router.push('/(pro)/agenda');
+        router.push('/(client)/bookings');
       }
-    } else if (item.type === 'chat_message' && item.booking_id) {
-      router.push({ pathname: '/(client)/bookings', params: { bookingId: item.booking_id } });
-    } else if (item.booking_id) {
-      router.push({ pathname: '/(client)/tracking', params: { bookingId: item.booking_id } });
-    } else {
-      router.push('/(client)/bookings');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos abrir esta notificación.');
+    } finally {
+      setOpeningId(null);
     }
-    setOpeningId(null);
   }
 
   const pushStatusText = pushStatus === 'checking'
