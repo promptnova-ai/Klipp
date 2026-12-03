@@ -11,7 +11,7 @@ is currently available.
 1. The professional can move the booking through the authenticated state machine. Completion is rejected until at least three minutes have elapsed since the authenticated service-start event.
 2. The booking must have an accepted professional assignment, authenticated PRO events for en-route, arrival, start and completion, and matching timestamps in the immutable status history.
 3. The client alone can confirm a completed service. Confirmation is rejected unless a captured payment is verified by its provider adapter, its amount and DOP currency exactly match the booking, and no refund/reconciliation hold exists.
-4. Stripe reports a successful capture as `payments.status = 'held'` in the current Checkout flow. AZUL must set the equivalent verified-capture evidence. The wallet does not require the payment enum to become `released`; `held` is an internal captured-payment state, not escrow.
+4. Stripe reports a successful capture as `payments.status = 'held'` in the current Checkout flow. AZUL must persist the verified merchant order number, RRN, response code, HMAC verification timestamp, captured amount and DOP currency. The wallet does not require the payment enum to become `released`; `held` is an internal captured-payment state, not escrow.
 5. Only after the client's confirmation event is recorded does the database trigger post one `earning_credit` for `bookings.pro_payout_dop`. A unique index allows at most one earning per booking, regardless of payment retries.
 6. A payment refund creates a compensating `refund_reversal`; ledger rows are never edited or deleted.
 7. The app reads available balance, pending amount, lifetime net earnings, daily earnings and recent transactions through `get_my_pro_wallet()`.
