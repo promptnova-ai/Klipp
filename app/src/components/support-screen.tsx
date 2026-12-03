@@ -21,16 +21,16 @@ type Conversation = {
   category: string;
   status: string;
   booking_id: string | null;
-  needs_human: boolean;
-  assigned_to: string | null;
+  handoff_requested: boolean;
+  assigned_admin_id: string | null;
   last_message_at: string;
 };
 type BookingReference = { id: string; status: string; scheduled_start: string; price_dop: number; created_at: string };
 type SupportMessage = {
   id: string;
   sender_id: string | null;
-  sender_type: 'user' | 'staff' | 'assistant' | 'system';
-  body: string;
+  sender_type: 'client' | 'pro' | 'admin' | 'assistant' | 'system';
+  content: string;
   is_internal: boolean;
   created_at: string;
 };
@@ -45,11 +45,8 @@ const topics: Topic[] = [
 
 function statusLabel(status: string) {
   switch (status) {
-    case 'waiting_staff': return 'Esperando al equipo';
-    case 'assigned': return 'Atención personal';
-    case 'waiting_user': return 'Esperando tu respuesta';
+    case 'in_review': return 'Atención del equipo';
     case 'resolved': return 'Consulta resuelta';
-    case 'closed': return 'Consulta cerrada';
     default: return 'Asistente de Klipp';
   }
 }
@@ -82,7 +79,7 @@ export function SupportScreen() {
     const [{ data, error: loadError }, { data: bookingRows, error: bookingsError }] = await Promise.all([
       supabase
         .from('support_conversations')
-        .select('id, subject, category, status, booking_id, needs_human, assigned_to, last_message_at')
+        .select('id, subject, category, status, booking_id, handoff_requested, assigned_admin_id, last_message_at')
         .eq('requester_id', userId)
         .neq('status', 'closed')
         .order('last_message_at', { ascending: false })
@@ -102,7 +99,7 @@ export function SupportScreen() {
     if (data) {
       const { data: rows, error: messageError } = await supabase
         .from('support_messages')
-        .select('id, sender_id, sender_type, body, is_internal, created_at')
+        .select('id, sender_id, sender_type, content, is_internal, created_at')
         .eq('conversation_id', data.id)
         .eq('is_internal', false)
         .order('created_at', { ascending: true })
@@ -172,11 +169,19 @@ export function SupportScreen() {
     try {
       let activeConversation = conversation;
       if (!activeConversation) {
+        const category = /pago|cargo|tarjeta|reembolso|devoluci[oó]n|cobro/i.test(body)
+          ? 'payment'
+          : /profesional|pro\b|perfil pro|disponibilidad/i.test(body)
+            ? 'professional'
+            : /seguridad|acoso|amenaza|agresi[oó]n|accidente/i.test(body)
+              ? 'safety'
+              : /reserva|servicio|fecha|hora|seguimiento/i.test(body)
+                ? 'booking'
+                : 'other';
         const { data: createdId, error: createError } = await supabase.rpc('support_create_conversation', {
-          p_subject: body.slice(0, 120),
-          p_category: 'general',
+          p_subject: `Consulta: ${body.slice(0, 150)}`,
+          p_category: category,
           p_booking_id: selectedBookingId,
-          p_initial_message: null,
         });
         if (createError) throw createError;
         if (typeof createdId !== 'string') throw new Error('No pudimos abrir la consulta.');
@@ -186,33 +191,24 @@ export function SupportScreen() {
           category: 'general',
           status: 'bot_active',
           booking_id: selectedBookingId,
-          needs_human: false,
-          assigned_to: null,
+          handoff_requested: false,
+          assigned_admin_id: null,
           last_message_at: new Date().toISOString(),
         };
         setConversation(activeConversation);
       }
 
-      const { error: sendError } = await supabase.rpc('support_send_message', {
-        p_conversation_id: activeConversation.id,
-        p_body: body,
-        p_is_internal: false,
+      const { data: answer, error: assistantError } = await supabase.functions.invoke('support-chat', {
+        body: { conversationId: activeConversation.id, message: body },
       });
-      if (sendError) throw sendError;
-
-      if (['bot_active', 'resolved'].includes(activeConversation.status) && !activeConversation.needs_human) {
-        const { data: answer, error: assistantError } = await supabase.functions.invoke('support-assistant', {
-          body: { conversationId: activeConversation.id },
-        });
-        if (assistantError) {
-          setNotice('Tu mensaje quedó guardado. El asistente no está disponible ahora; puedes solicitar atención humana.');
-        } else if (answer?.escalated) {
-          setNotice('Hemos pasado tu consulta al equipo de Klipp.');
-        } else if (answer?.reply) {
-          setNotice(answer.mode === 'ai' ? 'Asistente IA' : 'Centro de ayuda');
-        }
-      } else {
-        setNotice('Tu mensaje se ha enviado al equipo de Klipp.');
+      if (assistantError) {
+        setNotice('El mensaje no ha podido procesarse ahora. Puedes volver a intentarlo o solicitar atención humana.');
+        throw assistantError;
+      }
+      if (answer?.handoffRequested) {
+        setNotice('Hemos pasado tu consulta al equipo de Klipp.');
+      } else if (answer?.answer) {
+        setNotice('Asistente de Klipp');
       }
       await loadConversation();
     } catch (cause) {
@@ -326,8 +322,8 @@ export function SupportScreen() {
             </View>
           ) : null}
           renderItem={({ item }) => {
-            const mine = item.sender_type === 'user';
-            const staff = item.sender_type === 'staff';
+            const mine = item.sender_id === userId && (item.sender_type === 'client' || item.sender_type === 'pro');
+            const staff = item.sender_type === 'admin';
             return (
               <View style={[styles.messageRow, mine ? styles.messageRowMine : styles.messageRowOther]}>
                 <View style={[
@@ -338,7 +334,7 @@ export function SupportScreen() {
                   {!mine && item.sender_type !== 'system' && (
                     <Text style={styles.messageSender}>{staff ? 'Equipo de Klipp' : 'Asistente de Klipp'}</Text>
                   )}
-                  <Text style={[styles.messageBody, mine && styles.userMessageBody]}>{item.body}</Text>
+                  <Text style={[styles.messageBody, mine && styles.userMessageBody]}>{item.content}</Text>
                   <Text style={[styles.messageTime, mine && styles.userMessageTime]}>{timeLabel(item.created_at)}</Text>
                 </View>
               </View>
@@ -352,7 +348,7 @@ export function SupportScreen() {
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
 
-      {conversation && !['waiting_staff', 'assigned', 'waiting_user', 'closed'].includes(conversation.status) && (
+      {conversation && !conversation.handoff_requested && conversation.status !== 'resolved' && (
         <Pressable style={styles.humanLink} onPress={() => void requestHuman()} disabled={escalating}>
           <Text style={[styles.humanLinkText, { color: theme.accentStrong }]}>{escalating ? 'Solicitando…' : 'Prefiero hablar con una persona'}</Text>
         </Pressable>
