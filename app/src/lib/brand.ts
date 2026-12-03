@@ -48,7 +48,7 @@ export const KlippColors = {
   canvas: '#F7F5F0',
   input: '#F1EFE9',
   hint: '#72778A',
-  surfaceTeal: '#FFF0EC',
+  surfaceTeal: '#E8F7EE',
   surfaceViolet: '#E9EDFF',
   surfaceAmber: '#FFF4DB',
   surfaceRose: '#FEECEB',
