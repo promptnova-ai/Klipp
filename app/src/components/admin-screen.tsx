@@ -94,7 +94,7 @@ export function AdminScreen() {
   const [serviceDrafts, setServiceDrafts] = useState<Record<number, ServiceDraft>>({});
   const [tierDrafts, setTierDrafts] = useState<Record<number, TierDraft>>({});
   const [categoryDrafts, setCategoryDrafts] = useState<Record<number, CategoryDraft>>({});
-  const [commissionPct, setCommissionPct] = useState('20');
+  const [commissionPct, setCommissionPct] = useState('7');
   const [requestExpiryMinutes, setRequestExpiryMinutes] = useState('120');
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
