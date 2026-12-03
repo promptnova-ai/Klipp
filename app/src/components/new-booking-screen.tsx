@@ -9,6 +9,7 @@ import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { LocationPicker } from '@/components/location-picker';
 import { KlippColors } from '@/lib/brand';
+import { serviceArt } from '@/lib/service-art';
 import { KlippAccordion, KlippChip, KlippChoiceCard, KlippTextField, MotionPressable, PrimaryButton, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatDop } from '@/lib/format';
@@ -729,7 +730,29 @@ export function NewBookingScreen() {
       {services.length === 0 && <Text style={styles.empty}>No hay servicios disponibles ahora mismo.</Text>}
 
       <Section title="1. Servicio">
-        {services.map((service) => <Choice key={service.id} selected={selectedServiceId === service.id} label={service.name} onPress={() => { resetAppointmentSelection(); setSelectedServiceId(service.id); setSelectedTierId(null); setSelectedOfferId(null); }} />)}
+        <View style={styles.serviceChoiceGrid}>
+          {services.map((service) => {
+            const selected = selectedServiceId === service.id;
+            return (
+              <MotionPressable
+                key={service.id}
+                accessibilityRole="radio"
+                accessibilityLabel={service.name}
+                accessibilityState={{ selected }}
+                onPress={() => { resetAppointmentSelection(); setSelectedServiceId(service.id); setSelectedTierId(null); setSelectedOfferId(null); }}
+                style={[styles.serviceChoice, selected && styles.serviceChoiceSelected]}>
+                <Image cachePolicy="memory-disk" source={serviceArt(service.code)} contentFit="cover" transition={240} style={styles.serviceChoiceArt} />
+                <View style={styles.serviceChoiceCopy}>
+                  <Text style={styles.serviceChoiceTitle}>{service.name}</Text>
+                  <Text style={styles.serviceChoiceHint}>Ver modalidades y profesionales</Text>
+                </View>
+                <View style={[styles.serviceChoiceIndicator, selected && styles.serviceChoiceIndicatorSelected]}>
+                  {selected ? <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor={KlippColors.white} size={14} /> : null}
+                </View>
+              </MotionPressable>
+            );
+          })}
+        </View>
       </Section>
       {selectedServiceId !== null && (
         <Section title="Equipamiento del servicio">
@@ -974,6 +997,16 @@ function ModeOption({ label, selected, onPress }: { label: string; selected: boo
 }
 
 const styles = StyleSheet.create({
+  serviceChoiceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  serviceChoice: { width: '100%', minHeight: 92, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 18, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white },
+  serviceChoiceSelected: { borderColor: KlippColors.cobalt, backgroundColor: KlippColors.surfaceBlue },
+  serviceChoiceArt: { width: 72, height: 72, borderRadius: 13, backgroundColor: KlippColors.surfaceMuted },
+  serviceChoiceCopy: { flex: 1, minWidth: 0, gap: 4 },
+  serviceChoiceTitle: { color: KlippColors.ink, fontSize: 14, fontWeight: '900' },
+  serviceChoiceHint: { color: KlippColors.muted, fontSize: 11, lineHeight: 16 },
+  serviceChoiceIndicator: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: KlippColors.border, alignItems: 'center', justifyContent: 'center' },
+  serviceChoiceIndicatorSelected: { backgroundColor: KlippColors.cobalt, borderColor: KlippColors.cobalt },
+
   equipmentNotice: { color: KlippColors.slate, fontSize: 13, lineHeight: 19, padding: 12, borderRadius: 10, backgroundColor: KlippColors.surfaceBlue, borderWidth: 1, borderColor: KlippColors.border },
   equipmentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 3 },
   equipmentBullet: { color: KlippColors.tealDark, fontSize: 14, fontWeight: '800' },
