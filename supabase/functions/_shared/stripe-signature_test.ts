@@ -1,12 +1,12 @@
 import { verifyStripeSignature } from "./stripe-signature.ts";
 
 Deno.test("accepts a valid Stripe signature", async () => {
-  const secret = "whsec_test_secret";
+  const secret = "whsec_dGVzdF9zZWNyZXQ=";
   const body = JSON.stringify({ id: "evt_test", type: "payment_intent.succeeded" });
   const timestamp = 1_800_000_000;
   const key = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(secret),
+    new Uint8Array([116, 101, 115, 116, 95, 115, 101, 99, 114, 101, 116]),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
@@ -22,7 +22,7 @@ Deno.test("accepts a valid Stripe signature", async () => {
 });
 
 Deno.test("rejects a stale Stripe signature", async () => {
-  const valid = await verifyStripeSignature("{}", "t=1,v1=deadbeef", "whsec_test_secret", 10_000);
+  const valid = await verifyStripeSignature("{}", "t=1,v1=deadbeef", "whsec_dGVzdF9zZWNyZXQ=", 10_000);
   if (valid) throw new Error("Expected stale signature to be rejected");
 });
 
