@@ -113,7 +113,6 @@ export function SupportScreen() {
 
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
     void loadConversation()
       .catch((cause) => {
         if (mounted) setError(cause instanceof Error ? cause.message : 'No pudimos cargar el Centro de ayuda.');
@@ -320,7 +319,7 @@ export function SupportScreen() {
                 ))}
               </View>
             </View>
-          ) : null}
+          ) : undefined}
           renderItem={({ item }) => {
             const mine = item.sender_id === userId && (item.sender_type === 'client' || item.sender_type === 'pro');
             const staff = item.sender_type === 'admin';
@@ -340,7 +339,7 @@ export function SupportScreen() {
               </View>
             );
           }}
-          ListEmptyComponent={conversation ? <Text style={styles.empty}>Escribe tu consulta para empezar.</Text> : null}
+          ListEmptyComponent={conversation ? <Text style={styles.empty}>Escribe tu consulta para empezar.</Text> : undefined}
           keyboardShouldPersistTaps="handled"
         />
       )}
