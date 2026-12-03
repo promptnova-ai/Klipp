@@ -211,7 +211,7 @@ export function ProRequestsScreen() {
                   <Text style={styles.customerName}>{activeRequest.client_name || 'Cliente Klipp'}</Text>
                   <Text style={styles.detailMuted}>Solicitud nueva · Cliente Klipp</Text>
                 </View>
-              </View>
+              </SurfaceCard>
 
               <View style={styles.offerDetailsCard}>
                 <Text style={styles.detailLabel}>SERVICIO SOLICITADO</Text>
