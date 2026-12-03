@@ -74,8 +74,11 @@ export function SupportScreen() {
   const listRef = useRef<FlatList<SupportMessage>>(null);
 
   const loadConversation = useCallback(async () => {
-    if (!userId) return;
-    setError(null);
+    if (!userId) return {
+      conversation: null as Conversation | null,
+      bookings: [] as BookingReference[],
+      messages: [] as SupportMessage[],
+    };
     const [{ data, error: loadError }, { data: bookingRows, error: bookingsError }] = await Promise.all([
       supabase
         .from('support_conversations')
@@ -93,9 +96,7 @@ export function SupportScreen() {
     ]);
     if (loadError) throw loadError;
     if (bookingsError) throw bookingsError;
-    setBookings((bookingRows ?? []) as BookingReference[]);
-    setConversation((data ?? null) as Conversation | null);
-    setSelectedBookingId(data?.booking_id ?? null);
+    let messageRows: SupportMessage[] = [];
     if (data) {
       const { data: rows, error: messageError } = await supabase
         .from('support_messages')
@@ -105,15 +106,28 @@ export function SupportScreen() {
         .order('created_at', { ascending: true })
         .limit(100);
       if (messageError) throw messageError;
-      setMessages((rows ?? []) as SupportMessage[]);
-    } else {
-      setMessages([]);
+      messageRows = (rows ?? []) as SupportMessage[];
     }
+    return {
+      conversation: (data ?? null) as Conversation | null,
+      bookings: (bookingRows ?? []) as BookingReference[],
+      messages: messageRows,
+    };
   }, [userId]);
+
+  function applyConversationSnapshot(snapshot: Awaited<ReturnType<typeof loadConversation>>) {
+    setConversation(snapshot.conversation);
+    setBookings(snapshot.bookings);
+    setMessages(snapshot.messages);
+    setSelectedBookingId(snapshot.conversation?.booking_id ?? null);
+  }
 
   useEffect(() => {
     let mounted = true;
-    void loadConversation()
+    loadConversation()
+      .then((snapshot) => {
+        if (mounted) applyConversationSnapshot(snapshot);
+      })
       .catch((cause) => {
         if (mounted) setError(cause instanceof Error ? cause.message : 'No pudimos cargar el Centro de ayuda.');
       })
@@ -209,7 +223,7 @@ export function SupportScreen() {
       } else if (answer?.answer) {
         setNotice('Asistente de Klipp');
       }
-      await loadConversation();
+      applyConversationSnapshot(await loadConversation());
     } catch (cause) {
       setDraft(body);
       setError(cause instanceof Error ? cause.message : 'No pudimos enviar tu mensaje. Inténtalo de nuevo.');
