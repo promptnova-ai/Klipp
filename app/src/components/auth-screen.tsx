@@ -112,7 +112,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   const { width } = useWindowDimensions();
   const wide = width >= 1024;
   const router = useRouter();
-  const { session, signIn, signUp, authError } = useAuth();
+  const { session, signIn, signInWithSocial, signUp, authError } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -145,6 +145,19 @@ export function AuthScreen({ mode }: AuthScreenProps) {
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No pudimos completar la solicitud.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSocialSignIn(provider: 'apple' | 'google') {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      await signInWithSocial(provider);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos iniciar sesión con este proveedor.');
     } finally {
       setBusy(false);
     }
@@ -265,6 +278,32 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   style={{ width: '100%', marginTop: 5 }}
                 />
 
+                {(!isRegister || role === 'client') && (
+                  <>
+                    <View style={styles.socialDivider}>
+                      <View style={styles.socialDividerLine} />
+                      <Text style={styles.socialDividerText}>O continúa con</Text>
+                      <View style={styles.socialDividerLine} />
+                    </View>
+                    <View style={styles.socialButtons}>
+                      <PrimaryButton
+                        title="Apple"
+                        variant="secondary"
+                        disabled={busy}
+                        onPress={() => void handleSocialSignIn('apple')}
+                        style={styles.socialButton}
+                      />
+                      <PrimaryButton
+                        title="Google"
+                        variant="secondary"
+                        disabled={busy}
+                        onPress={() => void handleSocialSignIn('google')}
+                        style={styles.socialButton}
+                      />
+                    </View>
+                  </>
+                )}
+
                 <View style={styles.switchRow}>
                   <Text style={styles.switchText}>{isRegister ? '¿Ya tienes cuenta?' : '¿Aún no tienes cuenta?'}</Text>
                   <Link href={isRegister ? '/(auth)/login' : '/(auth)/register'} asChild>
@@ -355,6 +394,11 @@ const styles = StyleSheet.create({
   submitDisabled: { opacity: 0.5 },
   submitPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   submitText: { color: KlippColors.white, fontSize: 14, fontWeight: '900' },
+  socialDivider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 3 },
+  socialDividerLine: { flex: 1, height: 1, backgroundColor: KlippColors.border },
+  socialDividerText: { color: KlippColors.muted, fontSize: 11, fontWeight: '700' },
+  socialButtons: { flexDirection: 'row', gap: 10 },
+  socialButton: { flex: 1, minWidth: 0 },
   switchRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' },
   switchText: { color: KlippColors.muted, fontSize: 12 },
   link: { color: KlippColors.blueDark, fontSize: 12, fontWeight: '900' },
