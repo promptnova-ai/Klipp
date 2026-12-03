@@ -568,7 +568,7 @@ export function SkeletonBlock({ width = '100%', height = 16, radius = KlippShape
 }
 
 const styles = StyleSheet.create({
-  surface: { padding: KlippSpacing[5], borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.card, backgroundColor: KlippColors.surface, shadowColor: KlippColors.navy, ...KlippElevation.card },
+  surface: { padding: KlippSpacing[5], borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.card, backgroundColor: KlippColors.surface, ...KlippElevation.card },
   surfaceOutlined: { backgroundColor: KlippColors.white, shadowOpacity: 0 },
   surfaceMuted: { backgroundColor: KlippColors.surfaceMuted, shadowOpacity: 0, borderColor: 'transparent' },
   surfaceRaised: { ...KlippElevation.raised },
