@@ -39,6 +39,20 @@ type MessageRow = {
   is_internal: boolean;
   created_at: string;
 };
+type RefundRow = {
+  refund_request_id: string;
+  payment_id: string;
+  amount_dop: number;
+  currency_code: string;
+  reason: string;
+  customer_note: string | null;
+  status: string;
+  stripe_refund_id: string | null;
+  transfer_reversal_pending: boolean;
+  failure_message: string | null;
+  created_at: string;
+  updated_at: string;
+};
 type PaymentRow = {
   payment_id: string;
   provider: string;
@@ -74,6 +88,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
   const [selected, setSelected] = useState<ConversationRow | null>(null);
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [refunds, setRefunds] = useState<RefundRow[]>([]);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
@@ -109,18 +124,25 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
     setDetailLoading(true);
     setError(null);
     try {
-      const [{ data: messageRows, error: messageError }, { data: paymentRows, error: paymentError }] = await Promise.all([
+      const [
+        { data: messageRows, error: messageError },
+        { data: paymentRows, error: paymentError },
+        { data: refundRows, error: refundError },
+      ] = await Promise.all([
         supabase.from('support_messages')
           .select('id, sender_id, sender_type, content, is_internal, created_at')
           .eq('conversation_id', conversation.conversation_id)
           .order('created_at', { ascending: true })
           .limit(200),
         supabase.rpc('admin_list_support_payments', { p_conversation_id: conversation.conversation_id }),
+        supabase.rpc('admin_list_support_refunds', { p_conversation_id: conversation.conversation_id }),
       ]);
       if (messageError) throw messageError;
       if (paymentError) throw paymentError;
+      if (refundError) throw refundError;
       setMessages((messageRows ?? []) as MessageRow[]);
       setPayments((paymentRows ?? []) as PaymentRow[]);
+      setRefunds((refundRows ?? []) as RefundRow[]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No pudimos cargar el detalle de la conversación.');
     } finally {
@@ -142,6 +164,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
     if (!selected) {
       setMessages([]);
       setPayments([]);
+      setRefunds([]);
       return;
     }
     void loadDetail(selected);
@@ -393,6 +416,46 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                   </View>
                 )}
 
+
+                <View style={styles.paymentSection}>
+                  <Text style={styles.sectionTitle}>Historial de devoluciones</Text>
+                  {refunds.length === 0 ? <Text style={styles.muted}>Todavía no hay devoluciones para esta reserva.</Text> : refunds.map((refund) => (
+                    <View key={refund.refund_request_id} style={styles.paymentCard}>
+                      <View style={styles.ticketTop}>
+                        <Text style={styles.ticketName}>{Number(refund.amount_dop).toLocaleString('es-DO')} {refund.currency_code}</Text>
+                        <StatusPill
+                          label={refund.transfer_reversal_pending ? 'REVISAR TRASPASO PRO' : refund.status.toUpperCase()}
+                          tone={refund.transfer_reversal_pending ? 'warning' : refund.status === 'succeeded' ? 'success' : refund.status === 'failed' ? 'danger' : 'neutral'}
+                        />
+                      </View>
+                      <Text style={styles.muted}>Motivo: {refund.reason.replaceAll('_', ' ')} · {timeText(refund.created_at)}</Text>
+                      {refund.customer_note && <Text style={styles.muted}>{refund.customer_note}</Text>}
+                      {refund.failure_message && <Text style={styles.paymentWarning}>{refund.failure_message}</Text>}
+                      {refund.transfer_reversal_pending && (
+                        <Text style={styles.paymentWarning}>El reembolso al cliente se completó, pero la reversión del importe transferido al profesional todavía necesita conciliación.</Text>
+                      )}
+                      {refund.status === 'processing' && !refund.transfer_reversal_pending && (
+                        <PrimaryButton
+                          title={busy === `refund-check:${refund.refund_request_id}` ? 'Comprobando…' : 'Comprobar / reintentar conciliación'}
+                          variant="secondary"
+                          disabled={Boolean(busy)}
+                          onPress={() => void run(`refund-check:${refund.refund_request_id}`, async () => {
+                            const { data, error: invokeError } = await supabase.functions.invoke('support-refund', {
+                              body: { refundRequestId: refund.refund_request_id },
+                            });
+                            if (invokeError) throw invokeError;
+                            if (!['succeeded', 'processing'].includes(data?.status)) {
+                              throw new Error(data?.error ?? 'Stripe todavía no confirma el estado.');
+                            }
+                            await loadDetail(selected!);
+                          }, 'Estado de devolución actualizado.')}
+                        />
+                      )}
+                      {refund.stripe_refund_id && <Text style={styles.refundReference}>Stripe: {refund.stripe_refund_id}</Text>}
+                    </View>
+                  ))}
+                </View>
+
                 <View style={styles.paymentSection}>
                   <Text style={styles.sectionTitle}>Pagos de esta reserva</Text>
                   {!selected.booking_id ? <Text style={styles.muted}>Esta consulta no está vinculada a ninguna reserva.</Text> :
@@ -518,6 +581,7 @@ const styles = StyleSheet.create({
   paymentCard: { padding: 10, borderRadius: 13, borderWidth: 1, borderColor: KlippColors.border, gap: 6 },
   paymentAmount: { color: KlippColors.navy, fontSize: 17, fontWeight: '900' },
   paymentWarning: { color: '#9B610E', fontSize: 10, lineHeight: 14, fontWeight: '700' },
+  refundReference: { color: KlippColors.muted, fontSize: 8, fontWeight: '700' },
   emptyDetail: { alignItems: 'center', justifyContent: 'center', minHeight: 220, gap: 10 },
   emptyIcon: { color: '#8275B3', fontSize: 30 },
   empty: { color: KlippColors.muted, textAlign: 'center', paddingVertical: 16, fontSize: 11 },
