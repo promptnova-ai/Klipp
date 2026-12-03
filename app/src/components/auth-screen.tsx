@@ -365,5 +365,5 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' },
   switchText: { color: KlippColors.muted, fontSize: 12 },
   link: { color: KlippColors.blueDark, fontSize: 12, fontWeight: '900' },
-  legalNote: { color: KlippColors.muted', fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 2 },
+  legalNote: { color: KlippColors.muted, fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 2 },
 });
