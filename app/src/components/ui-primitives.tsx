@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { SymbolView } from 'expo-symbols';
 import {
   AccessibilityInfo, ActivityIndicator, Animated, Easing, Modal, Platform,
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
@@ -223,6 +224,50 @@ export function KlippTextField({
       </View>
       {error ? <Text accessibilityRole="alert" style={styles.fieldError}>{error}</Text> : null}
       {!error && helperText ? <Text style={styles.fieldHelper}>{helperText}</Text> : null}
+    </View>
+  );
+}
+
+
+type KlippSearchFieldProps = Omit<TextInputProps, 'style'> & {
+  accessibilityLabel: string;
+  onClear?: () => void;
+  containerStyle?: StyleProp<ViewStyle>;
+  inputStyle?: StyleProp<TextStyle>;
+  accentColor?: string;
+};
+
+/** Search input with consistent focus, icon, clear affordance and touch feedback. */
+export function KlippSearchField({
+  accessibilityLabel, onClear, containerStyle, inputStyle, accentColor = KlippColors.blueDark, ...inputProps
+}: KlippSearchFieldProps) {
+  return (
+    <View style={[styles.searchField, containerStyle]}>
+      <SymbolView
+        name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
+        tintColor={accentColor}
+        size={19}
+      />
+      <TextInput
+        {...inputProps}
+        accessibilityLabel={accessibilityLabel}
+        placeholderTextColor={KlippColors.muted}
+        returnKeyType={inputProps.returnKeyType ?? 'search'}
+        style={[styles.searchFieldInput, inputStyle]}
+      />
+      {!!inputProps.value && onClear ? (
+        <MotionPressable
+          accessibilityRole="button"
+          accessibilityLabel="Limpiar búsqueda"
+          onPress={onClear}
+          style={styles.searchClear}>
+          <SymbolView
+            name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
+            tintColor={KlippColors.muted}
+            size={18}
+          />
+        </MotionPressable>
+      ) : null}
     </View>
   );
 }
@@ -559,6 +604,9 @@ const styles = StyleSheet.create({
   fieldControlError: { borderColor: KlippColors.danger, backgroundColor: KlippColors.surfaceRose },
   fieldInput: { flex: 1, minWidth: 0, minHeight: 48, paddingVertical: 10, color: KlippColors.navy, fontSize: 15 },
   fieldAffix: { alignItems: 'center', justifyContent: 'center' },
+  searchField: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 15, borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.panel, backgroundColor: KlippColors.white, shadowColor: KlippColors.navy, shadowOpacity: 0.035, shadowOffset: { width: 0, height: 5 }, shadowRadius: 13, elevation: 1 },
+  searchFieldInput: { flex: 1, minWidth: 0, minHeight: 48, paddingVertical: 10, color: KlippColors.navy, fontSize: 14 },
+  searchClear: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   fieldHelper: { color: KlippColors.muted, fontSize: 11, lineHeight: 16 },
   fieldError: { color: KlippColors.danger, fontSize: 11, lineHeight: 16, fontWeight: '700' },
   chip: { minHeight: 42, paddingHorizontal: 15, borderRadius: KlippShape.chip, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white, alignItems: 'center', justifyContent: 'center' },
