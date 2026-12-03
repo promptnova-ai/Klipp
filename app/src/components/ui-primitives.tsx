@@ -155,8 +155,8 @@ const toneStyles = {
   warning: { backgroundColor: KlippColors.surfaceAmber, color: KlippColors.warning },
   danger: { backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger },
   neutral: { backgroundColor: KlippColors.surfaceMuted, color: KlippColors.slate },
-  pro: { backgroundColor: KlippColors.surfaceTeal, color: KlippColors.tealDark },
-  admin: { backgroundColor: KlippColors.surfaceViolet, color: RoleThemes.admin.accentStrong },
+  pro: { backgroundColor: RoleThemes.pro.accentSoft, color: RoleThemes.pro.accentStrong },
+  admin: { backgroundColor: RoleThemes.admin.accentSoft, color: RoleThemes.admin.accentStrong },
 } as const;
 
 export function StatusPill({ label, tone = 'neutral' }: StatusPillProps) {
