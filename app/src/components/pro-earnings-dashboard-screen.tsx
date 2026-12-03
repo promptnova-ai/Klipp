@@ -29,10 +29,11 @@ type WalletTransaction = {
   service_name: string | null;
   withdrawal_status: string | null;
 };
-type WalletDailyEarning = { day: string; amount_dop: number | string };
+type WalletDailyEarning = { day: string; amount_dop: number | string; count_earnings: number };
 type WalletSummary = {
   available_balance_dop: number | string;
   pending_balance_dop: number | string;
+  pending_services_count: number;
   lifetime_earnings_dop: number | string;
   minimum_withdrawal_dop: number | string;
   withdrawals_enabled: boolean;
@@ -65,7 +66,6 @@ function shortDay(value: Date) {
 export function ProEarningsDashboardScreen() {
   const { session, profile } = useAuth();
   const userId = session?.user.id;
-  const [bookings, setBookings] = useState<BookingEarning[]>([]);
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [withdrawalBusy, setWithdrawalBusy] = useState(false);
   const [rating, setRating] = useState<number | null>(null);
@@ -80,14 +80,7 @@ export function ProEarningsDashboardScreen() {
     if (!userId) return;
     setError(null);
     const since = new Date(Date.now() - 90 * DAY_MS).toISOString();
-    const [bookingResult, profileResult] = await Promise.all([
-      supabase
-        .from('bookings')
-        .select('id, status, created_at, scheduled_start, completed_at, confirmed_at, pro_payout_dop, service_types(name)')
-        .eq('pro_id', userId)
-        .gte('created_at', since)
-        .order('created_at', { ascending: false })
-        .limit(250),
+    const [profileResult, walletResult] = await Promise.all([
       supabase
         .from('pro_profiles')
         .select('rating_avg, rating_count')
@@ -95,9 +88,6 @@ export function ProEarningsDashboardScreen() {
         .maybeSingle(),
       supabase.rpc('get_my_pro_wallet'),
     ]);
-
-    if (bookingResult.error) setError(bookingResult.error.message);
-    else setBookings((bookingResult.data ?? []) as unknown as BookingEarning[]);
 
     if (profileResult.error) setError((current) => current ?? profileResult.error.message);
     else {
@@ -140,10 +130,6 @@ export function ProEarningsDashboardScreen() {
   };
 
   const metrics = useMemo(() => {
-    const start = new Date(now - (period === '7d' ? 6 : period === '30d' ? 29 : 89) * DAY_MS);
-    const inPeriod = bookings.filter((booking) => new Date(booking.created_at) >= start);
-    const confirmed = inPeriod.filter((booking) => booking.status === 'confirmed');
-    const pending = inPeriod.filter((booking) => booking.status === 'completed');
     const pendingAmount = Number(wallet?.pending_balance_dop || 0);
     const rangeDays = period === '7d' ? 7 : period === '30d' ? 30 : 90;
     const bucketDays = rangeDays / 7;
@@ -162,23 +148,28 @@ export function ProEarningsDashboardScreen() {
       const label = period === '7d'
         ? shortDay(date)
         : new Intl.DateTimeFormat('es-DO', { timeZone: TIME_ZONE, day: 'numeric', month: 'short' }).format(date);
-      return { key: `${period}-${index}`, label, amount };
+      const count = daily.filter((item) => {
+        const earnedAt = new Date(item.day + 'T12:00:00-04:00').getTime();
+        return earnedAt >= bucketStart && earnedAt < bucketEnd;
+      }).reduce((sum, item) => sum + Number(item.count_earnings || 0), 0);
+      return { key: `${period}-${index}`, label, amount, count };
     });
     const maxAmount = Math.max(...days.map((day) => day.amount), 1);
     const earnings = days.reduce((sum, day) => sum + day.amount, 0);
-    const average = confirmed.length ? earnings / confirmed.length : 0;
+    const earningsCount = days.reduce((sum, day) => sum + day.count, 0);
+    const average = earningsCount ? earnings / earningsCount : 0;
     const recent = wallet?.transactions ?? [];
     return {
       earnings,
       pendingAmount,
-      confirmedCount: confirmed.length,
-      pendingCount: pending.length,
+      confirmedCount: earningsCount,
+      pendingCount: Number(wallet?.pending_services_count || 0),
       average,
       days,
       maxAmount,
       recent,
     };
-  }, [bookings, period, now, wallet]);
+  }, [period, now, wallet]);
 
   if (loading) {
     return (
@@ -237,7 +228,7 @@ export function ProEarningsDashboardScreen() {
         <View style={styles.earningsDivider} />
         <View style={styles.earningsFooter}>
           <View>
-            <Text style={styles.earningsFooterLabel}>Servicios confirmados</Text>
+            <Text style={styles.earningsFooterLabel}>Servicios pagados</Text>
             <Text style={styles.earningsFooterValue}>{metrics.confirmedCount}</Text>
           </View>
           <View>
