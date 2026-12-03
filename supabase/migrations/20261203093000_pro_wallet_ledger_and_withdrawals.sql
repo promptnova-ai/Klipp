@@ -187,7 +187,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if tg_table_name = 'public.payments' then
+  if tg_table_name = 'payments' then
     perform private.refresh_pro_wallet_for_booking(new.booking_id);
   else
     perform private.refresh_pro_wallet_for_booking(new.id);
@@ -207,7 +207,7 @@ create trigger payments_sync_pro_wallet
 drop trigger if exists bookings_sync_pro_wallet on public.bookings;
 create trigger bookings_sync_pro_wallet
   after update of status on public.bookings
-  for each row execute function public.sync_pro_wallet_source();
+  for each row execute function private.sync_pro_wallet_source();
 
 create or replace function private.get_my_pro_wallet()
 returns jsonb
