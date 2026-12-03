@@ -6,7 +6,6 @@ import {
   Animated,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -409,7 +408,7 @@ export function ProRegistrationScreen() {
                     <View style={styles.catalogErrorCard}>
                       <Text style={styles.catalogErrorTitle}>No pudimos cargar las profesiones</Text>
                       <Text style={styles.helper}>{catalogError}</Text>
-                      <Pressable accessibilityRole="button" onPress={retryCatalog} style={styles.retryButton}><Text style={styles.retryButtonText}>Reintentar</Text></Pressable>
+                      <PrimaryButton title="Reintentar" variant="secondary" accentColor={KlippColors.tealDark} onPress={retryCatalog} />
                     </View>
                   ) : catalog.map((service) => {
                     const selected = selectedServiceId === service.id;
@@ -492,13 +491,16 @@ export function ProRegistrationScreen() {
                     ))}
                   </View>
                 )}
-                <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: equipmentConfirmed }} onPress={() => setEquipmentConfirmed((value) => !value)} style={styles.equipmentConsent}>
-                  <View style={[styles.checkbox, equipmentConfirmed && styles.checkboxSelected]}>{equipmentConfirmed && <Text style={styles.checkmark}>✓</Text>}</View>
-                  <View style={styles.serviceCopy}>
-                    <Text style={styles.serviceName}>Llevaré mis propias herramientas y materiales</Text>
-                    <Text style={styles.helper}>Klipp no proporciona herramientas ni materiales. El profesional debe acudir con todo lo necesario para realizar el servicio. No se utilizarán los materiales del cliente.</Text>
-                  </View>
-                </Pressable>
+                <KlippChoiceCard
+                  title="Llevaré mis propias herramientas y materiales"
+                  subtitle="Klipp no proporciona herramientas ni materiales. El profesional debe acudir con todo lo necesario para realizar el servicio. No se utilizarán los materiales del cliente."
+                  selected={equipmentConfirmed}
+                  mode="checkbox"
+                  accentColor={KlippColors.tealDark}
+                  accentSoftColor={KlippColors.surfaceTeal}
+                  onPress={() => setEquipmentConfirmed((value) => !value)}
+                  style={styles.equipmentConsent}
+                />
               </View>
             )}
 
@@ -511,9 +513,7 @@ export function ProRegistrationScreen() {
                     <Text style={styles.helper}>Clientes dentro del círculo podrán encontrarte.</Text>
                   </View>
                 </View>
-                <Pressable accessibilityRole="button" disabled={locating} onPress={() => void requestCurrentLocation()} style={({ pressed }) => [styles.locationButton, pressed && styles.pressed]}>
-                  {locating ? <ActivityIndicator color={KlippColors.blueDark} /> : <Text style={styles.locationButtonText}>{center ? 'Actualizar con mi ubicación' : 'Usar mi ubicación actual'}</Text>}
-                </Pressable>
+                <PrimaryButton title={center ? 'Actualizar con mi ubicación' : 'Usar mi ubicación actual'} variant="secondary" accentColor={KlippColors.tealDark} loading={locating} disabled={locating} onPress={() => void requestCurrentLocation()} />
                 {center ? (
                   <CoverageRadiusPicker center={center} onChange={setCenter} radiusMeters={radiusKm * 1000} />
                 ) : (
