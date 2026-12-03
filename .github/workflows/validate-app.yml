@@ -82,6 +82,17 @@ jobs:
       - name: Lint shared brand and login components
         run: npx eslint src/components/klipp-login-screen.tsx src/components/klipp-mark.tsx src/components/app-tabs.web.tsx src/components/role-guard.tsx src/app/index.tsx src/lib/brand.ts
 
+      - name: Lint updated professional profile
+        run: npx eslint src/components/pro-profile-screen.tsx
+
+      - name: Lint updated professional agenda and requests
+        run: npx eslint src/components/pro-agenda-screen.tsx src/components/pro-requests-screen.tsx
+
+      - name: Lint updated admin operations controls
+        run: npx eslint src/components/admin-operations-panel.tsx
+
+      - name: Lint full-app authentication and shared controls
+        run: npx eslint src/components/auth-screen.tsx src/components/ui-primitives.tsx
       - name: Run TypeScript
         run: npx tsc --noEmit
 
