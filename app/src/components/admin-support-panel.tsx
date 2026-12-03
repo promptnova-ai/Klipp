@@ -34,6 +34,7 @@ type ConversationRow = {
 type MessageRow = {
   id: string | number;
   sender_id: string | null;
+  sender_name?: string | null;
   sender_type: 'client' | 'pro' | 'admin' | 'assistant' | 'system';
   content: string;
   is_internal: boolean;
@@ -122,6 +123,9 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
   const [metricsNow, setMetricsNow] = useState(0);
   const [selected, setSelected] = useState<ConversationRow | null>(null);
   const [messages, setMessages] = useState<MessageRow[]>([]);
+  const [aiDraft, setAiDraft] = useState<string | null>(null);
+  const [aiDraftSources, setAiDraftSources] = useState<{ title: string; category: string }[]>([]);
+  const [drafting, setDrafting] = useState(false);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [refunds, setRefunds] = useState<RefundRow[]>([]);
   const [filter, setFilter] = useState('all');
@@ -184,7 +188,22 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
       if (paymentError) throw paymentError;
       if (refundError) throw refundError;
       if (detailRequestRef.current !== requestId) return;
-      setMessages((messageRows ?? []) as MessageRow[]);
+      const loadedMessages = (messageRows ?? []) as MessageRow[];
+      const staffIds = [...new Set(loadedMessages
+        .filter((message) => message.sender_type === 'admin' && message.sender_id)
+        .map((message) => message.sender_id as string))];
+      let staffNames: Record<string, string> = {};
+      if (staffIds.length > 0) {
+        const { data: staffProfiles } = await supabase.from('profiles')
+          .select('id, full_name')
+          .in('id', staffIds);
+        staffNames = Object.fromEntries((staffProfiles ?? []).map((staff) => [staff.id, staff.full_name]));
+      }
+      if (detailRequestRef.current !== requestId) return;
+      setMessages(loadedMessages.map((message) => ({
+        ...message,
+        sender_name: message.sender_id ? staffNames[message.sender_id] ?? null : null,
+      })));
       setPayments((paymentRows ?? []) as PaymentRow[]);
       setRefunds((refundRows ?? []) as RefundRow[]);
     } catch (cause) {
@@ -385,6 +404,31 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
       setError(cause instanceof Error ? cause.message : 'No se pudo completar la acción.');
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function generateAiDraft() {
+    if (!selected || drafting || busy || selected.status === 'resolved' || internalNote) return;
+    setDrafting(true);
+    setError(null);
+    setNotice(null);
+    setAiDraft(null);
+    setAiDraftSources([]);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('support-admin-draft', {
+        body: { conversationId: selected.conversation_id },
+      });
+      if (invokeError) throw invokeError;
+      if (typeof data?.draft !== 'string' || data.draft.trim().length < 8) {
+        throw new Error(data?.error ?? 'No se pudo preparar un borrador con la información disponible.');
+      }
+      setAiDraft(data.draft.trim());
+      setAiDraftSources(Array.isArray(data.sources) ? data.sources : []);
+      setNotice('Borrador IA preparado. Revísalo y edítalo antes de insertarlo y enviarlo.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos generar el borrador.');
+    } finally {
+      setDrafting(false);
     }
   }
 
@@ -712,7 +756,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                     ]}>
                       <View style={styles.messageHeading}>
                         <Text style={styles.messageAuthor}>
-                          {message.is_internal ? 'Nota interna' : message.sender_type === 'client' || message.sender_type === 'pro' ? 'Usuario' : message.sender_type === 'admin' ? 'Equipo de Klipp' : message.sender_type === 'system' ? 'Sistema' : 'Asistente IA'}
+                          {message.is_internal ? 'Nota interna' : message.sender_type === 'client' || message.sender_type === 'pro' ? 'Usuario' : message.sender_type === 'admin' ? (message.sender_name || 'Equipo de Klipp') : message.sender_type === 'system' ? 'Sistema' : 'Asistente IA'}
                         </Text>
                         <Text style={styles.messageTime}>{timeText(message.created_at)}</Text>
                       </View>
@@ -726,6 +770,38 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                       <Pressable onPress={() => setInternalNote(false)} style={[styles.toggle, !internalNote && styles.toggleActive]}><Text style={[styles.toggleText, !internalNote && styles.toggleTextActive]}>Respuesta</Text></Pressable>
                       <Pressable onPress={() => setInternalNote(true)} style={[styles.toggle, internalNote && styles.toggleInternal]}><Text style={[styles.toggleText, internalNote && styles.toggleTextActive]}>Nota interna</Text></Pressable>
                     </View>
+                    {!internalNote && (
+                      <PrimaryButton
+                        title={drafting ? 'Preparando borrador…' : 'Sugerir respuesta con IA'}
+                        variant="secondary"
+                        disabled={drafting || Boolean(busy)}
+                        onPress={() => void generateAiDraft()}
+                      />
+                    )}
+                    {!internalNote && aiDraft && (
+                      <View style={styles.aiDraftPanel}>
+                        <View style={styles.ticketTop}>
+                          <Text style={styles.fieldLabel}>Borrador sugerido por IA · no enviado</Text>
+                          <Pressable onPress={() => { setAiDraft(null); setAiDraftSources([]); }}>
+                            <Text style={styles.knowledgeToggleAction}>Descartar</Text>
+                          </Pressable>
+                        </View>
+                        <Text style={styles.aiDraftText}>{aiDraft}</Text>
+                        {aiDraftSources.length > 0 && (
+                          <Text style={styles.aiDraftSources}>Basado en: {aiDraftSources.map((source) => source.title).join(' · ')}</Text>
+                        )}
+                        <PrimaryButton
+                          title="Insertar para revisar y editar"
+                          variant="secondary"
+                          onPress={() => {
+                            setInternalNote(false);
+                            setDraft(aiDraft);
+                            setAiDraft(null);
+                            setAiDraftSources([]);
+                          }}
+                        />
+                      </View>
+                    )}
                     {!internalNote && (
                       <View style={styles.quickReplyRow}>
                         {quickReplies.map((reply) => (
@@ -935,6 +1011,9 @@ const styles = StyleSheet.create({
   priorityChipDisabled: { opacity: 0.45 },
   priorityText: { color: KlippColors.muted, fontSize: 10, fontWeight: '800' },
   priorityTextActive: { color: RoleThemes.admin.accentStrong },
+  aiDraftPanel: { gap: 8, padding: 11, borderRadius: 13, borderWidth: 1, borderColor: '#D8C99B', backgroundColor: '#FFFCF3' },
+  aiDraftText: { color: KlippColors.navy, fontSize: 11, lineHeight: 17 },
+  aiDraftSources: { color: KlippColors.muted, fontSize: 9, lineHeight: 13 },
   quickReplyRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   quickReplyChip: { paddingHorizontal: 9, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: '#FFFFFF' },
   quickReplyText: { color: RoleThemes.admin.accentStrong, fontSize: 10, fontWeight: '800' },
