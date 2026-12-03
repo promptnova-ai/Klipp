@@ -315,18 +315,18 @@ export function KlippAccordion({
   );
 }
 
-type KlippBottomSheetProps = { visible: boolean; onClose: () => void; children: ReactNode; maxHeight?: number | string; accessibilityLabel?: string };
+type KlippBottomSheetProps = { visible: boolean; onClose: () => void; children: ReactNode; maxHeight?: number; accessibilityLabel?: string };
 
 /** Mobile-first sheet used for service detail, selection and secondary flows. */
 export function KlippBottomSheet({
-  visible, onClose, children, maxHeight = '92%', accessibilityLabel = 'Panel de selección',
+  visible, onClose, children, maxHeight, accessibilityLabel = 'Panel de selección',
 }: KlippBottomSheetProps) {
   const reducedMotion = useReducedMotionPreference();
   return (
     <Modal animationType={reducedMotion ? 'none' : 'slide'} transparent visible={visible} statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.sheetOverlay}>
         <Pressable accessibilityRole="button" accessibilityLabel="Cerrar panel" onPress={onClose} style={StyleSheet.absoluteFillObject} />
-        <View accessibilityViewIsModal accessibilityLabel={accessibilityLabel} style={[styles.sheetPanel, { maxHeight: maxHeight as number | string }]}>
+        <View accessibilityViewIsModal accessibilityLabel={accessibilityLabel} style={[styles.sheetPanel, { maxHeight: maxHeight ?? '92%' }]}>
           <View style={styles.sheetHandle} />
           {children}
         </View>
