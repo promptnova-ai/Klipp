@@ -411,6 +411,8 @@ export function AdminScreen() {
         accessibilityLabel="Secciones de administración"
         options={visibleSections.map((item) => ({ label: item.title, value: item.key }))}
         value={activeSection}
+        accentColor={RoleThemes.admin.accentStrong}
+        accentSoftColor={KlippColors.surfaceViolet}
         onChange={(value) => setSection(value as AdminSection)}
       />
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
