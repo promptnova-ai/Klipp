@@ -45,7 +45,7 @@ begin
     return false;
   end if;
 
-  if v_payment.provider = 'stripe' then
+  if lower(v_payment.provider) = 'stripe' then
     if v_payment.provider_ref is null
        or v_payment.provider_ref !~ '^pi_[A-Za-z0-9]+$'
        or not exists (
@@ -54,8 +54,11 @@ begin
            and e.event_type = 'payment_intent.succeeded'
            and e.processing_status = 'processed'
        ) then return false; end if;
-  elsif v_payment.provider = 'azul' then
-    if v_payment.provider_ref is null or v_payment.auth_hash_verified_at is null then
+  elsif lower(v_payment.provider) = 'azul' then
+    if v_payment.provider_order_number is null
+       or v_payment.rrn is null
+       or v_payment.response_code is null
+       or v_payment.auth_hash_verified_at is null then
       return false;
     end if;
   else
@@ -75,7 +78,7 @@ begin
     and p.refunded_at is null
     and p.provider_refund_id is null
     and (
-      (p.provider = 'stripe' and p.provider_ref ~ '^pi_[A-Za-z0-9]+$'
+      (lower(p.provider) = 'stripe' and p.provider_ref ~ '^pi_[A-Za-z0-9]+$'
         and exists (
           select 1 from public.stripe_webhook_events e
           where e.payment_intent_id = p.provider_ref
@@ -83,7 +86,8 @@ begin
             and e.processing_status = 'processed'
         ))
       or
-      (p.provider = 'azul' and p.provider_ref is not null
+      (lower(p.provider) = 'azul' and p.provider_order_number is not null
+        and p.rrn is not null and p.response_code is not null
         and p.auth_hash_verified_at is not null)
     );
 
