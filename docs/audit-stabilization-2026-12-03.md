@@ -115,3 +115,28 @@ Se comparó el inventario real de objetos de `public` en ambos proyectos, no só
 - Su workflow 46282634909 terminó correctamente: lint dirigido, TypeScript, Expo Web export y Edge Function checks.
 - La validación automatizada confirma compilación y controles CI definidos, pero no demuestra que los flujos autenticados Cliente/PRO/Admin sean correctos ni que el render nativo iOS/Android esté aceptado.
 - Se mantiene sin fusionar hasta completar esas pruebas con cuentas de prueba y dispositivos reales.
+
+
+## Decisión de producto — Stripe como pasarela principal
+
+El criterio del propietario del producto cambia la decisión anterior: **Stripe pasa a ser la pasarela objetivo del MVP de Klipp** por su capacidad de aceptar pagos internacionales. AZUL deja de ser la opción principal prevista; no se debe seguir desarrollando el flujo AZUL como camino de pago por defecto salvo que se necesite un fallback local aprobado.
+
+### Arquitectura objetivo
+- Cobros de clientes: Stripe Payments (PaymentIntents o Checkout, según el flujo UX final), importes calculados y verificados en backend, moneda/importe fijados en la reserva y confirmación únicamente mediante webhook firmado.
+- Idempotencia obligatoria en creación de reservas/intentos, procesamiento de webhooks y reintentos; gestionar eventos duplicados, tardíos y fuera de orden.
+- Nunca confiar en importe, comisión, moneda ni estado enviado por el cliente; no almacenar PAN/CVC; secretos Stripe sólo en Edge Function Secrets.
+- Comisión Klipp actual: 7%, calculada en backend. La política fiscal, moneda de cobro/liquidación, reembolsos, disputas y payout deben definirse antes de producción.
+- Stripe Connect sólo se usará para payouts/onboarding si Stripe confirma que el país de la plataforma, el país de cada profesional y el flujo de fondos son compatibles. No asumir que tener Stripe Payments habilitado permite crear connected accounts en República Dominicana.
+
+### Restricción de país y estructura legal (bloqueo de diseño)
+- La lista oficial de disponibilidad de Stripe incluye España y no incluye República Dominicana. Una empresa registrada en un país admitido puede vender a clientes internacionales; para abrir una cuenta de Stripe en un país distinto al principal se exige, en general, entidad legal, identificación fiscal, ubicación física, teléfono y cuenta bancaria física en ese país.
+- Por tanto, si Klipp opera jurídicamente desde una entidad española elegible, puede estudiar Stripe Payments para cobrar a clientes de República Dominicana y otros países, sujeto a revisión de Stripe, riesgo y métodos de pago disponibles.
+- Si la entidad que cobra está constituida únicamente en República Dominicana, no se puede asumir que podrá abrir una cuenta Stripe Payments estándar.
+- Los pagos a profesionales dominicanos son un flujo distinto al cobro del cliente. Connect cross-border exige que la plataforma y las cuentas conectadas estén en países admitidos; Global Payouts puede servir para pagos a destinatarios sin cuenta Stripe, pero depende de disponibilidad, aprobación y obligaciones regulatorias de la plataforma.
+
+### Estado de implementación
+- QA contiene una línea de Stripe Payments/Connect, webhooks, reembolsos y transferencias, pero producción no tiene desplegados los objetos y funciones correspondientes según el diff de esquema realizado.
+- No copiar esas migraciones directamente. Primero auditar la implementación de QA contra el código de la app, revisar los webhooks y secretos, y después portar el conjunto necesario como migraciones nuevas y secuenciales sobre producción.
+- AZUL queda en pausa como pasarela principal. No activar Stripe ni procesar transacciones hasta confirmar país de la entidad de Klipp, elegibilidad de Stripe Connect/payouts para los profesionales en República Dominicana, cuenta Stripe verificada y pruebas de sandbox y webhooks.
+
+Referencias oficiales consultadas: https://stripe.com/global ; https://support.stripe.com/questions/requirements-to-open-a-stripe-account-in-another-country ; https://support.stripe.com/questions/pay-out-to-connected-accounts-in-other-countries
