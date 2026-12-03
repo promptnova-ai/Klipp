@@ -609,3 +609,43 @@ tokens de sesión, enlaces de confirmación ni coordenadas privadas.
 7. Simular un error al iniciar el despacho automático después de crear correctamente la reserva y comprobar que el mensaje informa de que la solicitud ya existe y puede seguirse desde Mis reservas.
 
 **Resultado esperado:** Una doble pulsación no ejecuta dos envíos concurrentes. Si el resultado del envío es incierto por un corte de red, la app no permite un reintento ciego que pueda duplicar la reserva; guía al cliente a comprobar primero el estado persistido. Un error explícito del servidor deja disponible el reintento una vez corregidos los datos.
+
+
+### QA-WAL-01 — Monedero profesional y saldo disponible
+
+**Prioridad:** Alta  
+**Precondición:** Profesional de prueba con sesión iniciada; migraciones de monedero aplicadas en QA.
+
+1. Abrir la pestaña **Resumen** del profesional.
+2. Comprobar el saldo disponible, el importe pendiente y el mínimo de retirada.
+3. Completar una reserva de prueba y dejarla en estado `completed` con pago `held`.
+4. Revisar el monedero antes de la confirmación del cliente.
+5. Confirmar la reserva y comprobar que el pago cambia a `released`.
+6. Volver a cargar el dashboard y consultar el historial.
+
+**Resultado esperado:** La reserva completada con pago retenido solo incrementa el saldo pendiente. Cuando el cliente confirma y el pago se libera, se registra una única entrada de ganancia en el libro contable y aumenta el saldo disponible. Repetir el webhook no duplica el movimiento.
+
+### QA-WAL-02 — Retirada mínima y bloqueo de fondos
+
+**Prioridad:** Alta  
+**Precondición:** Cuenta profesional con beneficiario verificado y proveedor aprobado; activar la retirada únicamente en QA.
+
+1. Intentar solicitar una retirada inferior al mínimo configurado.
+2. Acumular saldo superior al mínimo.
+3. Solicitar retirar el saldo disponible.
+4. Repetir la solicitud con la misma clave de idempotencia.
+5. Simular resultado fallido y después exitoso en dos solicitudes independientes.
+
+**Resultado esperado:** No se aceptan importes inferiores al mínimo ni superiores al saldo disponible. La primera solicitud reserva el importe y evita duplicados. Un fallo devuelve el saldo al monedero mediante un asiento compensatorio; un pago exitoso marca la solicitud como pagada sin descontar dos veces.
+
+### QA-WAL-03 — Aislamiento y libro contable inmutable
+
+**Prioridad:** Crítica  
+**Precondición:** Dos profesionales de prueba con sesión iniciada.
+
+1. Consultar el monedero con el profesional A y guardar su resumen.
+2. Intentar consultar o modificar directamente las tablas del monedero desde el cliente.
+3. Repetir la consulta con el profesional B.
+4. Intentar modificar o eliminar un movimiento con rol de backend de pruebas.
+
+**Resultado esperado:** Cada profesional solo obtiene su propio resumen. Los roles de cliente no pueden leer ni escribir directamente en las tablas financieras. El libro contable rechaza UPDATE y DELETE; los ajustes se registran con nuevos movimientos compensatorios. La configuración de producción permanece desactivada.
