@@ -74,6 +74,8 @@ type PaymentRow = {
   refund_supported: boolean;
 };
 
+const INITIAL_METRICS_NOW = Date.now();
+
 const filters = [
   { label: 'Todas', value: 'all' },
   { label: 'Por atender', value: 'in_review' },
@@ -120,7 +122,7 @@ function stableIntentHash(value: string) {
 export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean; canRefund: boolean }) {
   const { profile } = useAuth();
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
-  const [metricsNow, setMetricsNow] = useState(0);
+  const [metricsNow] = useState(INITIAL_METRICS_NOW);
   const [selected, setSelected] = useState<ConversationRow | null>(null);
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [aiDraft, setAiDraft] = useState<string | null>(null);
@@ -220,7 +222,6 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
       .then((rows) => {
         if (!mounted) return;
         setConversations(rows);
-        setMetricsNow(Date.now());
         if (selectedConversationId) {
           const current = rows.find((row) => row.conversation_id === selectedConversationId);
           if (current) setSelected(current);
@@ -252,7 +253,6 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
       }, () => {
         void loadConversations().then((rows) => {
           setConversations(rows);
-          setMetricsNow(Date.now());
           const current = rows.find((row) => row.conversation_id === selected.conversation_id);
           if (current) setSelected(current);
         }).catch((cause) => setError(cause instanceof Error ? cause.message : 'No pudimos actualizar la bandeja.'));
@@ -396,7 +396,6 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
       setNotice(success);
       const rows = await loadConversations();
       setConversations(rows);
-      setMetricsNow(Date.now());
       if (selected) {
         const current = rows.find((row) => row.conversation_id === selected.conversation_id);
         if (current) setSelected(current);
