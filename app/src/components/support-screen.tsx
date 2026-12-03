@@ -495,7 +495,7 @@ export function SupportScreen() {
         <View style={styles.readOnlyNotice}>
           <Text style={styles.readOnlyText}>Esta consulta está cerrada y se muestra solo como historial.</Text>
           <Pressable accessibilityRole="button" onPress={() => void returnToHelpCenter()} style={styles.newConversationButton}>
-            <Text style={[styles.newConversationText, { color: theme.accentStrong }]} >Volver al Centro de ayuda</Text>
+            <Text style={[styles.newConversationText, { color: theme.accentStrong }]}>Volver al Centro de ayuda</Text>
           </Pressable>
         </View>
       )}
