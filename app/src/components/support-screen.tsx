@@ -1,0 +1,401 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { useAuth } from '@/components/auth-provider';
+import { KlippColors, RoleThemes, type KlippRole } from '@/lib/brand';
+import { supabase } from '../../lib/supabase';
+
+type Conversation = {
+  id: string;
+  subject: string;
+  category: string;
+  status: string;
+  needs_human: boolean;
+  assigned_to: string | null;
+  last_message_at: string;
+};
+type SupportMessage = {
+  id: string;
+  sender_id: string | null;
+  sender_type: 'user' | 'staff' | 'assistant' | 'system';
+  body: string;
+  is_internal: boolean;
+  created_at: string;
+};
+type Topic = { title: string; category: string; question: string; icon: string };
+
+const topics: Topic[] = [
+  { title: 'Mis reservas', category: 'reservas', question: '¿Cómo puedo consultar el estado de mi reserva?', icon: '▦' },
+  { title: 'Pagos y cargos', category: 'pagos', question: 'Necesito ayuda con un pago o un cargo.', icon: '$' },
+  { title: 'Mi cuenta', category: 'cuenta', question: '¿Cómo puedo gestionar los datos de mi cuenta?', icon: '◎' },
+  { title: 'Problemas con la app', category: 'tecnica', question: 'Tengo un problema técnico con la aplicación.', icon: '⌘' },
+];
+
+function statusLabel(status: string) {
+  switch (status) {
+    case 'waiting_staff': return 'Esperando al equipo';
+    case 'assigned': return 'Atención personal';
+    case 'waiting_user': return 'Esperando tu respuesta';
+    case 'resolved': return 'Consulta resuelta';
+    case 'closed': return 'Consulta cerrada';
+    default: return 'Asistente de Klipp';
+  }
+}
+
+function timeLabel(value: string) {
+  return new Date(value).toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' });
+}
+
+export function SupportScreen() {
+  const router = useRouter();
+  const { profile, session } = useAuth();
+  const userId = session?.user.id;
+  const role: KlippRole = profile?.role === 'pro' ? 'pro' : 'client';
+  const theme = RoleThemes[role];
+  const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [messages, setMessages] = useState<SupportMessage[]>([]);
+  const [draft, setDraft] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [escalating, setEscalating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const listRef = useRef<FlatList<SupportMessage>>(null);
+
+  const loadConversation = useCallback(async () => {
+    if (!userId) return;
+    setError(null);
+    const { data, error: loadError } = await supabase
+      .from('support_conversations')
+      .select('id, subject, category, status, needs_human, assigned_to, last_message_at')
+      .eq('requester_id', userId)
+      .neq('status', 'closed')
+      .order('last_message_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (loadError) throw loadError;
+    setConversation((data ?? null) as Conversation | null);
+    if (data) {
+      const { data: rows, error: messageError } = await supabase
+        .from('support_messages')
+        .select('id, sender_id, sender_type, body, is_internal, created_at')
+        .eq('conversation_id', data.id)
+        .eq('is_internal', false)
+        .order('created_at', { ascending: true })
+        .limit(100);
+      if (messageError) throw messageError;
+      setMessages((rows ?? []) as SupportMessage[]);
+    } else {
+      setMessages([]);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+    void loadConversation()
+      .catch((cause) => {
+        if (mounted) setError(cause instanceof Error ? cause.message : 'No pudimos cargar el Centro de ayuda.');
+      })
+      .finally(() => { if (mounted) setLoading(false); });
+    return () => { mounted = false; };
+  }, [loadConversation]);
+
+  useEffect(() => {
+    if (!conversation?.id) return;
+    const channel = supabase
+      .channel(`support-user-${conversation.id}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'support_messages',
+        filter: `conversation_id=eq.${conversation.id}`,
+      }, (payload) => {
+        const incoming = payload.new as SupportMessage;
+        if (incoming.is_internal) return;
+        setMessages((current) => current.some((message) => message.id === incoming.id)
+          ? current
+          : [...current, incoming]);
+      })
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'support_conversations',
+        filter: `id=eq.${conversation.id}`,
+      }, (payload) => {
+        setConversation((current) => current ? { ...current, ...(payload.new as Partial<Conversation>) } : current);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [conversation?.id]);
+
+  useEffect(() => {
+    if (messages.length) listRef.current?.scrollToEnd({ animated: true });
+  }, [messages.length]);
+
+  const conversationState = useMemo(
+    () => conversation ? statusLabel(conversation.status) : 'Atención disponible',
+    [conversation],
+  );
+
+  const sendMessage = useCallback(async (value: string) => {
+    const body = value.trim();
+    if (!body || sending || !userId) return;
+    setSending(true);
+    setError(null);
+    setNotice(null);
+    setDraft('');
+    try {
+      let activeConversation = conversation;
+      if (!activeConversation) {
+        const { data: createdId, error: createError } = await supabase.rpc('support_create_conversation', {
+          p_subject: body.slice(0, 120),
+          p_category: 'general',
+          p_booking_id: null,
+          p_initial_message: null,
+        });
+        if (createError) throw createError;
+        if (typeof createdId !== 'string') throw new Error('No pudimos abrir la consulta.');
+        activeConversation = {
+          id: createdId,
+          subject: body.slice(0, 120),
+          category: 'general',
+          status: 'bot_active',
+          needs_human: false,
+          assigned_to: null,
+          last_message_at: new Date().toISOString(),
+        };
+        setConversation(activeConversation);
+      }
+
+      const { error: sendError } = await supabase.rpc('support_send_message', {
+        p_conversation_id: activeConversation.id,
+        p_body: body,
+        p_is_internal: false,
+      });
+      if (sendError) throw sendError;
+
+      if (['bot_active', 'resolved'].includes(activeConversation.status) && !activeConversation.needs_human) {
+        const { data: answer, error: assistantError } = await supabase.functions.invoke('support-assistant', {
+          body: { conversationId: activeConversation.id },
+        });
+        if (assistantError) {
+          setNotice('Tu mensaje quedó guardado. El asistente no está disponible ahora; puedes solicitar atención humana.');
+        } else if (answer?.escalated) {
+          setNotice('Hemos pasado tu consulta al equipo de Klipp.');
+        } else if (answer?.reply) {
+          setNotice(answer.mode === 'ai' ? 'Asistente IA' : 'Centro de ayuda');
+        }
+      } else {
+        setNotice('Tu mensaje se ha enviado al equipo de Klipp.');
+      }
+      await loadConversation();
+    } catch (cause) {
+      setDraft(body);
+      setError(cause instanceof Error ? cause.message : 'No pudimos enviar tu mensaje. Inténtalo de nuevo.');
+    } finally {
+      setSending(false);
+    }
+  }, [conversation, loadConversation, sending, userId]);
+
+  async function requestHuman() {
+    if (!conversation || escalating) return;
+    setEscalating(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const { error: escalationError } = await supabase.rpc('support_escalate_conversation', {
+        p_conversation_id: conversation.id,
+        p_reason: 'user_requested_human',
+      });
+      if (escalationError) throw escalationError;
+      setNotice('Solicitud enviada. El equipo de Klipp continuará la conversación aquí.');
+      await loadConversation();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos solicitar atención humana.');
+    } finally {
+      setEscalating(false);
+    }
+  }
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.root, { backgroundColor: theme.canvas }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+    >
+      <View style={styles.header}>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Volver" style={styles.backButton}>
+          <Text style={styles.backText}>‹</Text>
+        </Pressable>
+        <View style={styles.headerCopy}>
+          <Text style={styles.eyebrow}>CENTRO DE AYUDA · KLIPP</Text>
+          <Text style={styles.title}>¿En qué te ayudamos?</Text>
+          <Text style={styles.subtitle}>Resuelve dudas desde la app o habla con nuestro equipo.</Text>
+        </View>
+        <View style={[styles.botBadge, { backgroundColor: theme.accentSoft }]}>
+          <Text style={[styles.botBadgeText, { color: theme.accentStrong }]}>K</Text>
+        </View>
+      </View>
+
+      <View style={styles.statusRow}>
+        <View style={[styles.liveDot, { backgroundColor: conversation?.needs_human ? KlippColors.warning : KlippColors.success }]} />
+        <Text style={styles.statusText}>{conversationState}</Text>
+        {conversation && <Text style={styles.subjectText} numberOfLines={1}>{conversation.subject}</Text>}
+      </View>
+
+      {loading ? (
+        <View style={styles.centered}><ActivityIndicator color={theme.accentStrong} /><Text style={styles.muted}>Cargando tus consultas…</Text></View>
+      ) : (
+        <FlatList
+          ref={listRef}
+          style={styles.chat}
+          contentContainerStyle={styles.chatContent}
+          data={messages}
+          keyExtractor={(item) => item.id}
+          ListHeaderComponent={!conversation ? (
+            <View style={styles.welcomeCard}>
+              <Text style={styles.welcomeTitle}>Hola, soy el asistente de Klipp</Text>
+              <Text style={styles.welcomeBody}>Puedo guiarte por la aplicación y resolver preguntas habituales. Las incidencias de pagos y los casos especiales los revisa una persona del equipo.</Text>
+              <Text style={styles.topicHeading}>Accesos rápidos</Text>
+              <View style={styles.topicGrid}>
+                {topics.map((topic) => (
+                  <Pressable
+                    key={topic.category}
+                    accessibilityRole="button"
+                    style={styles.topicCard}
+                    onPress={() => void sendMessage(topic.question)}
+                    disabled={sending}
+                  >
+                    <Text style={[styles.topicIcon, { color: theme.accentStrong }]}>{topic.icon}</Text>
+                    <Text style={styles.topicTitle}>{topic.title}</Text>
+                    <Text style={styles.topicArrow}>›</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
+          renderItem={({ item }) => {
+            const mine = item.sender_type === 'user';
+            const staff = item.sender_type === 'staff';
+            return (
+              <View style={[styles.messageRow, mine ? styles.messageRowMine : styles.messageRowOther]}>
+                <View style={[
+                  styles.messageBubble,
+                  mine ? [styles.userBubble, { backgroundColor: theme.accentStrong }] : styles.otherBubble,
+                  item.sender_type === 'system' && styles.systemBubble,
+                ]}>
+                  {!mine && item.sender_type !== 'system' && (
+                    <Text style={styles.messageSender}>{staff ? 'Equipo de Klipp' : 'Asistente de Klipp'}</Text>
+                  )}
+                  <Text style={[styles.messageBody, mine && styles.userMessageBody]}>{item.body}</Text>
+                  <Text style={[styles.messageTime, mine && styles.userMessageTime]}>{timeLabel(item.created_at)}</Text>
+                </View>
+              </View>
+            );
+          }}
+          ListEmptyComponent={conversation ? <Text style={styles.empty}>Escribe tu consulta para empezar.</Text> : null}
+          keyboardShouldPersistTaps="handled"
+        />
+      )}
+
+      {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+      {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
+
+      {conversation && !['waiting_staff', 'assigned', 'waiting_user', 'closed'].includes(conversation.status) && (
+        <Pressable style={styles.humanLink} onPress={() => void requestHuman()} disabled={escalating}>
+          <Text style={[styles.humanLinkText, { color: theme.accentStrong }]}>{escalating ? 'Solicitando…' : 'Prefiero hablar con una persona'}</Text>
+        </Pressable>
+      )}
+
+      <View style={styles.composer}>
+        <TextInput
+          accessibilityLabel="Escribe tu consulta"
+          style={styles.input}
+          value={draft}
+          onChangeText={setDraft}
+          placeholder="Escribe tu consulta…"
+          placeholderTextColor={KlippColors.muted}
+          multiline
+          maxLength={4000}
+          editable={!sending && !loading}
+          returnKeyType="send"
+          onSubmitEditing={() => void sendMessage(draft)}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Enviar mensaje"
+          style={[styles.sendButton, { backgroundColor: theme.accentStrong }, (!draft.trim() || sending || loading) && styles.sendDisabled]}
+          onPress={() => void sendMessage(draft)}
+          disabled={!draft.trim() || sending || loading}
+        >
+          {sending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={styles.sendText}>↑</Text>}
+        </Pressable>
+      </View>
+      <Text style={styles.privacy}>Nunca compartas contraseñas, códigos de verificación, CVV ni números completos de tarjeta.</Text>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, paddingTop: Platform.OS === 'ios' ? 54 : 26 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 16, gap: 12 },
+  backButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: '#FFFFFF' },
+  backText: { color: KlippColors.navy, fontSize: 30, lineHeight: 34, marginTop: -4 },
+  headerCopy: { flex: 1, gap: 4 },
+  eyebrow: { color: KlippColors.muted, fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
+  title: { color: KlippColors.navy, fontSize: 23, lineHeight: 29, fontWeight: '900' },
+  subtitle: { color: KlippColors.muted, fontSize: 11, lineHeight: 16 },
+  botBadge: { width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  botBadgeText: { fontSize: 19, fontWeight: '900' },
+  statusRow: { minHeight: 38, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: KlippColors.border, backgroundColor: '#FFFFFF' },
+  liveDot: { width: 7, height: 7, borderRadius: 5 },
+  statusText: { color: KlippColors.navy, fontSize: 11, fontWeight: '800' },
+  subjectText: { color: KlippColors.muted, fontSize: 10, flex: 1, textAlign: 'right' },
+  chat: { flex: 1 },
+  chatContent: { padding: 18, gap: 12, flexGrow: 1 },
+  welcomeCard: { backgroundColor: '#FFFFFF', borderRadius: 22, padding: 18, gap: 10, borderWidth: 1, borderColor: KlippColors.border },
+  welcomeTitle: { color: KlippColors.navy, fontSize: 19, fontWeight: '900' },
+  welcomeBody: { color: KlippColors.muted, fontSize: 12, lineHeight: 19 },
+  topicHeading: { color: KlippColors.navy, fontSize: 12, fontWeight: '900', paddingTop: 6 },
+  topicGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  topicCard: { width: '48%', minHeight: 70, padding: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 16, backgroundColor: '#FBFCFE', gap: 4 },
+  topicIcon: { fontSize: 15, fontWeight: '900' },
+  topicTitle: { color: KlippColors.navy, fontSize: 11, fontWeight: '800' },
+  topicArrow: { position: 'absolute', right: 12, top: 10, color: KlippColors.muted, fontSize: 19 },
+  messageRow: { width: '100%', flexDirection: 'row' },
+  messageRowMine: { justifyContent: 'flex-end' },
+  messageRowOther: { justifyContent: 'flex-start' },
+  messageBubble: { maxWidth: '88%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 11, gap: 5 },
+  userBubble: { borderBottomRightRadius: 5 },
+  otherBubble: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: KlippColors.border, borderBottomLeftRadius: 5 },
+  systemBubble: { backgroundColor: '#F1F4F8', borderColor: '#E1E6ED' },
+  messageSender: { color: KlippColors.blue, fontSize: 10, fontWeight: '900' },
+  messageBody: { color: KlippColors.navy, fontSize: 13, lineHeight: 19 },
+  userMessageBody: { color: '#FFFFFF' },
+  messageTime: { color: KlippColors.muted, fontSize: 9, alignSelf: 'flex-end' },
+  userMessageTime: { color: '#FFFFFFB8' },
+  empty: { color: KlippColors.muted, fontSize: 12, textAlign: 'center', paddingTop: 30 },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
+  muted: { color: KlippColors.muted, fontSize: 12 },
+  error: { color: KlippColors.danger, paddingHorizontal: 20, paddingTop: 8, fontSize: 11, fontWeight: '700' },
+  notice: { color: KlippColors.success, paddingHorizontal: 20, paddingTop: 8, fontSize: 11, fontWeight: '700' },
+  humanLink: { alignSelf: 'center', paddingVertical: 9, paddingHorizontal: 18 },
+  humanLinkText: { fontSize: 11, fontWeight: '900' },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 9, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, borderTopWidth: 1, borderTopColor: KlippColors.border, backgroundColor: '#FFFFFF' },
+  input: { flex: 1, maxHeight: 110, minHeight: 44, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 16, backgroundColor: KlippColors.canvas, color: KlippColors.navy, fontSize: 13, borderWidth: 1, borderColor: KlippColors.border },
+  sendButton: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  sendDisabled: { opacity: 0.45 },
+  sendText: { color: '#FFFFFF', fontSize: 22, lineHeight: 26, fontWeight: '900' },
+  privacy: { backgroundColor: '#FFFFFF', color: KlippColors.muted, textAlign: 'center', fontSize: 9, lineHeight: 14, paddingHorizontal: 18, paddingBottom: 7 },
+});
