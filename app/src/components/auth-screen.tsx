@@ -128,6 +128,19 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   async function handleSubmit() {
     setError(null);
     setNotice(null);
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError('Escribe un correo electrónico válido.');
+      return;
+    }
+    if (!password) {
+      setError('Escribe tu contraseña para continuar.');
+      return;
+    }
+    if (isRegister && password.length < 8) {
+      setError('La contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
     if (isRegister && !fullName.trim()) {
       setError('Escribe tu nombre para continuar.');
       return;
@@ -135,11 +148,11 @@ export function AuthScreen({ mode }: AuthScreenProps) {
     setBusy(true);
     try {
       if (isRegister) {
-        const hasSession = await signUp(email.trim(), password, fullName.trim(), role);
+        const hasSession = await signUp(normalizedEmail, password, fullName.trim(), role);
         if (hasSession) router.replace('/');
         else setNotice('Revisa tu correo para confirmar la cuenta y luego inicia sesión.');
       } else {
-        await signIn(email.trim(), password);
+        await signIn(normalizedEmail, password);
         router.replace('/');
       }
     } catch (cause) {
@@ -233,7 +246,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   label="Contraseña"
                   autoComplete={isRegister ? 'new-password' : 'current-password'}
                   onChangeText={setPassword}
-                  placeholder={isRegister ? 'Mínimo 6 caracteres' : 'Tu contraseña'}
+                  placeholder={isRegister ? 'Al menos 8 caracteres' : 'Tu contraseña'}
                   secureTextEntry={!showPassword}
                   value={password}
                   trailing={(
