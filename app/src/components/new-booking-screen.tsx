@@ -81,6 +81,7 @@ export function NewBookingScreen() {
   const { serviceId: serviceIdParam, tierId: tierIdParam, offerId: offerIdParam } = useLocalSearchParams<{ serviceId?: string; tierId?: string; offerId?: string }>();
   const { session } = useAuth();
   const bookingSubmissionLock = useRef(false);
+  const proDetailRequestId = useRef(0);
   const [services, setServices] = useState<ServiceType[]>([]);
   const [equipmentByService, setEquipmentByService] = useState<Record<number, EquipmentRequirement[]>>({});
   const [serviceIds, setServiceIds] = useState<number[]>([]);
@@ -515,8 +516,10 @@ export function NewBookingScreen() {
   }, [coordinate, scheduledDate, scheduledTime, selectedDuration, selectedOffer, selectedTier?.id, selectedTier?.service_type_id, mode, timing, getScheduledStart]);
 
   async function showProProfile(pro: ProCard) {
+    const requestId = ++proDetailRequestId.current;
     if (expandedProId === pro.pro_id) {
       setExpandedProId(null);
+      setLoadingProDetails(false);
       return;
     }
     setExpandedProId(pro.pro_id);
@@ -524,46 +527,57 @@ export function NewBookingScreen() {
     setProServices([]);
     setProPortfolio([]);
     setLoadingProDetails(true);
-    const [reviewResult, serviceResult, portfolioResult] = await Promise.all([
-      supabase.from('reviews')
-        .select('id, booking_id, client_id, pro_id, rating, comment, created_at')
-        .eq('pro_id', pro.pro_id)
-        .order('created_at', { ascending: false })
-        .limit(5),
-      supabase.from('pro_services')
-        .select('service_type_id, base_price_dop, est_minutes')
-        .eq('pro_id', pro.pro_id)
-        .eq('active', true)
-        .order('base_price_dop'),
-      supabase.from('pro_portfolio')
-        .select('id, object_path, caption')
-        .eq('pro_id', pro.pro_id)
-        .order('sort_order')
-        .order('created_at', { ascending: false })
-        .limit(6),
-    ]);
-    if (reviewResult.error || serviceResult.error || portfolioResult.error) {
-      setError(reviewResult.error?.message ?? serviceResult.error?.message ?? portfolioResult.error?.message ?? 'No pudimos cargar el perfil profesional.');
-    } else {
+    setError(null);
+    try {
+      const [reviewResult, serviceResult, portfolioResult] = await Promise.all([
+        supabase.from('reviews')
+          .select('id, booking_id, client_id, pro_id, rating, comment, created_at')
+          .eq('pro_id', pro.pro_id)
+          .order('created_at', { ascending: false })
+          .limit(5),
+        supabase.from('pro_services')
+          .select('service_type_id, base_price_dop, est_minutes')
+          .eq('pro_id', pro.pro_id)
+          .eq('active', true)
+          .order('base_price_dop'),
+        supabase.from('pro_portfolio')
+          .select('id, object_path, caption')
+          .eq('pro_id', pro.pro_id)
+          .order('sort_order')
+          .order('created_at', { ascending: false })
+          .limit(6),
+      ]);
+      if (requestId !== proDetailRequestId.current) return;
+      if (reviewResult.error || serviceResult.error || portfolioResult.error) {
+        setError(reviewResult.error?.message ?? serviceResult.error?.message ?? portfolioResult.error?.message ?? 'No pudimos cargar el perfil profesional.');
+        return;
+      }
       const serviceRows = serviceResult.data ?? [];
       const serviceIds = serviceRows.map((item) => item.service_type_id);
       const { data: serviceTypes, error: serviceTypesError } = serviceIds.length
         ? await supabase.from('service_types').select('id, name').in('id', serviceIds)
         : { data: [], error: null };
-      if (serviceTypesError) setError(serviceTypesError.message);
-      else {
-        const names = new Map((serviceTypes ?? []).map((item) => [item.id, item.name]));
-        setProServices(serviceRows.map((item) => ({
-          service_type_id: item.service_type_id,
-          service_name: names.get(item.service_type_id) ?? 'Servicio Klipp',
-          base_price_dop: item.base_price_dop,
-          est_minutes: item.est_minutes,
-        })));
+      if (requestId !== proDetailRequestId.current) return;
+      if (serviceTypesError) {
+        setError(serviceTypesError.message);
+        return;
       }
+      const names = new Map((serviceTypes ?? []).map((item) => [item.id, item.name]));
+      setProServices(serviceRows.map((item) => ({
+        service_type_id: item.service_type_id,
+        service_name: names.get(item.service_type_id) ?? 'Servicio Klipp',
+        base_price_dop: item.base_price_dop,
+        est_minutes: item.est_minutes,
+      })));
       setProReviews((reviewResult.data ?? []) as Review[]);
       setProPortfolio((portfolioResult.data ?? []) as PublicPortfolioPhoto[]);
+    } catch (cause) {
+      if (requestId === proDetailRequestId.current) {
+        setError(cause instanceof Error ? cause.message : 'No pudimos cargar el perfil profesional.');
+      }
+    } finally {
+      if (requestId === proDetailRequestId.current) setLoadingProDetails(false);
     }
-    setLoadingProDetails(false);
   }
 
   async function createBooking() {
