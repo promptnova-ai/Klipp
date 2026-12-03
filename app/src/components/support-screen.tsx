@@ -612,7 +612,7 @@ const styles = StyleSheet.create({
   messageBody: { color: KlippColors.navy, fontSize: 13, lineHeight: 19 },
   userMessageBody: { color: KlippColors.white },
   messageTime: { color: KlippColors.muted, fontSize: 9, alignSelf: 'flex-end' },
-  userMessageTime: { color: rgba(255,255,255,0.72) },
+  userMessageTime: { color: 'rgba(255,255,255,0.72)' },
   empty: { color: KlippColors.muted, fontSize: 12, textAlign: 'center', paddingTop: 30 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
   muted: { color: KlippColors.muted, fontSize: 12 },
