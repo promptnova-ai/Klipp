@@ -285,7 +285,6 @@ BEGIN
   UPDATE public.support_conversations
   SET needs_human = true, status = 'waiting_staff',
       priority = CASE WHEN priority IN ('low', 'normal') THEN 'high' ELSE priority END,
-      category = CASE WHEN category = 'general' AND p_reason IS NOT NULL THEN left(trim(p_reason), 60) ELSE category END,
       updated_at = now(), last_message_at = now()
   WHERE id = p_conversation_id AND status <> 'closed';
 
@@ -513,6 +512,13 @@ BEGIN
     RAISE EXCEPTION 'payment does not belong to this support conversation';
   END IF;
 
+  IF EXISTS (
+    SELECT 1 FROM public.support_refund_operations r
+    WHERE r.payment_id = p_payment_id AND r.status IN ('pending', 'processing')
+  ) THEN
+    RAISE EXCEPTION 'a refund for this payment is already pending';
+  END IF;
+
   v_remaining := v_payment.amount_dop - v_payment.refunded_amount_dop;
   IF p_amount_dop > v_remaining THEN
     RAISE EXCEPTION 'refund amount exceeds the remaining refundable balance';
@@ -590,6 +596,101 @@ GRANT EXECUTE ON FUNCTION public.admin_assign_support_conversation(uuid, uuid) T
 GRANT EXECUTE ON FUNCTION public.admin_update_support_conversation(uuid, text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_list_support_payments(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_prepare_support_refund(uuid, uuid, numeric, text, text) TO authenticated;
+
+
+-- Finalization is an atomic service-role-only step. Replays cannot increment refunded_amount twice.
+CREATE OR REPLACE FUNCTION public.support_finalize_refund(
+  p_operation_id uuid,
+  p_provider_refund_id text,
+  p_succeeded boolean,
+  p_error_code text DEFAULT NULL,
+  p_error_message text DEFAULT NULL
+) RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $
+DECLARE
+  v_operation public.support_refund_operations%rowtype;
+  v_payment public.payments%rowtype;
+  v_new_refunded numeric(10,2);
+BEGIN
+  SELECT * INTO v_operation
+  FROM public.support_refund_operations
+  WHERE id = p_operation_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'refund operation not found'; END IF;
+  IF v_operation.status = 'succeeded' THEN RETURN; END IF;
+
+  IF NOT p_succeeded THEN
+    UPDATE public.support_refund_operations
+    SET status = 'failed',
+        error_code = left(coalesce(p_error_code, 'provider_error'), 80),
+        error_message = left(coalesce(p_error_message, 'Stripe could not complete the refund'), 500),
+        updated_at = now()
+    WHERE id = p_operation_id;
+    RETURN;
+  END IF;
+
+  IF NULLIF(trim(p_provider_refund_id), '') IS NULL THEN
+    RAISE EXCEPTION 'provider refund id is required';
+  END IF;
+
+  SELECT * INTO v_payment FROM public.payments
+  WHERE id = v_operation.payment_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'payment not found'; END IF;
+
+  v_new_refunded := v_payment.refunded_amount_dop + v_operation.amount_dop;
+  IF v_new_refunded > v_payment.amount_dop THEN
+    RAISE EXCEPTION 'refund would exceed the original payment amount';
+  END IF;
+
+  UPDATE public.payments
+  SET refunded_amount_dop = v_new_refunded,
+      status = CASE WHEN v_new_refunded >= amount_dop THEN 'refunded'::payment_status ELSE status END,
+      updated_at = now()
+  WHERE id = v_payment.id;
+
+  UPDATE public.support_refund_operations
+  SET status = 'succeeded',
+      provider_refund_id = p_provider_refund_id,
+      error_code = NULL,
+      error_message = NULL,
+      updated_at = now(),
+      completed_at = now()
+  WHERE id = p_operation_id;
+
+  INSERT INTO public.admin_audit_log (actor_id, action, target_id, details)
+  VALUES (
+    v_operation.requested_by, 'payment.refund_succeeded', v_payment.id,
+    jsonb_build_object(
+      'refund_operation_id', p_operation_id,
+      'provider_refund_id', p_provider_refund_id,
+      'amount_dop', v_operation.amount_dop
+    )
+  );
+
+  IF v_operation.conversation_id IS NOT NULL THEN
+    INSERT INTO public.support_messages (
+      conversation_id, sender_type, body, metadata
+    ) VALUES (
+      v_operation.conversation_id, 'system',
+      'El reembolso se ha procesado correctamente.',
+      jsonb_build_object('event', 'refund_succeeded', 'amount_dop', v_operation.amount_dop)
+    );
+  END IF;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.support_finalize_refund(uuid, text, boolean, text, text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.support_finalize_refund(uuid, text, boolean, text, text)
+  TO service_role;
+
+GRANT SELECT, INSERT, UPDATE ON public.support_conversations, public.support_messages
+  TO service_role;
+GRANT SELECT ON public.support_articles TO service_role;
 
 DROP TRIGGER IF EXISTS support_staff_reply_notification ON public.support_messages;
 CREATE TRIGGER support_staff_reply_notification
