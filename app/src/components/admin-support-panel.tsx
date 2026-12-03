@@ -78,7 +78,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
   const [selected, setSelected] = useState<ConversationRow | null>(null);
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
-  const [filter, setFilter] = useState('waiting_staff');
+  const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
   const [internalNote, setInternalNote] = useState(false);
@@ -235,6 +235,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
       return;
     }
     const target = refundTarget;
+    let refundStatus: string | null = null;
     await run(`refund:${target.payment_id}`, async () => {
       const idempotencyKey = `klipp-support-${target.payment_id}-${profile.id}-${Date.now()}`;
       const { data: operationId, error: prepareError } = await supabase.rpc('admin_prepare_support_refund', {
@@ -250,8 +251,9 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
         body: { operationId },
       });
       if (invokeError) throw invokeError;
-      if (data?.status === 'processing') {
-        setNotice('La devolución está en proceso en Stripe. Actualiza la consulta para comprobar el estado.');
+      refundStatus = typeof data?.status === 'string' ? data.status : null;
+      if (refundStatus === 'processing') {
+        setNotice('La devolución está en proceso en Stripe. Vuelve a comprobar el estado antes de abrir otra operación.');
       } else if (data?.success !== true) {
         throw new Error(data?.error ?? 'Stripe no ha confirmado la devolución.');
       }
@@ -260,6 +262,9 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
       setRefundAmount('');
       await loadDetail(selected);
     }, 'Operación de devolución comprobada.');
+    if (refundStatus === 'processing') {
+      setNotice('La devolución está en proceso en Stripe. Vuelve a comprobar el estado antes de abrir otra operación.');
+    }
   }
 
   if (!canManage) return null;
@@ -402,10 +407,20 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
         </View>
       )}
 
+      {refundTarget && (
+        <SurfaceCard style={styles.refundForm}>
+          <Text style={styles.sectionTitle}>Importe y motivo</Text>
+          <Text style={styles.muted}>Puedes hacer una devolución parcial, siempre que no supere el saldo disponible.</Text>
+          <Text style={styles.fieldLabel}>Importe a devolver (DOP)</Text>
+          <TextInput value={refundAmount} onChangeText={setRefundAmount} keyboardType="decimal-pad" style={styles.refundInput} placeholder="0.00" placeholderTextColor={KlippColors.muted} />
+          <Text style={styles.fieldLabel}>Motivo de la devolución</Text>
+          <TextInput value={refundReason} onChangeText={setRefundReason} style={[styles.refundInput, styles.refundReason]} multiline maxLength={500} placeholder="Describe por qué se aprueba la devolución" placeholderTextColor={KlippColors.muted} />
+        </SurfaceCard>
+      )}
       <KlippConfirmDialog
         visible={Boolean(refundTarget)}
         title="Confirmar devolución"
-        description={refundTarget ? `Se enviará a Stripe una devolución de hasta ${Number(refundAmount || 0).toLocaleString('es-DO')} DOP. La operación quedará registrada y no se podrá duplicar.` : ''}
+        description={refundTarget ? `Se enviará a Stripe una devolución de ${Number(refundAmount || 0).toLocaleString('es-DO')} DOP. La operación quedará registrada y no se podrá duplicar.` : ''}
         cancelLabel="Cancelar"
         confirmLabel={busy?.startsWith('refund:') ? 'Procesando…' : 'Confirmar devolución'}
         busy={Boolean(busy?.startsWith('refund:'))}
@@ -474,6 +489,10 @@ const styles = StyleSheet.create({
   paymentAmount: { color: KlippColors.navy, fontSize: 17, fontWeight: '900' },
   paymentWarning: { color: '#9B610E', fontSize: 10, lineHeight: 14, fontWeight: '700' },
   emptyDetail: { alignItems: 'center', justifyContent: 'center', minHeight: 220, gap: 10 },
+  refundForm: { gap: 8, padding: 14 },
+  fieldLabel: { color: KlippColors.navy, fontSize: 10, fontWeight: '900' },
+  refundInput: { minHeight: 42, borderRadius: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: KlippColors.border, paddingHorizontal: 11, paddingVertical: 9, color: KlippColors.navy, fontSize: 12 },
+  refundReason: { minHeight: 72, textAlignVertical: 'top' },
   emptyIcon: { color: '#8275B3', fontSize: 30 },
   empty: { color: KlippColors.muted, textAlign: 'center', paddingVertical: 16, fontSize: 11 },
   loading: { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 },
