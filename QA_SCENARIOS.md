@@ -671,7 +671,7 @@ tokens de sesión, enlaces de confirmación ni coordenadas privadas.
 **Precondición:** Reserva aceptada, pago de prueba con webhook firmado/procesado, importe exacto y moneda DOP.
 
 1. Registrar los eventos autenticados de en-route, llegada, inicio y finalización por el profesional asignado.
-2. Confirmar que el pago capturado figura como `held`, con referencia del proveedor, importe verificado y sin marca de reembolso/conciliación.
+2. Confirmar que el pago capturado figura como `held`, con referencia de PaymentIntent y webhook procesado si es Stripe; o número de orden, RRN, código de respuesta y HMAC verificado si es AZUL; importe y moneda exactos, timestamp de captura y sin marca de reembolso/conciliación.
 3. Intentar confirmar desde otra cuenta de cliente: debe rechazarse.
 4. Confirmar desde la cuenta propietaria de la reserva.
 5. Consultar el historial del monedero y repetir el procesamiento del evento.
