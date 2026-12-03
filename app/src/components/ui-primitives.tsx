@@ -194,7 +194,6 @@ export function PrimaryButton({
             styles.buttonText,
             (isPrimary || isDanger) && styles.buttonTextOnColor,
             variant === 'quiet' && styles.buttonTextQuiet,
-            accentColor && (variant === 'secondary' || variant === 'quiet') && { color: accentColor },
             accentColor && (variant === 'secondary' || variant === 'quiet') ? { color: accentColor } : null,
           ]}>{title}</Text>}
     </MotionPressable>
