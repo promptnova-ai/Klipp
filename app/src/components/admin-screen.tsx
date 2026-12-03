@@ -457,7 +457,7 @@ export function AdminScreen() {
             <SurfaceCard key={staff.user_id} style={styles.card}>
               <Text style={styles.cardTitle}>{staff.full_name || staff.email || 'Empleado'}</Text>
               <Text style={styles.body}>{staff.email || 'Sin correo'}</Text>
-              <View style={styles.employeeHeader}><View style={styles.employeeIdentity}><Text style={styles.label}>Perfil actual</Text><Text style={styles.body}>{staff.template_key === 'custom' ? 'Acceso personalizado' : staffTemplates.find((item) => item.template_key === staff.template_key)?.name ?? staff.template_key}</Text></View><View style={styles.statusPill}><Text style={styles.statusText}>ACTIVO</Text></View></View>
+              <View style={styles.employeeHeader}><View style={styles.employeeIdentity}><Text style={styles.label}>Perfil actual</Text><Text style={styles.body}>{staff.template_key === 'custom' ? 'Acceso personalizado' : staffTemplates.find((item) => item.template_key === staff.template_key)?.name ?? staff.template_key}</Text></View><StatusPill label="ACTIVO" tone="success" /></View>
               <View style={styles.actions}>
                 {staffTemplates.map((template) => (
                   <KlippChip
@@ -526,9 +526,7 @@ export function AdminScreen() {
             <View key={issue.issue_id} style={styles.card}>
               <View style={styles.employeeHeader}>
                 <Text style={styles.cardTitle}>{issue.category.replaceAll('_', ' ')}</Text>
-                <View style={[styles.issueStatus, issue.status === 'resolved' && styles.issueStatusDone, issue.status === 'in_review' && styles.issueStatusReview]}>
-                  <Text style={styles.issueStatusText}>{issue.status === 'open' ? 'ABIERTA' : issue.status === 'in_review' ? 'EN REVISIÓN' : 'RESUELTA'}</Text>
-                </View>
+                <StatusPill label={issue.status === 'open' ? 'ABIERTA' : issue.status === 'in_review' ? 'EN REVISIÓN' : 'RESUELTA'} tone={issue.status === 'resolved' ? 'success' : issue.status === 'in_review' ? 'info' : 'warning'} />
               </View>
               <Text style={styles.body}>Reportada por: {issue.reporter_name || issue.reporter_email || 'Usuario'}{issue.reporter_email ? ` · ${issue.reporter_email}` : ''}</Text>
               {issue.professional_name && <Text style={styles.body}>Profesional: {issue.professional_name}</Text>}
