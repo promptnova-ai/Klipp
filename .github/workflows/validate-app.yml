@@ -91,6 +91,9 @@ jobs:
       - name: Lint updated admin operations controls
         run: npx eslint src/components/admin-operations-panel.tsx
 
+      - name: Lint client, professional and admin support flows
+        run: npx eslint src/components/support-screen.tsx src/components/admin-support-panel.tsx src/app/support.tsx src/app/_layout.tsx
+
       - name: Lint full-app authentication and shared controls
         run: npx eslint src/components/auth-screen.tsx src/components/ui-primitives.tsx
       - name: Lint the localized web root document
@@ -140,3 +143,9 @@ jobs:
 
       - name: Type-check booking route ETA
         run: deno check supabase/functions/booking-route-eta/index.ts
+
+      - name: Type-check AI support chat
+        run: deno check supabase/functions/support-chat/index.ts
+
+      - name: Type-check Stripe Connect support refunds
+        run: deno check supabase/functions/support-refund/index.ts
