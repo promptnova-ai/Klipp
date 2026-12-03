@@ -709,7 +709,11 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                           </View>
                           <Text style={styles.paymentAmount}>{Number(payment.amount_dop).toLocaleString('es-DO')} DOP</Text>
                           <Text style={styles.muted}>Devuelto: {Number(payment.refunded_amount_dop ?? 0).toLocaleString('es-DO')} · Disponible: {remaining.toLocaleString('es-DO')} DOP</Text>
-                          {payment.provider !== 'stripe' && <Text style={styles.paymentWarning}>Proveedor {payment.provider.toUpperCase()}: no se puede devolver automáticamente con el flujo de Stripe.</Text>}
+                          {payment.provider === 'azul' ? (
+                            <Text style={styles.paymentWarning}>AZUL: la devolución todavía no está conectada en este entorno. No marques el pago como devuelto manualmente; hace falta completar la integración de AZUL y validar la operación con el proveedor.</Text>
+                          ) : payment.provider !== 'stripe' ? (
+                            <Text style={styles.paymentWarning}>Proveedor {payment.provider.toUpperCase()}: no existe un flujo de devolución habilitado desde soporte.</Text>
+                          ) : null}
                           {payment.provider === 'stripe' && !payment.refund_supported && <Text style={styles.paymentWarning}>Este tipo o estado de pago no admite devolución automática desde soporte.</Text>}
                           {canRefund && payment.refund_supported && remaining > 0 && selected.status !== 'resolved' && (
                             <PrimaryButton title="Preparar devolución" variant="secondary" onPress={() => {
