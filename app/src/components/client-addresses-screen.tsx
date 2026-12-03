@@ -7,6 +7,7 @@ import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { LocationPicker } from '@/components/location-picker';
 import { KlippColors } from '@/lib/brand';
+import { KlippAccordion } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import type { Address } from '@/lib/types';
 
@@ -127,8 +128,8 @@ export function ClientAddressesScreen() {
         </View>
       ))}
 
-      <View style={styles.form}>
-        <Text style={styles.sectionTitle}>Añadir dirección</Text>
+      <KlippAccordion title="Añadir dirección" subtitle="Guarda una ubicación con GPS para futuras reservas." defaultExpanded>
+        <View style={{ gap: 12 }}>
         <Text style={styles.label}>Nombre para identificarla</Text>
         <TextInput onChangeText={setLabel} placeholder="Casa, trabajo..." placeholderTextColor={KlippColors.hint} style={styles.input} value={label} />
         <Text style={styles.label}>Ubicación del servicio</Text>
@@ -152,7 +153,8 @@ export function ClientAddressesScreen() {
         <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveAddress()} style={[styles.button, saving && styles.disabled]}>
           <Text style={styles.buttonText}>{saving ? 'Guardando...' : 'Guardar dirección'}</Text>
         </Pressable>
-      </View>
+        </View>
+      </KlippAccordion>
     </ScrollView>
   );
 }
