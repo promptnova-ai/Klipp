@@ -7,6 +7,7 @@ import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { KlippMark } from '@/components/klipp-mark';
 import { KlippColors } from '@/lib/brand';
+import { PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
 
@@ -322,8 +323,11 @@ export function ProRequestsScreen() {
         </View>
       )}
       {reassignments.map((request) => (
-        <View key={request.request_id} style={styles.card}>
-          <Text style={styles.cardTitle}>Solicitud de sustitución</Text>
+        <SurfaceCard key={request.request_id} style={styles.card}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <Text style={styles.cardTitle}>Solicitud de sustitución</Text>
+            <StatusPill label="SUSTITUCIÓN" tone="warning" />
+          </View>
           <Text style={styles.body}>Klipp te propone asumir una reserva confirmada que actualmente tiene otro profesional.</Text>
           <Text style={styles.body}>Servicio: {request.service_name ?? 'Servicio Klipp'} · {request.pricing_tier_label ?? `${request.est_minutes} min`}</Text>
           <Text style={styles.body}>Fecha: {formatBusinessDate(request.scheduled_start)}</Text>
@@ -336,12 +340,15 @@ export function ProRequestsScreen() {
             <ResponseButton disabled={busyId === request.request_id} label={busyId === request.request_id ? 'Enviando...' : 'Aceptar sustitución'} onPress={() => void respondReassignment(request.request_id, true)} />
             <ResponseButton secondary disabled={busyId === request.request_id} label="Rechazar" onPress={() => void respondReassignment(request.request_id, false)} />
           </View>
-        </View>
+        </SurfaceCard>
       ))}
       {requests.length > 0 && reassignments.length > 0 && <Text style={styles.sectionTitle}>Otras solicitudes</Text>}
       {requests.map((request) => (
-        <View key={request.id} style={styles.card}>
-          <Text style={styles.cardTitle}>{request.service_name}</Text>
+        <SurfaceCard key={request.id} style={styles.card}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <Text style={styles.cardTitle}>{request.service_name}</Text>
+            <StatusPill label="PENDIENTE" tone="info" />
+          </View>
           {!!request.pricing_tier_label && <Text style={styles.body}>{request.pricing_tier_label}</Text>}
           <Text style={styles.body}>Cliente: {request.client_name}</Text>
           <Text style={styles.body}>Ubicación: {request.address_text ?? 'No disponible'}</Text>
@@ -353,7 +360,7 @@ export function ProRequestsScreen() {
             <ResponseButton disabled={busyId === request.id || new Date(request.expires_at).getTime() <= nowMs} label={busyId === request.id ? 'Enviando...' : 'Aceptar'} onPress={() => void respond(request.id, true)} />
             <ResponseButton secondary disabled={busyId === request.id || new Date(request.expires_at).getTime() <= nowMs} label="Rechazar" onPress={() => void respond(request.id, false)} />
           </View>
-        </View>
+        </SurfaceCard>
       ))}
     </ScrollView>
     </>
@@ -460,9 +467,13 @@ function HoldToReject({ disabled, onReject }: { disabled: boolean; onReject: () 
 
 function ResponseButton({ label, onPress, disabled, secondary = false }: { label: string; onPress: () => void; disabled: boolean; secondary?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, secondary && styles.secondaryButton, disabled && styles.disabled]}>
-      <Text style={[styles.buttonText, secondary && styles.secondaryText]}>{label}</Text>
-    </Pressable>
+    <PrimaryButton
+      title={label}
+      onPress={onPress}
+      disabled={disabled}
+      variant={secondary ? 'secondary' : 'primary'}
+      style={{ flex: 1, minWidth: 0 }}
+    />
   );
 }
 
