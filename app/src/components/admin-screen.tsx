@@ -117,7 +117,7 @@ export function AdminScreen() {
 
       const permissionCodes = [
         'accounts.read', 'accounts.manage_clients', 'verification.review',
-        'catalog.manage', 'bookings.read', 'bookings.manage',
+        'catalog.manage', 'bookings.read', 'bookings.manage', 'support.manage',
       ];
       const permissionResults = owner
         ? permissionCodes.map(() => ({ data: true, error: null }))
