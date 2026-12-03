@@ -34,7 +34,7 @@ SET requester_id = coalesce(c.requester_id, c.client_id),
     needs_human = c.needs_human OR c.handoff_requested,
     last_message_at = greatest(c.last_message_at, c.updated_at)
 FROM public.profiles p
-WHERE p.id = c.client_id AND (c.requester_id IS NULL OR c.requester_role IS NULL);
+WHERE p.id = c.client_id;
 
 UPDATE public.support_conversations
 SET requester_id = client_id
@@ -577,6 +577,54 @@ BEGIN
   ORDER BY p.created_at DESC;
 END;
 $$;
+
+
+CREATE OR REPLACE FUNCTION public.admin_list_support_refunds(p_conversation_id uuid)
+RETURNS TABLE (
+  refund_request_id uuid,
+  payment_id uuid,
+  amount_dop numeric,
+  currency_code text,
+  reason text,
+  customer_note text,
+  status text,
+  stripe_refund_id text,
+  transfer_reversal_pending boolean,
+  failure_message text,
+  created_at timestamptz,
+  updated_at timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth
+AS $
+BEGIN
+  IF NOT (public.is_super_admin() OR public.has_admin_permission('support.manage')) THEN
+    RAISE EXCEPTION 'permission denied: support.manage';
+  END IF;
+  RETURN QUERY
+  SELECT r.id, r.payment_id, r.amount_minor::numeric / 100, r.currency_code,
+         r.reason, r.customer_note, r.status, r.stripe_refund_id,
+         r.transfer_reversal_pending, r.failure_message, r.created_at, r.updated_at
+  FROM public.stripe_refund_requests r
+  JOIN public.support_conversations c ON c.booking_id = r.booking_id
+  WHERE c.id = p_conversation_id
+  ORDER BY r.created_at DESC
+  LIMIT 50;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.admin_list_support_refunds(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_list_support_refunds(uuid) TO authenticated;
+
+DO $
+DECLARE v_sequence text;
+BEGIN
+  v_sequence := pg_get_serial_sequence('public.support_messages','id');
+  IF v_sequence IS NOT NULL THEN
+    EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE %s TO authenticated', v_sequence);
+  END IF;
+END $;
 
 CREATE OR REPLACE FUNCTION public.admin_create_support_refund(
   p_conversation_id uuid,
