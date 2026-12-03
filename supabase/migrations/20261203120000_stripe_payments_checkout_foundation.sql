@@ -347,9 +347,13 @@ BEGIN
     END IF;
   ELSE
     UPDATE public.bookings
-    SET status = 'expired'
+    SET status = CASE
+      WHEN status = 'awaiting_payment' THEN 'expired'::public.booking_status
+      WHEN status = 'scheduled' THEN 'disputed'::public.booking_status
+      ELSE status
+    END
     WHERE id = v_booking.id
-      AND status = 'awaiting_payment';
+      AND status IN ('awaiting_payment', 'scheduled');
   END IF;
 
   UPDATE public.stripe_webhook_events
