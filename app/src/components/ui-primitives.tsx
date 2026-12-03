@@ -384,7 +384,7 @@ export function KlippBottomSheet({
   return (
     <Modal animationType={reducedMotion ? 'none' : 'slide'} transparent visible={visible} statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.sheetOverlay}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar panel" onPress={onClose} style={StyleSheet.absoluteFillObject} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar panel" onPress={onClose} style={StyleSheet.absoluteFill} />
         <View accessibilityViewIsModal accessibilityLabel={accessibilityLabel} style={[styles.sheetPanel, { maxHeight: maxHeight ?? '92%' }]}>
           <View style={styles.sheetHandle} />
           {children}
@@ -407,7 +407,7 @@ export function KlippConfirmDialog({
   return (
     <Modal visible={visible} transparent animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={onCancel}>
       <View style={styles.dialogOverlay}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar confirmación" disabled={busy} onPress={onCancel} style={StyleSheet.absoluteFillObject} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar confirmación" disabled={busy} onPress={onCancel} style={StyleSheet.absoluteFill} />
         <View accessibilityViewIsModal style={styles.dialogCard}>
           <Text accessibilityRole="header" style={styles.dialogTitle}>{title}</Text>
           <Text style={styles.dialogDescription}>{description}</Text>
