@@ -94,31 +94,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
-    if (!session) {
-      setProfile(null);
-      setProfileError(null);
-      setLoading(false);
-      return () => {
-        mounted = false;
-      };
-    }
-
-    setLoading(true);
-    void supabase
-      .from('profiles')
-      .select('id, role, full_name, phone, avatar_url, created_at')
-      .eq('id', session.user.id)
-      .single()
-      .then(({ data, error }) => {
+    void Promise.resolve().then(async () => {
+      if (!mounted) return;
+      if (!session) {
+        setProfile(null);
+        setProfileError(null);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id, role, full_name, phone, avatar_url, created_at')
+          .eq('id', session.user.id)
+          .single();
         if (!mounted) return;
         setProfile(data as Profile | null);
         setProfileError(error?.message ?? null);
-        setLoading(false);
-      });
-
-    return () => {
-      mounted = false;
-    };
+      } catch (cause) {
+        if (!mounted) return;
+        setProfile(null);
+        setProfileError(cause instanceof Error ? cause.message : 'No pudimos cargar tu perfil.');
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    });
+    return () => { mounted = false; };
   }, [session]);
 
   async function signIn(email: string, password: string) {
