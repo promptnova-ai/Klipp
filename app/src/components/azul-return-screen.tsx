@@ -13,8 +13,11 @@ type PaymentResult = {
   id: string;
   booking_id: string;
   amount_dop: number;
-  status: 'pending' | 'held' | 'released' | 'refunded' | 'failed';
+  status: 'pending' | 'held' | 'released' | 'voided' | 'refunded' | 'failed';
   response_message: string | null;
+  captured_at: string | null;
+  void_required_at: string | null;
+  voided_at: string | null;
   refund_required_at: string | null;
   reconciliation_required_at: string | null;
 };
@@ -39,7 +42,7 @@ export function AzulReturnScreen() {
     try {
       const { data, error: paymentError } = await supabase
         .from('payments')
-        .select('id, booking_id, amount_dop, status, response_message, refund_required_at, reconciliation_required_at')
+        .select('id, booking_id, amount_dop, status, response_message, captured_at, void_required_at, voided_at, refund_required_at, reconciliation_required_at')
         .eq('id', paymentId)
         .maybeSingle();
       if (paymentError) throw paymentError;
@@ -56,29 +59,51 @@ export function AzulReturnScreen() {
     void Promise.resolve().then(() => refresh());
   }, [refresh]);
 
-  const paymentReviewRequired = Boolean(payment?.refund_required_at || payment?.reconciliation_required_at);
+  const paymentReviewRequired = Boolean(payment?.refund_required_at || payment?.reconciliation_required_at || payment?.void_required_at);
   const title = loading
     ? 'Verificando tu pago'
-    : paymentReviewRequired
-      ? 'Pago en revisión'
-      : payment?.status === 'held' || payment?.status === 'released'
-        ? 'Pago confirmado'
-        : payment?.status === 'failed'
-          ? 'Pago no aprobado'
-          : returnStatus === 'cancelled'
-            ? 'Pago no completado'
-            : 'Pago pendiente de confirmación';
+    : payment?.void_required_at
+      ? 'Anulación en curso'
+      : payment?.refund_required_at
+        ? 'Devolución pendiente'
+        : payment?.reconciliation_required_at
+          ? 'Pago en revisión'
+          : payment?.status === 'voided'
+            ? 'Autorización anulada'
+            : payment?.status === 'refunded'
+              ? 'Reembolso confirmado'
+              : payment?.status === 'held'
+                ? 'Importe autorizado'
+                : payment?.status === 'released'
+                  ? 'Pago capturado'
+                  : payment?.status === 'failed'
+                    ? 'Pago no aprobado'
+                    : returnStatus === 'cancelled'
+                      ? 'Pago no completado'
+                      : 'Pago pendiente de confirmación';
   const message = loading
     ? 'Estamos consultando el estado directamente con Klipp.'
-    : paymentReviewRequired
-      ? 'AZUL confirmó una operación que requiere conciliación. No vuelvas a pagar; el equipo de Klipp revisará el caso.'
-      : payment?.status === 'held' || payment?.status === 'released'
-        ? 'El pago está confirmado. Klipp enviará o ha enviado tu solicitud a los profesionales disponibles.'
-        : payment?.status === 'failed'
-          ? 'AZUL no aprobó el pago. Puedes volver a intentarlo desde la reserva.'
-          : returnStatus === 'cancelled'
-            ? 'Saliste de la página de AZUL antes de completar el pago. No repitas el intento: esperamos la confirmación del proveedor y, si no llega, se abrirá una conciliación.'
-            : 'Todavía no tenemos una confirmación definitiva. No repitas el pago hasta actualizar el estado.';
+    : payment?.void_required_at
+      ? 'Klipp está solicitando a AZUL que anule la autorización. No vuelvas a pagar; actualizaremos el estado cuando AZUL responda.'
+      : payment?.refund_required_at
+        ? 'La operación requiere una devolución. El equipo financiero está gestionando la operación con AZUL.'
+        : payment?.reconciliation_required_at
+          ? 'La respuesta de AZUL necesita conciliación. No vuelvas a pagar; el equipo de Klipp revisará el caso.'
+          : payment?.status === 'voided'
+            ? 'La autorización se ha anulado. No se realizará el cargo.'
+            : payment?.status === 'refunded'
+              ? 'AZUL ha confirmado la devolución.'
+              : payment?.status === 'held'
+                ? 'AZUL ha autorizado temporalmente el importe, pero todavía no lo ha cobrado. La solicitud se ha enviado a los profesionales disponibles.'
+                : payment?.status === 'released'
+                  ? 'AZUL ha capturado el pago después de que confirmaras que el servicio se completó.'
+                  : payment?.status === 'failed'
+                    ? 'AZUL no aprobó el pago. Puedes volver a intentarlo desde la reserva si esta sigue activa.'
+                    : returnStatus === 'cancelled'
+                      ? 'Saliste de la página de AZUL antes de completar el pago. No repitas el intento; esperamos la confirmación del proveedor y, si no llega, se abrirá una conciliación.'
+                      : returnStatus === 'authorized'
+                        ? 'AZUL ha autorizado el importe. Estamos actualizando tu reserva.'
+                        : 'Todavía no tenemos una confirmación definitiva. No repitas el pago hasta actualizar el estado.';
 
   return (
     <RoleGuard role="client">
