@@ -44,6 +44,31 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Report dependency vulnerabilities
+        run: |
+          npm audit --json > /tmp/klipp-audit-all.json || true
+          npm audit --omit=dev --json > /tmp/klipp-audit-production.json || true
+          node - <<'NODE'
+          const fs = require('node:fs');
+          for (const [label, path] of [
+            ['all dependencies', '/tmp/klipp-audit-all.json'],
+            ['production dependencies', '/tmp/klipp-audit-production.json'],
+          ]) {
+            const report = JSON.parse(fs.readFileSync(path, 'utf8'));
+            const counts = report.metadata?.vulnerabilities ?? {};
+            console.log(`Audit: ${label}`, counts);
+            for (const [name, issue] of Object.entries(report.vulnerabilities ?? {})) {
+              console.log(JSON.stringify({
+                package: name,
+                severity: issue.severity,
+                direct: issue.isDirect,
+                range: issue.range,
+                fixAvailable: issue.fixAvailable,
+              }));
+            }
+          }
+          NODE
+
       - name: Verify RootNative packages
         run: npm ls @rootnative/components @rootnative/core @rootnative/inertia react-native-svg
 
