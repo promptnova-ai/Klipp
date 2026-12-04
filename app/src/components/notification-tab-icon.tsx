@@ -4,6 +4,7 @@ import { SymbolView } from 'expo-symbols';
 
 import { useAuth } from '@/components/auth-provider';
 import { supabase } from '../../lib/supabase';
+import { KlippColors } from '@/lib/brand';
 
 export function NotificationTabIcon({ color }: { color: string }) {
   const { session } = useAuth();
@@ -65,6 +66,6 @@ export function NotificationTabIcon({ color }: { color: string }) {
 
 const styles = StyleSheet.create({
   container: { width: 28, height: 24, alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', top: -7, right: -9, minWidth: 16, height: 16, paddingHorizontal: 3, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E11D48', borderWidth: 1, borderColor: '#FFFFFF' },
-  badgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800' },
+  badge: { position: 'absolute', top: -7, right: -9, minWidth: 16, height: 16, paddingHorizontal: 3, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: KlippColors.danger, borderWidth: 1, borderColor: KlippColors.white },
+  badgeText: { color: KlippColors.white, fontSize: 9, fontWeight: '800' },
 });
