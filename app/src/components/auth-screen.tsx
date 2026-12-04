@@ -267,6 +267,9 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                 <KlippTextField
                   label="Contraseña"
                   autoComplete={isRegister ? 'new-password' : 'current-password'}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  spellCheck={false}
                   onChangeText={setPassword}
                   placeholder={isRegister ? 'Al menos 8 caracteres' : 'Tu contraseña'}
                   secureTextEntry={!showPassword}
