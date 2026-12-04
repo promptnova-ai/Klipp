@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { KlippColors } from '@/lib/brand';
+import { KlippTextField, PrimaryButton } from '@/components/ui-primitives';
 
 export type MapCoordinate = { latitude: number; longitude: number };
 
@@ -10,8 +11,13 @@ export function LocationPicker({ coordinate, onChange }: { coordinate: MapCoordi
   const [longitude, setLongitude] = useState(String(coordinate.longitude));
 
   useEffect(() => {
-    setLatitude(String(coordinate.latitude));
-    setLongitude(String(coordinate.longitude));
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      setLatitude(String(coordinate.latitude));
+      setLongitude(String(coordinate.longitude));
+    });
+    return () => { active = false; };
   }, [coordinate.latitude, coordinate.longitude]);
 
   function applyCoordinates() {
@@ -29,27 +35,24 @@ export function LocationPicker({ coordinate, onChange }: { coordinate: MapCoordi
       <Text style={styles.title}>Punto de recogida</Text>
       <Text style={styles.coordinates}>{coordinate.latitude.toFixed(5)}, {coordinate.longitude.toFixed(5)}</Text>
       <View style={styles.coordinateFields}>
-        <TextInput accessibilityLabel="Latitud del punto" keyboardType="numbers-and-punctuation" onChangeText={setLatitude} style={styles.coordinateInput} value={latitude} />
-        <TextInput accessibilityLabel="Longitud del punto" keyboardType="numbers-and-punctuation" onChangeText={setLongitude} style={styles.coordinateInput} value={longitude} />
+        <KlippTextField label="Latitud" accessibilityLabel="Latitud del punto" keyboardType="numbers-and-punctuation" onChangeText={setLatitude} containerStyle={styles.coordinateField} inputStyle={styles.coordinateInput} value={latitude} />
+        <KlippTextField label="Longitud" accessibilityLabel="Longitud del punto" keyboardType="numbers-and-punctuation" onChangeText={setLongitude} containerStyle={styles.coordinateField} inputStyle={styles.coordinateInput} value={longitude} />
       </View>
-      <Pressable accessibilityRole="button" onPress={applyCoordinates} style={({ pressed }) => [styles.applyButton, pressed && styles.pressed]}>
-        <Text style={styles.applyText}>Aplicar punto</Text>
-      </Pressable>
+      <PrimaryButton title="Aplicar punto" onPress={applyCoordinates} accentColor={KlippColors.cobaltDark} style={styles.applyButton} />
       <Text style={styles.hint}>Ajusta el punto cambiando las coordenadas o desde el mapa en la app móvil.</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { minHeight: 190, alignItems: 'center', justifyContent: 'center', padding: 12, borderRadius: 16, backgroundColor: '#EEF4FF', gap: 7 },
+  container: { minHeight: 190, alignItems: 'center', justifyContent: 'center', padding: 12, borderRadius: 20, backgroundColor: KlippColors.surfaceBlue, gap: 7 },
   pin: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 23, backgroundColor: KlippColors.white },
   pinText: { color: KlippColors.blue, fontSize: 26 },
   title: { color: KlippColors.navy, fontSize: 14, fontWeight: '700' },
   coordinates: { color: KlippColors.slate, fontSize: 12 },
   hint: { color: KlippColors.muted, fontSize: 11 },
   coordinateFields: { flexDirection: 'row', gap: 8 },
-  coordinateInput: { width: 120, minHeight: 38, paddingHorizontal: 8, borderWidth: 1, borderColor: '#D8E0EA', borderRadius: 8, backgroundColor: '#FFFFFF', color: KlippColors.slate, fontSize: 12 },
-  applyButton: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 9, backgroundColor: KlippColors.blue },
-  applyText: { color: KlippColors.white, fontSize: 12, fontWeight: '700' },
-  pressed: { opacity: 0.86 },
+  coordinateField: { flex: 1, minWidth: 0 },
+  coordinateInput: { width: 120, minHeight: 38, paddingHorizontal: 8, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12, backgroundColor: KlippColors.white, color: KlippColors.slate, fontSize: 12 },
+  applyButton: { minWidth: 150 },
 });

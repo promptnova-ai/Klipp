@@ -50,7 +50,7 @@ export function AdminOperationsMap({ points }: { points: OperationsMapPoint[] })
                 coordinate={{ latitude: point.latitude, longitude: point.longitude }}
                 title={point.professionalName || 'Profesional'}
                 description={`${point.serviceName || 'Servicio Klipp'} · ${stale ? 'GPS desactualizado' : point.status}`}
-                pinColor={stale ? '#DC2626' : point.selected ? '#F59E0B' : '#208AEF'}
+                pinColor={stale ? '#DC2626' : point.selected ? '#F59E0B' : 'KlippColors.cobalt'}
                 onPress={point.onSelect}
               />
             );
@@ -68,8 +68,8 @@ const styles = StyleSheet.create({
   heading: { gap: 3 },
   title: { color: KlippColors.navy, fontSize: 15, fontWeight: '800' },
   caption: { color: KlippColors.muted, fontSize: 11 },
-  map: { height: 310, overflow: 'hidden', borderRadius: 13, backgroundColor: '#E8EEF7' },
-  empty: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#FFFFFFB8' },
+  map: { height: 310, overflow: 'hidden', borderRadius: 13, backgroundColor: 'KlippColors.surfaceMuted' },
+  empty: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: 'KlippColors.white' },
   emptyText: { color: KlippColors.slate, textAlign: 'center', fontSize: 13 },
   legend: { color: KlippColors.muted, fontSize: 10 },
 });

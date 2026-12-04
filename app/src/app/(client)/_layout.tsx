@@ -1,24 +1,30 @@
 import { Tabs } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 
 import { RoleGuard } from '@/components/role-guard';
+import { RootNativeTabBar } from '@/components/rootnative-tab-bar';
+import { SymbolView } from 'expo-symbols';
 import { NotificationTabIcon } from '@/components/notification-tab-icon';
-import { KlippColors, RoleThemes } from '@/lib/brand';
+import { RoleThemes } from '@/lib/brand';
 
 export default function ClientLayout() {
   return (
     <RoleGuard role="client">
       <Tabs
+        tabBar={(props) => (
+          <RootNativeTabBar
+            {...props}
+            visibleRouteNames={['index', 'addresses', 'bookings', 'notifications', 'account']}
+            accentColor={RoleThemes.client.accentStrong}
+            accentSoftColor={RoleThemes.client.accentSoft}
+          />
+        )}
         screenOptions={{
           headerShown: false,
-          tabBarActiveTintColor: RoleThemes.client.accent,
-          tabBarInactiveTintColor: '#8A94A6',
-          tabBarStyle: { height: 76, paddingTop: 9, paddingBottom: 10, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: KlippColors.border, elevation: 0, shadowColor: KlippColors.navy, shadowOpacity: 0.055, shadowOffset: { width: 0, height: -5 }, shadowRadius: 18 },
+          tabBarHideOnKeyboard: true,
           sceneStyle: { backgroundColor: RoleThemes.client.canvas },
           animation: 'fade',
-          tabBarLabelStyle: { fontSize: 11, fontWeight: '700', letterSpacing: 0.1 },
-          tabBarItemStyle: { paddingVertical: 3 },
-        }}>
+        }}
+      >
         <Tabs.Screen name="index" options={{ title: 'Inicio', tabBarIcon: ({ color }) => <SymbolView name={{ ios: 'house.fill', android: 'home', web: 'home' }} tintColor={String(color)} size={20} /> }} />
         <Tabs.Screen name="addresses" options={{ title: 'Direcciones', tabBarIcon: ({ color }) => <SymbolView name={{ ios: 'mappin.and.ellipse', android: 'location_on', web: 'place' }} tintColor={String(color)} size={20} /> }} />
         <Tabs.Screen name="bookings" options={{ title: 'Reservas', tabBarIcon: ({ color }) => <SymbolView name={{ ios: 'calendar', android: 'event_note', web: 'event_note' }} tintColor={String(color)} size={20} /> }} />

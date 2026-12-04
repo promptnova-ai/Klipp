@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Location from 'expo-location';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { CoverageRadiusPicker, type CoverageCoordinate } from '@/components/coverage-radius-picker';
-import { KlippColors } from '@/lib/brand';
+import { KlippColors, RoleThemes } from '@/lib/brand';
+import { serviceArt } from '@/lib/service-art';
+import { KlippAccordion, KlippChoiceCard, KlippConfirmDialog, KlippSegmentedControl, KlippTextField, MotionPressable, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import type { ProAvailability, ProProfile, PricingTier, ServiceType, VerificationStatus } from '@/lib/types';
 
@@ -75,11 +78,13 @@ function verificationLabel(status: VerificationStatus) {
 }
 
 export function ProProfileScreen() {
+  const router = useRouter();
   const { session, signOut } = useAuth();
   const userId = session?.user.id;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [proProfile, setProProfile] = useState<ProProfile | null>(null);
@@ -104,11 +109,16 @@ export function ProProfileScreen() {
   const [uploadingVerification, setUploadingVerification] = useState(false);
   const [portfolio, setPortfolio] = useState<PortfolioPhoto[]>([]);
   const [uploadingPortfolio, setUploadingPortfolio] = useState(false);
+  const onboardingMetadata = session?.user.user_metadata?.pro_onboarding;
 
   const loadProfile = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
+    try {
     const [profileResult, accountProfileResult, availabilityResult, catalogResult, offeredResult, equipmentResult, portfolioResult, tiersResult] = await Promise.all([
       supabase.from('pro_profiles').select('*').eq('user_id', userId).single(),
       supabase.from('profiles').select('phone').eq('id', userId).single(),
@@ -128,7 +138,7 @@ export function ProProfileScreen() {
     }
     setPortfolio((portfolioResult.data ?? []) as PortfolioPhoto[]);
     const savedProfile = profileResult.data as ProProfile;
-    const registrationDraft = getRegistrationDraft(session?.user.user_metadata?.pro_onboarding);
+    const registrationDraft = getRegistrationDraft(onboardingMetadata);
     setProProfile(savedProfile);
     setPhone(typeof accountProfileResult.data?.phone === 'string' ? accountProfileResult.data.phone : '');
     setBio(savedProfile.bio ?? registrationDraft?.bio ?? '');
@@ -182,8 +192,12 @@ export function ProProfileScreen() {
     setEquipmentByService(Object.fromEntries(services.map((service) => [service.id, equipment.filter((item) => item.service_type_id === service.id)])));
     setSelectedServices(configuredServices.map((service) => service.service_type_id).slice(0, 1));
     setServiceDetails(Object.fromEntries(configuredServices.map((service) => [service.service_type_id, service.details ?? {}])));
-    setLoading(false);
-  }, [userId]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar tu perfil profesional. Comprueba tu conexión.');
+    } finally {
+      setLoading(false);
+    }
+  }, [userId, onboardingMetadata]);
 
   useEffect(() => {
     void Promise.resolve().then(loadProfile);
@@ -194,14 +208,19 @@ export function ProProfileScreen() {
     setSaving(true);
     setError(null);
     setNotice(null);
-    const { data, error: policyError } = await supabase.rpc('confirm_pro_equipment_policy');
-    if (policyError) {
-      setError(policyError.message);
-    } else {
-      setProProfile({ ...proProfile, equipment_policy_accepted_at: data as string });
-      setNotice('Compromiso de equipamiento confirmado. Ya puedes recibir solicitudes si cumples los demás requisitos.');
+    try {
+      const { data, error: policyError } = await supabase.rpc('confirm_pro_equipment_policy');
+      if (policyError) {
+        setError(policyError.message);
+      } else {
+        setProProfile({ ...proProfile, equipment_policy_accepted_at: data as string });
+        setNotice('Compromiso de equipamiento confirmado. Ya puedes recibir solicitudes si cumples los demás requisitos.');
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos guardar la confirmación del compromiso.');
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   async function uploadVerificationDocument() {
@@ -313,14 +332,22 @@ export function ProProfileScreen() {
   async function deletePortfolioPhoto(photo: PortfolioPhoto) {
     if (!userId) return;
     setError(null);
-    const { error: rowError } = await supabase.from('pro_portfolio').delete().eq('id', photo.id).eq('pro_id', userId);
-    if (rowError) {
-      setError(rowError.message);
-      return;
+    try {
+      const { error: rowError } = await supabase.from('pro_portfolio').delete().eq('id', photo.id).eq('pro_id', userId);
+      if (rowError) {
+        setError(rowError.message);
+        return;
+      }
+      setPortfolio((current) => current.filter((item) => item.id !== photo.id));
+      try {
+        const { error: fileError } = await supabase.storage.from('pro-portfolio').remove([photo.object_path]);
+        if (fileError) setError(`La foto se quitó del perfil, pero no se pudo borrar el archivo: ${fileError.message}`);
+      } catch {
+        setError('La foto se quitó del perfil, pero no pudimos limpiar el archivo almacenado.');
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos quitar la foto del perfil.');
     }
-    const { error: fileError } = await supabase.storage.from('pro-portfolio').remove([photo.object_path]);
-    if (fileError) setError(`La foto se quitó del perfil, pero no se pudo borrar el archivo: ${fileError.message}`);
-    setPortfolio((current) => current.filter((item) => item.id !== photo.id));
   }
 
   async function saveProfile() {
@@ -383,6 +410,7 @@ export function ProProfileScreen() {
     setSaving(true);
     setError(null);
     setNotice(null);
+    try {
     const { error: updateError } = await supabase
       .from('pro_profiles')
       .update({ bio: bio.trim() || null, years_experience: parsedYears, transport_type: transportType.trim() || null })
@@ -518,7 +546,11 @@ export function ProProfileScreen() {
       service_area_longitude: coverageCenter?.longitude ?? null,
       service_area_radius_m: coverageCenter ? coverageRadiusKm * 1000 : null,
     });
-    setSaving(false);
+    } catch {
+      setError('No pudimos terminar de guardar todos los cambios. Revisa de nuevo el perfil antes de repetir la operación.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function setCoverageFromCurrentLocation() {
@@ -538,14 +570,14 @@ export function ProProfileScreen() {
 
   function toggleService(serviceId: number) {
     setSelectedServices((current) => {
-      if (current.includes(serviceId)) return [];
+      if (current.includes(serviceId)) return current;
       setServiceDetails((details) => ({ ...details, [serviceId]: details[serviceId] ?? {} }));
       return [serviceId];
     });
   }
 
   async function addAvailability() {
-    if (!userId) return;
+    if (!userId || addingAvailability) return;
     const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
     if (!timePattern.test(startTime) || !timePattern.test(endTime) || startTime >= endTime) {
       setError('Usa horas válidas en formato HH:MM y asegúrate de que el fin sea posterior al inicio.');
@@ -553,23 +585,32 @@ export function ProProfileScreen() {
     }
     setAddingAvailability(true);
     setError(null);
-    const { error: addError } = await supabase.from('pro_availability').insert({
-      pro_id: userId,
-      weekday,
-      start_time: startTime,
-      end_time: endTime,
-    });
-    if (addError) setError(addError.message);
-    else await loadProfile();
-    setAddingAvailability(false);
+    try {
+      const { error: addError } = await supabase.from('pro_availability').insert({
+        pro_id: userId,
+        weekday,
+        start_time: startTime,
+        end_time: endTime,
+      });
+      if (addError) setError(addError.message);
+      else await loadProfile();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos añadir este horario.');
+    } finally {
+      setAddingAvailability(false);
+    }
   }
 
   async function removeAvailability(id: number) {
     if (!userId) return;
     setError(null);
-    const { error: removeError } = await supabase.from('pro_availability').delete().eq('id', id).eq('pro_id', userId);
-    if (removeError) setError(removeError.message);
-    else setAvailability((current) => current.filter((slot) => slot.id !== id));
+    try {
+      const { error: removeError } = await supabase.from('pro_availability').delete().eq('id', id).eq('pro_id', userId);
+      if (removeError) setError(removeError.message);
+      else setAvailability((current) => current.filter((slot) => slot.id !== id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos eliminar este horario.');
+    }
   }
 
   async function handleSignOut() {
@@ -584,7 +625,7 @@ export function ProProfileScreen() {
   }
 
   if (loading) {
-    return <View style={styles.centered}><ActivityIndicator color="#16766c" /><Text style={styles.body}>Cargando perfil...</Text></View>;
+    return <View style={styles.centered}><ActivityIndicator color={KlippColors.blueDark} /><Text style={styles.body}>Cargando perfil...</Text></View>;
   }
 
   if (!proProfile) {
@@ -598,22 +639,31 @@ export function ProProfileScreen() {
   }
 
   return (
+    <>
+    <KlippConfirmDialog
+      visible={confirmSignOut}
+      title="¿Cerrar sesión?"
+      description="Tendrás que volver a iniciar sesión para gestionar tus solicitudes y reservas."
+      cancelLabel="Seguir en Klipp"
+      confirmLabel="Cerrar sesión"
+      busy={signingOut}
+      onCancel={() => { if (!signingOut) setConfirmSignOut(false); }}
+      onConfirm={() => { setConfirmSignOut(false); void handleSignOut(); }}
+    />
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <BrandScreenHeader role="pro" eyebrow="ESPACIO PROFESIONAL" title="Mi perfil" subtitle="Mantén al día tu experiencia y disponibilidad." />
-      <View style={[styles.statusBanner, proProfile.verification_status === 'approved' && styles.statusApproved]}>
-        <Text style={styles.statusTitle}>{verificationLabel(proProfile.verification_status)}</Text>
+      <SurfaceCard variant="muted" style={styles.statusBanner}>
+        <StatusPill
+          label={verificationLabel(proProfile.verification_status)}
+          tone={proProfile.verification_status === 'approved' ? 'success' : proProfile.verification_status === 'rejected' ? 'danger' : 'warning'}
+        />
         {proProfile.verification_status !== 'approved' && (
           <Text style={styles.body}>Debes completar la verificación antes de recibir solicitudes.</Text>
         )}
         {proProfile.verification_note && <Text style={styles.body}>Nota del equipo: {proProfile.verification_note}</Text>}
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        disabled={signingOut}
-        onPress={() => void handleSignOut()}
-        style={({ pressed }) => [styles.signOutButton, pressed && styles.signOutPressed, signingOut && styles.buttonDisabled]}>
-        <Text style={styles.signOutText}>{signingOut ? 'Cerrando sesión…' : 'Cerrar sesión'}</Text>
-      </Pressable>
+      </SurfaceCard>
+      <PrimaryButton title="Centro de ayuda" variant="secondary" onPress={() => router.push('/support')} />
+      <PrimaryButton title="Cerrar sesión" variant="danger" loading={signingOut} disabled={signingOut} onPress={() => setConfirmSignOut(true)} />
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
 
       <Section title="Herramientas y materiales propios">
@@ -647,33 +697,24 @@ export function ProProfileScreen() {
       </Section>
 
       <Section title="Sobre ti">
-        <Text style={styles.label}>Teléfono de contacto</Text>
-        <TextInput autoComplete="tel" keyboardType="phone-pad" onChangeText={setPhone} placeholder="809 555 0123" style={styles.input} value={phone} />
-        <Text style={styles.label}>Biografía</Text>
-        <TextInput multiline onChangeText={setBio} placeholder="Cuéntales a tus clientes sobre tu experiencia" style={[styles.input, styles.multiline]} value={bio} />
-        <Text style={styles.label}>Años de experiencia</Text>
-        <TextInput keyboardType="number-pad" onChangeText={setYears} placeholder="Ej. 5" style={styles.input} value={years} />
-        <Text style={styles.label}>Tipo de transporte</Text>
-        <TextInput maxLength={50} onChangeText={setTransportType} placeholder="Ej. Motor, automóvil o transporte público" style={styles.input} value={transportType} />
+        <KlippTextField label="Teléfono de contacto" autoComplete="tel" keyboardType="phone-pad" onChangeText={setPhone} placeholder="809 555 0123" value={phone} />
+        <KlippTextField label="Biografía" multiline onChangeText={setBio} placeholder="Cuéntales a tus clientes sobre tu experiencia" value={bio} inputStyle={{ minHeight: 92, textAlignVertical: 'top' }} />
+        <KlippTextField label="Años de experiencia" keyboardType="number-pad" onChangeText={setYears} placeholder="Ej. 5" value={years} />
+        <KlippTextField label="Tipo de transporte" maxLength={50} onChangeText={setTransportType} placeholder="Ej. Motor, automóvil o transporte público" value={transportType} />
         <Text style={styles.label}>Área de trabajo</Text>
         <Text style={styles.body}>Elige el centro de tu zona y hasta dónde puedes desplazarte. Los clientes verán tu perfil cuando estén dentro de esta cobertura.</Text>
-        <Pressable accessibilityRole="button" onPress={() => void setCoverageFromCurrentLocation()} style={styles.locationButton}>
-          <Text style={styles.locationButtonText}>Usar mi ubicación actual</Text>
-        </Pressable>
+        <PrimaryButton title="Usar mi ubicación actual" variant="secondary" onPress={() => void setCoverageFromCurrentLocation()} accentColor={RoleThemes.pro.accentStrong} />
         {coverageCenter ? (
           <>
             <CoverageRadiusPicker center={coverageCenter} onChange={setCoverageCenter} radiusMeters={coverageRadiusKm * 1000} />
-            <Text style={styles.label}>Radio de cobertura</Text>
-            <View style={styles.choiceList}>
-              {serviceRadiiKm.map((radius) => (
-                <Choice
-                  key={radius}
-                  selected={coverageRadiusKm === radius}
-                  label={`${radius} km`}
-                  onPress={() => setCoverageRadiusKm(radius)}
-                />
-              ))}
-            </View>
+            <KlippSegmentedControl
+              accentColor={RoleThemes.pro.accentStrong}
+              accentSoftColor={RoleThemes.pro.accentSoft}
+              accessibilityLabel="Radio de cobertura"
+              options={serviceRadiiKm.map((radius) => ({ label: `${radius} km`, value: String(radius) }))}
+              value={String(coverageRadiusKm)}
+              onChange={(value) => setCoverageRadiusKm(Number(value))}
+            />
           </>
         ) : (
           <Text style={styles.empty}>Aún no has configurado el centro de tu área de trabajo.</Text>
@@ -688,9 +729,9 @@ export function ProProfileScreen() {
             return (
               <View key={photo.id} style={styles.portfolioItem}>
                 <Image source={{ uri: imageUrl }} contentFit="cover" style={styles.portfolioImage} />
-                <Pressable accessibilityRole="button" onPress={() => void deletePortfolioPhoto(photo)} style={styles.portfolioDelete}>
+                <MotionPressable accessibilityRole="button" accessibilityLabel="Eliminar foto del portafolio" onPress={() => void deletePortfolioPhoto(photo)} style={styles.portfolioDelete}>
                   <Text style={styles.portfolioDeleteText}>Eliminar</Text>
-                </Pressable>
+                </MotionPressable>
               </View>
             );
           })}
@@ -706,24 +747,28 @@ export function ProProfileScreen() {
           const category = (service as ServiceType & { service_categories?: { name: string } | null }).service_categories?.name;
           return (
             <View key={service.id} style={styles.serviceEditor}>
-              <Choice selected={selected} label={`${service.name}${category ? ` · ${category}` : ''}`} onPress={() => toggleService(service.id)} />
+              <View style={styles.serviceEditorHeader}>
+                <Image cachePolicy="memory-disk" source={serviceArt(service.code)} contentFit="cover" transition={240} style={styles.serviceEditorArt} />
+                <View style={styles.serviceEditorChoice}>
+                  <Choice selected={selected} label={`${service.name}${category ? ` · ${category}` : ''}`} onPress={() => toggleService(service.id)} />
+                </View>
+              </View>
               {selected && (
                 <View style={styles.serviceRequirements}>
                   <Text style={styles.requirementsTitle}>Detalles de tu profesión</Text>
-                  <Text style={styles.label}>Especialidad o trabajo principal</Text>
-                  <TextInput
+                  <KlippTextField
+                    label="Especialidad o trabajo principal"
                     onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), specialty: value } }))}
                     placeholder="Describe el trabajo que realizas"
-                    style={styles.input}
                     value={serviceDetails[service.id]?.specialty ?? ''}
                   />
-                  {service.code === 'peluqueria' && <><Text style={styles.label}>Tipos y largos de cabello</Text><TextInput onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), hair_lengths: value } }))} placeholder="Ej. corto, medio, largo y rizado" style={styles.input} value={serviceDetails[service.id]?.hair_lengths ?? ''} /></>}
-                  {service.code === 'estetica' && <><Text style={styles.label}>Higiene y desinfección de instrumentos</Text><TextInput multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), hygiene: value } }))} placeholder="Describe tu protocolo de higiene" style={[styles.input, styles.multiline]} value={serviceDetails[service.id]?.hygiene ?? ''} /></>}
-                  {service.code === 'carwash' && <><Text style={styles.label}>Agua y energía en el lugar del servicio</Text><TextInput multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), utilities: value } }))} placeholder="Explica cómo resuelves el agua y la energía con tu propio equipo" style={[styles.input, styles.multiline]} value={serviceDetails[service.id]?.utilities ?? ''} /></>}
-                  {service.code === 'detailing' && <><Text style={styles.label}>Tipos de vehículos que atiendes</Text><TextInput onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), vehicle_types: value } }))} placeholder="Ej. sedanes, SUV y camionetas" style={styles.input} value={serviceDetails[service.id]?.vehicle_types ?? ''} /></>}
-                  {['limpieza_regular', 'limpieza-oficinas'].includes(service.code) && <><Text style={styles.label}>Frecuencia de servicio</Text><TextInput onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), frequency: value } }))} placeholder="Ej. puntual, semanal o quincenal" style={styles.input} value={serviceDetails[service.id]?.frequency ?? ''} /></>}
-                  {service.code === 'limpieza_profunda' && <><Text style={styles.label}>Alcance y tareas adicionales</Text><TextInput multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), extras: value } }))} placeholder="Describe las tareas profundas que realizas" style={[styles.input, styles.multiline]} value={serviceDetails[service.id]?.extras ?? ''} /></>}
-                  {service.code === 'mantenimiento' && <><Text style={styles.label}>Herramientas y trabajos que realizas</Text><TextInput multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), tools: value } }))} placeholder="Describe herramientas propias y trabajos" style={[styles.input, styles.multiline]} value={serviceDetails[service.id]?.tools ?? ''} /></>}
+                  {service.code === 'peluqueria' && <KlippTextField label="Tipos y largos de cabello" onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), hair_lengths: value } }))} placeholder="Ej. corto, medio, largo y rizado" value={serviceDetails[service.id]?.hair_lengths ?? ''} />}
+                  {service.code === 'estetica' && <KlippTextField label="Higiene y desinfección de instrumentos" multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), hygiene: value } }))} placeholder="Describe tu protocolo de higiene" value={serviceDetails[service.id]?.hygiene ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />}
+                  {service.code === 'carwash' && <KlippTextField label="Agua y energía en el lugar del servicio" multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), utilities: value } }))} placeholder="Explica cómo resuelves el agua y la energía con tu propio equipo" value={serviceDetails[service.id]?.utilities ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />}
+                  {service.code === 'detailing' && <KlippTextField label="Tipos de vehículos que atiendes" onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), vehicle_types: value } }))} placeholder="Ej. sedanes, SUV y camionetas" value={serviceDetails[service.id]?.vehicle_types ?? ''} />}
+                  {['limpieza_regular', 'limpieza-oficinas'].includes(service.code) && <KlippTextField label="Frecuencia de servicio" onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), frequency: value } }))} placeholder="Ej. puntual, semanal o quincenal" value={serviceDetails[service.id]?.frequency ?? ''} />}
+                  {service.code === 'limpieza_profunda' && <KlippTextField label="Alcance y tareas adicionales" multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), extras: value } }))} placeholder="Describe las tareas profundas que realizas" value={serviceDetails[service.id]?.extras ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />}
+                  {service.code === 'mantenimiento' && <KlippTextField label="Herramientas y trabajos que realizas" multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, [service.id]: { ...(current[service.id] ?? {}), tools: value } }))} placeholder="Describe herramientas propias y trabajos" value={serviceDetails[service.id]?.tools ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />}
                 </View>
               )}
               {selected && requirements.length > 0 && (
@@ -749,12 +794,10 @@ export function ProProfileScreen() {
                     return (
                       <View key={tier.id} style={styles.serviceFields}>
                         <View style={styles.priceField}>
-                          <Text style={styles.label}>{tier.label}</Text>
-                          <TextInput keyboardType="decimal-pad" onChangeText={(value) => setTierPrices((current) => ({ ...current, [key]: value }))} placeholder="Precio RD$" style={styles.input} value={tierPrices[key] ?? ''} />
+                          <KlippTextField label={tier.label} keyboardType="decimal-pad" onChangeText={(value) => setTierPrices((current) => ({ ...current, [key]: value }))} placeholder="Precio RD$" value={tierPrices[key] ?? ''} />
                         </View>
                         <View style={styles.durationField}>
-                          <Text style={styles.label}>Minutos</Text>
-                          <TextInput keyboardType="number-pad" onChangeText={(value) => setTierDurations((current) => ({ ...current, [key]: value }))} placeholder="60" style={styles.input} value={tierDurations[key] ?? ''} />
+                          <KlippTextField label="Minutos" keyboardType="number-pad" onChangeText={(value) => setTierDurations((current) => ({ ...current, [key]: value }))} placeholder="60" value={tierDurations[key] ?? ''} />
                         </View>
                       </View>
                     );
@@ -768,14 +811,17 @@ export function ProProfileScreen() {
 
       <Section title="Disponibilidad semanal">
         <Text style={styles.body}>Indica los horarios en que puedes recibir servicios.</Text>
-        <View style={styles.weekdays}>
-          {weekdayLabels.map((label, index) => (
-            <Choice key={label} selected={weekday === index + 1} label={label} onPress={() => setWeekday(index + 1)} />
-          ))}
-        </View>
+        <KlippSegmentedControl
+          accentColor={RoleThemes.pro.accentStrong}
+          accentSoftColor={RoleThemes.pro.accentSoft}
+          accessibilityLabel="Día de disponibilidad"
+          options={weekdayLabels.map((label, index) => ({ label, value: String(index + 1) }))}
+          value={String(weekday)}
+          onChange={(value) => setWeekday(Number(value))}
+        />
         <View style={styles.timeRow}>
-          <View style={styles.timeField}><Text style={styles.label}>Desde</Text><TextInput keyboardType="numbers-and-punctuation" onChangeText={setStartTime} style={styles.input} value={startTime} /></View>
-          <View style={styles.timeField}><Text style={styles.label}>Hasta</Text><TextInput keyboardType="numbers-and-punctuation" onChangeText={setEndTime} style={styles.input} value={endTime} /></View>
+          <View style={styles.timeField}><KlippTextField label="Desde" keyboardType="numbers-and-punctuation" onChangeText={setStartTime} value={startTime} /></View>
+          <View style={styles.timeField}><KlippTextField label="Hasta" keyboardType="numbers-and-punctuation" onChangeText={setEndTime} value={endTime} /></View>
         </View>
         <ActionButton disabled={addingAvailability} label={addingAvailability ? 'Añadiendo...' : 'Añadir horario'} onPress={() => void addAvailability()} />
         {availability.length === 0 ? (
@@ -784,9 +830,9 @@ export function ProProfileScreen() {
           availability.map((slot) => (
             <View key={slot.id} style={styles.slotRow}>
               <Text style={styles.slotText}>{weekdayLabels[slot.weekday - 1]} · {slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}</Text>
-              <Pressable accessibilityRole="button" onPress={() => void removeAvailability(slot.id)} style={styles.removeButton}>
+              <MotionPressable accessibilityRole="button" accessibilityLabel="Eliminar horario" onPress={() => void removeAvailability(slot.id)} style={styles.removeButton}>
                 <Text style={styles.removeText}>Eliminar</Text>
-              </Pressable>
+              </MotionPressable>
             </View>
           ))
         )}
@@ -796,58 +842,63 @@ export function ProProfileScreen() {
       {notice && <Text accessibilityRole="status" style={styles.success}>{notice}</Text>}
       <ActionButton disabled={saving} label={saving ? 'Guardando...' : 'Guardar perfil'} onPress={() => void saveProfile()} />
     </ScrollView>
+    </>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <View style={styles.section}><Text style={styles.sectionTitle}>{title}</Text>{children}</View>;
-}
-
-function Choice({ selected, label, onPress }: { selected: boolean; label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }} onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}>
-      <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
-    </Pressable>
+    <KlippAccordion title={title} defaultExpanded>
+      {children}
+    </KlippAccordion>
   );
 }
 
+function Choice({ selected, label, onPress }: { selected: boolean; label: string; onPress: () => void }) {
+  return <KlippChoiceCard title={label} selected={selected} onPress={onPress} mode="radio" accentColor={RoleThemes.pro.accentStrong} accentSoftColor={RoleThemes.pro.accentSoft} />;
+}
+
 function ActionButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.actionButton, disabled && styles.buttonDisabled]}><Text style={styles.actionText}>{label}</Text></Pressable>;
+  return <PrimaryButton title={label} onPress={onPress} disabled={disabled} accentColor={RoleThemes.pro.accentStrong} />;
 }
 
 const styles = StyleSheet.create({
-  page: { width: '100%', maxWidth: 1040, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 48, gap: 18, backgroundColor: KlippColors.canvas },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12, backgroundColor: '#f4f7f5' },
+  serviceEditorHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  serviceEditorArt: { width: 76, height: 76, borderRadius: 16, backgroundColor: KlippColors.surfaceMuted },
+  serviceEditorChoice: { flex: 1, minWidth: 0 },
+
+  page: { width: '100%', maxWidth: 1040, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 52, gap: 20, backgroundColor: KlippColors.canvas },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12, backgroundColor: KlippColors.canvas },
   title: { color: KlippColors.navy, fontSize: 27, fontWeight: '700' },
-  section: { padding: 17, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white, gap: 11, shadowColor: '#0F172A', shadowOpacity: 0.04, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 2 },
+  section: { padding: 20, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 24, backgroundColor: KlippColors.white, gap: 11, shadowColor: KlippColors.navy, shadowOpacity: 0.04, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 2 },
   sectionTitle: { color: KlippColors.navy, fontSize: 18, fontWeight: '700' },
   portfolioGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   portfolioItem: { width: '47%', gap: 5 },
   portfolioImage: { width: '100%', height: 118, borderRadius: 12, backgroundColor: KlippColors.canvas },
-  portfolioDelete: { alignSelf: 'flex-start', paddingVertical: 5, paddingHorizontal: 9, borderRadius: 8, backgroundColor: '#FFF1F2' },
-  portfolioDeleteText: { color: '#BE123C', fontSize: 12, fontWeight: '700' },
+  portfolioDelete: { alignSelf: 'flex-start', paddingVertical: 5, paddingHorizontal: 9, borderRadius: 8, backgroundColor: KlippColors.surfaceRose },
+  portfolioDeleteText: { color: KlippColors.danger, fontSize: 12, fontWeight: '700' },
   statusBanner: { padding: 16, borderRadius: 16, backgroundColor: KlippColors.goldLight, gap: 5 },
-  signOutButton: { minHeight: 46, marginHorizontal: 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#FECACA', borderRadius: 12, backgroundColor: '#FFF7F7' },
+  signOutButton: { minHeight: 46, marginHorizontal: 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12, backgroundColor: KlippColors.surfaceRose },
   signOutPressed: { opacity: 0.82, transform: [{ scale: 0.99 }] },
   signOutText: { color: KlippColors.danger, fontSize: 14, fontWeight: '700' },
-  statusApproved: { backgroundColor: '#E6F8F0' },
+  statusApproved: { backgroundColor: KlippColors.surfaceSuccess },
   statusTitle: { color: KlippColors.navy, fontSize: 15, fontWeight: '700' },
   label: { color: KlippColors.slate, fontSize: 13, fontWeight: '700' },
   body: { color: KlippColors.muted, fontSize: 14, lineHeight: 21 },
-  input: { minHeight: 46, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, paddingHorizontal: 13, color: KlippColors.navy, backgroundColor: KlippColors.white, fontSize: 15 },
+  input: { minHeight: 50, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, paddingHorizontal: 13, color: KlippColors.navy, backgroundColor: KlippColors.white, fontSize: 15 },
   multiline: { minHeight: 92, paddingVertical: 10, textAlignVertical: 'top' },
   choiceList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  locationButton: { minHeight: 44, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: KlippColors.surfaceTeal },
-  locationButtonText: { color: KlippColors.tealDark, fontSize: 14, fontWeight: '700' },
+  locationButton: { minHeight: 44, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: RoleThemes.pro.accentSoft },
+  locationButtonText: { color: RoleThemes.pro.accentStrong, fontSize: 14, fontWeight: '700' },
   weekdays: { flexDirection: 'row', justifyContent: 'space-between', gap: 5 },
-  choice: { minHeight: 38, paddingHorizontal: 12, borderWidth: 1, borderColor: '#cbd7d1', borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
-  choiceSelected: { borderColor: KlippColors.teal, backgroundColor: KlippColors.surfaceTeal },
+  choice: { minHeight: 42, paddingHorizontal: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: KlippColors.white },
+  choiceSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: RoleThemes.pro.accentSoft },
   choiceText: { color: KlippColors.muted, fontSize: 13, fontWeight: '600' },
-  choiceTextSelected: { color: KlippColors.tealDark },
+  choiceTextSelected: { color: RoleThemes.pro.accentStrong },
   serviceRequirements: { paddingHorizontal: 10, gap: 6 },
   requirementsTitle: { color: KlippColors.navy, fontSize: 12, fontWeight: '800' },
   requirementRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 7 },
-  requirementBullet: { color: '#047857', fontSize: 13, fontWeight: '800' },
+  requirementBullet: { color: KlippColors.success, fontSize: 13, fontWeight: '800' },
   requirementCopy: { flex: 1, gap: 1 },
   requirementName: { color: KlippColors.slate, fontSize: 11, fontWeight: '700' },
   requirementDetails: { color: KlippColors.muted, fontSize: 10, lineHeight: 14 },
@@ -857,15 +908,15 @@ const styles = StyleSheet.create({
   durationField: { flex: 1 },
   timeRow: { flexDirection: 'row', gap: 12 },
   timeField: { flex: 1, gap: 6 },
-  actionButton: { minHeight: 48, paddingHorizontal: 16, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: KlippColors.teal },
-  actionText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  actionButton: { minHeight: 52, paddingHorizontal: 18, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: RoleThemes.pro.accent },
+  actionText: { color: KlippColors.white, fontWeight: '700', fontSize: 15 },
   buttonDisabled: { opacity: 0.55 },
-  slotRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#e7eeea' },
-  slotText: { color: '#263b34', fontSize: 14 },
+  slotRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderTopWidth: 1, borderTopColor: KlippColors.border },
+  slotText: { color: KlippColors.navy, fontSize: 14 },
   removeButton: { padding: 8 },
-  removeText: { color: '#a32f27', fontSize: 13, fontWeight: '600' },
-  empty: { color: '#68756f', fontSize: 14, paddingVertical: 6 },
+  removeText: { color: KlippColors.danger, fontSize: 13, fontWeight: '600' },
+  empty: { color: KlippColors.muted, fontSize: 14, paddingVertical: 6 },
   error: { color: KlippColors.danger, fontSize: 14, lineHeight: 20 },
-  success: { color: '#067647', fontSize: 14, lineHeight: 20 },
-  warning: { color: '#8A5B00', fontSize: 13, lineHeight: 19, padding: 11, borderRadius: 6, backgroundColor: KlippColors.goldLight },
+  success: { color: KlippColors.success, fontSize: 14, lineHeight: 20 },
+  warning: { color: KlippColors.warning, fontSize: 13, lineHeight: 19, padding: 11, borderRadius: 6, backgroundColor: KlippColors.goldLight },
 });

@@ -3,6 +3,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
+import { KlippColors } from '@/lib/brand';
 import { supabase } from '../../lib/supabase';
 
 export const PRO_LOCATION_TASK = 'KLIPP_PRO_LOCATION_TRACKING';
@@ -84,7 +85,7 @@ export async function updateActiveProTrackingBookings(bookingIds: string[]) {
       foregroundService: {
         notificationTitle: 'Klipp está en camino',
         notificationBody: 'Tu ubicación se comparte durante este servicio.',
-        notificationColor: '#208AEF',
+        notificationColor: KlippColors.cobalt,
       },
     });
   }

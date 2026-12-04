@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors, RoleThemes } from '@/lib/brand';
+import { KlippAccordion, KlippSwitchRow, MotionPressable, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
+import { KlippMark } from '@/components/klipp-mark';
 import { supabase } from '../../lib/supabase';
 import {
   isPushDeviceRegisteredAsync,
@@ -65,7 +67,7 @@ function relativeDate(value: string) {
 }
 
 function notificationIcon(type: string) {
-  if (type === 'chat_message') {
+  if (type === 'chat_message' || type === 'support_message') {
     return { ios: 'message.fill', android: 'chat', web: 'chat' } as const;
   }
   if (type === 'booking_request' || type === 'booking_reassignment_request') {
@@ -100,45 +102,54 @@ export function NotificationsScreen() {
       setLoading(false);
       return;
     }
-    const { data, error: queryError } = await supabase
-      .from('notifications')
-      .select('id, user_id, booking_id, type, title, body, data, read_at, created_at')
-      .eq('user_id', userId)
-      .eq('show_in_app', true)
-      .order('created_at', { ascending: false })
-      .limit(100);
-    if (queryError) setError(queryError.message);
-    else {
-      setItems((data ?? []) as AppNotification[]);
-      setError(null);
+    try {
+      const { data, error: queryError } = await supabase
+        .from('notifications')
+        .select('id, user_id, booking_id, type, title, body, data, read_at, created_at')
+        .eq('user_id', userId)
+        .eq('show_in_app', true)
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (queryError) setError(queryError.message);
+      else {
+        setItems((data ?? []) as AppNotification[]);
+        setError(null);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar tus notificaciones. Comprueba tu conexión.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, [userId]);
 
   const loadPreferences = useCallback(async () => {
     if (!userId) return;
-    const { data, error: preferenceError } = await supabase
-      .from('notification_preferences')
-      .select('event_type, in_app_enabled, push_enabled')
-      .eq('user_id', userId);
-    if (preferenceError) {
-      setError(preferenceError.message);
-      return;
-    }
-    const next: PreferenceMap = {
-      booking_updates: { ...defaultPreferences.booking_updates },
-      chat_messages: { ...defaultPreferences.chat_messages },
-      reminders: { ...defaultPreferences.reminders },
-    };
-    for (const row of data ?? []) {
-      if (row.event_type === 'booking_updates' || row.event_type === 'chat_messages' || row.event_type === 'reminders') {
-        next[row.event_type as keyof PreferenceMap] = {
-          in_app_enabled: row.in_app_enabled,
-          push_enabled: row.push_enabled,
-        };
+    try {
+      const { data, error: preferenceError } = await supabase
+        .from('notification_preferences')
+        .select('event_type, in_app_enabled, push_enabled')
+        .eq('user_id', userId);
+      if (preferenceError) {
+        setError(preferenceError.message);
+        return;
       }
+      const next: PreferenceMap = {
+        booking_updates: { ...defaultPreferences.booking_updates },
+        chat_messages: { ...defaultPreferences.chat_messages },
+        reminders: { ...defaultPreferences.reminders },
+      };
+      for (const row of data ?? []) {
+        if (row.event_type === 'booking_updates' || row.event_type === 'chat_messages' || row.event_type === 'reminders') {
+          next[row.event_type as keyof PreferenceMap] = {
+            in_app_enabled: row.in_app_enabled,
+            push_enabled: row.push_enabled,
+          };
+        }
+      }
+      setPreferences(next);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar tus preferencias de notificación.');
     }
-    setPreferences(next);
   }, [userId]);
 
   useEffect(() => {
@@ -295,42 +306,51 @@ export function NotificationsScreen() {
     if (openingId) return;
     setOpeningId(item.id);
     setError(null);
-    if (!item.read_at && userId) {
-      const timestamp = new Date().toISOString();
-      const previous = items;
-      setItems((current) => current.map((row) => row.id === item.id ? { ...row, read_at: timestamp } : row));
-      try {
-        const { error: updateError } = await supabase
-          .from('notifications')
-          .update({ read_at: timestamp })
-          .eq('id', item.id)
-          .eq('user_id', userId);
-        if (updateError) {
+    try {
+      if (!item.read_at && userId) {
+        const timestamp = new Date().toISOString();
+        const previous = items;
+        setItems((current) => current.map((row) => row.id === item.id ? { ...row, read_at: timestamp } : row));
+        try {
+          const { error: updateError } = await supabase
+            .from('notifications')
+            .update({ read_at: timestamp })
+            .eq('id', item.id)
+            .eq('user_id', userId);
+          if (updateError) {
+            setItems(previous);
+            setError(updateError.message);
+          }
+        } catch (cause) {
           setItems(previous);
-          setError(updateError.message);
+          setError(cause instanceof Error ? cause.message : 'No pudimos marcar el aviso como leído.');
         }
-      } catch (cause) {
-        setItems(previous);
-        setError(cause instanceof Error ? cause.message : 'No pudimos marcar el aviso como leído.');
       }
-    }
 
-    if (isPro) {
-      if (item.type === 'booking_request' || item.type === 'booking_reassignment_request') {
-        router.push('/(pro)');
+      if (item.data?.target === 'support') {
+        router.push('/support');
+      } else if (item.data?.target === 'admin-support' && profile?.role === 'admin') {
+        router.push('/admin');
+      } else if (isPro) {
+        if (item.type === 'booking_request' || item.type === 'booking_reassignment_request') {
+          router.push('/(pro)');
+        } else if (item.booking_id) {
+          router.push({ pathname: '/(pro)/agenda', params: { bookingId: item.booking_id } });
+        } else {
+          router.push('/(pro)/agenda');
+        }
+      } else if (item.type === 'chat_message' && item.booking_id) {
+        router.push({ pathname: '/(client)/bookings', params: { bookingId: item.booking_id } });
       } else if (item.booking_id) {
-        router.push({ pathname: '/(pro)/agenda', params: { bookingId: item.booking_id } });
+        router.push({ pathname: '/(client)/tracking', params: { bookingId: item.booking_id } });
       } else {
-        router.push('/(pro)/agenda');
+        router.push('/(client)/bookings');
       }
-    } else if (item.type === 'chat_message' && item.booking_id) {
-      router.push({ pathname: '/(client)/bookings', params: { bookingId: item.booking_id } });
-    } else if (item.booking_id) {
-      router.push({ pathname: '/(client)/tracking', params: { bookingId: item.booking_id } });
-    } else {
-      router.push('/(client)/bookings');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos abrir esta notificación.');
+    } finally {
+      setOpeningId(null);
     }
-    setOpeningId(null);
   }
 
   const pushStatusText = pushStatus === 'checking'
@@ -346,7 +366,11 @@ export function NotificationsScreen() {
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <View style={styles.headerCopy}>
-            <Text style={[styles.eyebrow, { color: roleTheme.accentStrong }]}>TU ESPACIO · KLIPP</Text>
+            <View style={styles.brandEyebrow}>
+              <KlippMark size={30} />
+              <Text style={styles.wordmark}>Klipp</Text>
+              <Text style={[styles.eyebrow, { color: roleTheme.accentStrong }]}>TU ESPACIO · KLIPP</Text>
+            </View>
             <Text style={styles.title}>Notificaciones</Text>
             <Text style={styles.subtitle}>
               {unreadCount > 0 ? unreadCount + (unreadCount === 1 ? ' aviso sin leer' : ' avisos sin leer') : 'Todo está al día'}
@@ -358,72 +382,59 @@ export function NotificationsScreen() {
         </View>
 
         {unreadCount > 0 && (
-          <Pressable
-            accessibilityRole="button"
+          <PrimaryButton
+            title={busy ? 'Actualizando…' : 'Marcar todas como leídas'}
+            loading={busy}
             disabled={busy}
+            variant="secondary"
+            accentColor={roleTheme.accentStrong}
             onPress={() => void markAllRead()}
-            style={({ pressed }) => [styles.markAllButton, { backgroundColor: roleTheme.accentSoft }, (busy || pressed) && styles.pressed]}>
-            {busy ? <ActivityIndicator color={roleTheme.accentStrong} size="small" /> : null}
-            <Text style={[styles.markAllText, { color: roleTheme.accentStrong }]}>{busy ? 'Actualizando…' : 'Marcar todas como leídas'}</Text>
-          </Pressable>
+            style={styles.markAllButton}
+          />
         )}
 
-        <View style={styles.preferencesCard}>
-          <View style={styles.sectionHeading}>
-            <View style={styles.sectionCopy}>
-              <Text style={styles.sectionTitle}>Tus preferencias</Text>
-              <Text style={styles.preferencesHint}>Decide qué avisos quieres recibir y por qué canal.</Text>
-            </View>
-            <View style={[styles.sectionIcon, { backgroundColor: roleTheme.accentSoft }]}>
-              <SymbolView name={{ ios: 'slider.horizontal.3', android: 'tune', web: 'tune' }} tintColor={roleTheme.accentStrong} size={19} />
-            </View>
-          </View>
+        <KlippAccordion
+          title="Tus preferencias"
+          subtitle="Configura qué avisos quieres recibir y por qué canal."
+          defaultExpanded={false}>
+          <View style={{ gap: 15 }}>
           {preferenceOptions.map(({ eventType, title, description }) => {
             const inAppKey = eventType + ':in_app_enabled';
             const pushKey = eventType + ':push_enabled';
             const rowSaving = Boolean(savingPreferences[inAppKey] || savingPreferences[pushKey]);
             return (
-              <View key={eventType} style={styles.preferenceRow}>
+              <SurfaceCard key={eventType} variant="outlined" style={styles.preferenceCard}>
                 <View style={styles.preferenceCopy}>
                   <Text style={styles.preferenceLabel}>{title}</Text>
                   <Text style={styles.preferenceDescription}>{description}</Text>
                 </View>
-                <View style={styles.preferenceControls}>
-                  <View style={styles.preferenceChannel}>
-                    <View style={styles.preferenceChannelCopy}>
-                      <Text style={styles.preferenceChannelLabel}>En la app</Text>
-                      <Switch
-                        accessibilityLabel={title + ': avisos en la app'}
-                        disabled={rowSaving}
-                        value={preferences[eventType].in_app_enabled}
-                        onValueChange={(value) => void updatePreference(eventType, 'in_app_enabled', value)}
-                        trackColor={{ true: roleTheme.accent }}
-                      />
-                    </View>
-                  </View>
-                  <View style={styles.preferenceChannel}>
-                    <View style={styles.preferenceChannelCopy}>
-                      <Text style={styles.preferenceChannelLabel}>Push</Text>
-                      <Switch
-                        accessibilityLabel={title + ': avisos push'}
-                        disabled={rowSaving || Platform.OS === 'web'}
-                        value={preferences[eventType].push_enabled}
-                        onValueChange={(value) => void updatePreference(eventType, 'push_enabled', value)}
-                        trackColor={{ true: roleTheme.accent }}
-                      />
-                    </View>
-                  </View>
-                </View>
-              </View>
+                <KlippSwitchRow
+                  title="En la app"
+                  description="Recibir este aviso en el centro de notificaciones."
+                  value={preferences[eventType].in_app_enabled}
+                  disabled={rowSaving}
+                  accentColor={roleTheme.accentStrong}
+                  onValueChange={(value) => void updatePreference(eventType, 'in_app_enabled', value)}
+                />
+                <KlippSwitchRow
+                  title="Notificación push"
+                  description={Platform.OS === 'web' ? 'Disponible en la aplicación móvil.' : 'Aviso en tu dispositivo.'}
+                  value={preferences[eventType].push_enabled}
+                  disabled={rowSaving || Platform.OS === 'web'}
+                  accentColor={roleTheme.accentStrong}
+                  onValueChange={(value) => void updatePreference(eventType, 'push_enabled', value)}
+                />
+              </SurfaceCard>
             );
           })}
           {Platform.OS === 'web' && (
             <Text style={styles.webPushHint}>Los avisos push se pueden activar desde la aplicación instalada en iOS o Android. En esta web seguirás viendo los avisos dentro de Klipp.</Text>
           )}
-        </View>
+          </View>
+        </KlippAccordion>
 
         {Platform.OS !== 'web' && (
-          <View style={styles.pushCard}>
+          <SurfaceCard variant="outlined" style={styles.pushCard}>
             <View style={styles.pushHeader}>
               <View style={[styles.pushIcon, { backgroundColor: roleTheme.accentSoft }]}>
                 <SymbolView name={{ ios: 'iphone.gen3.radiowaves.left.and.right', android: 'smartphone', web: 'smartphone' }} tintColor={roleTheme.accentStrong} size={21} />
@@ -433,37 +444,30 @@ export function NotificationsScreen() {
                 <Text style={styles.preferencesHint}>{pushStatusText}</Text>
               </View>
               {pushStatus === 'registered' && (
-                <View style={[styles.deviceStatus, { backgroundColor: roleTheme.accentSoft }]}>
-                  <Text style={[styles.deviceStatusText, { color: roleTheme.accentStrong }]}>ACTIVO</Text>
-                </View>
+                <StatusPill label="ACTIVO" tone={isPro ? 'pro' : 'info'} />
               )}
             </View>
             <View style={styles.pushActions}>
-              <Pressable
-                accessibilityRole="button"
+              <PrimaryButton
+                title={pushBusy ? 'Guardando…' : pushStatus === 'registered' ? 'Actualizar registro' : 'Activar notificaciones'}
+                loading={pushBusy}
                 disabled={pushBusy || pushStatus === 'checking'}
+                accentColor={roleTheme.accentStrong}
                 onPress={() => void registerPushDevice()}
-                style={({ pressed }) => [
-                  styles.pushButton,
-                  { backgroundColor: roleTheme.accentStrong },
-                  (pushBusy || pushStatus === 'checking' || pressed) && styles.pressed,
-                ]}>
-                {pushBusy ? <ActivityIndicator color="#FFFFFF" size="small" /> : null}
-                <Text style={styles.pushButtonText}>
-                  {pushBusy ? 'Guardando…' : pushStatus === 'registered' ? 'Actualizar registro' : 'Activar notificaciones'}
-                </Text>
-              </Pressable>
+                style={{ flex: 1 }}
+              />
               {pushStatus === 'registered' && (
-                <Pressable
-                  accessibilityRole="button"
+                <PrimaryButton
+                  title="Desactivar en este dispositivo"
+                  variant="quiet"
                   disabled={pushBusy}
+                  accentColor={roleTheme.accentStrong}
                   onPress={() => void unregisterCurrentDevice()}
-                  style={({ pressed }) => [styles.removePushButton, pressed && styles.pressed]}>
-                  <Text style={styles.removePushText}>Desactivar en este dispositivo</Text>
-                </Pressable>
+                  style={{ flex: 1 }}
+                />
               )}
             </View>
-          </View>
+          </SurfaceCard>
         )}
 
         {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
@@ -493,15 +497,17 @@ export function NotificationsScreen() {
         ) : (
           <View style={styles.list}>
             {items.map((item) => (
-              <Pressable
+              <MotionPressable
                 key={item.id}
                 accessibilityRole="button"
+                accessibilityLabel={`Abrir notificación: ${item.title}`}
+                accessibilityState={{ busy: openingId === item.id }}
                 disabled={openingId !== null}
                 onPress={() => void openNotification(item)}
-                style={({ pressed }) => [
+                style={[
                   styles.notification,
                   !item.read_at && [styles.unreadNotification, { borderColor: roleTheme.accent, backgroundColor: roleTheme.accentSoft }],
-                  (pressed || openingId === item.id) && styles.pressed,
+                  openingId === item.id && styles.pressed,
                 ]}>
                 <View style={[styles.itemIcon, { backgroundColor: roleTheme.accentSoft }]}>
                   <SymbolView name={notificationIcon(item.type)} tintColor={roleTheme.accentStrong} size={19} />
@@ -517,7 +523,7 @@ export function NotificationsScreen() {
                 {openingId === item.id
                   ? <ActivityIndicator color={roleTheme.accentStrong} size="small" />
                   : <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor={KlippColors.muted} size={15} />}
-              </Pressable>
+              </MotionPressable>
             ))}
           </View>
         )}
@@ -528,22 +534,25 @@ export function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: KlippColors.canvas },
-  page: { width: '100%', maxWidth: 900, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 22, paddingBottom: 42, gap: 18 },
+  page: { width: '100%', maxWidth: 900, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 24, paddingBottom: 48, gap: 20 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, gap: 16 },
   headerCopy: { flex: 1, gap: 5 },
+  brandEyebrow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wordmark: { color: KlippColors.navy, fontSize: 17, fontWeight: '900', letterSpacing: -0.5 },
   eyebrow: { fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   title: { color: KlippColors.navy, fontSize: 30, lineHeight: 36, fontWeight: '900', letterSpacing: -0.6 },
   subtitle: { color: KlippColors.muted, fontSize: 13, lineHeight: 19 },
   headerIcon: { width: 54, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   markAllButton: { minHeight: 38, alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 13, borderRadius: 12 },
   markAllText: { fontSize: 12, fontWeight: '800' },
-  preferencesCard: { padding: 21, borderRadius: 22, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: KlippColors.border, gap: 15, shadowColor: KlippColors.navy, shadowOpacity: 0.035, shadowOffset: { width: 0, height: 8 }, shadowRadius: 20, elevation: 2 },
+  preferencesCard: { padding: 21, borderRadius: 24, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, gap: 15, shadowColor: KlippColors.navy, shadowOpacity: 0.045, shadowOffset: { width: 0, height: 9 }, shadowRadius: 22, elevation: 2 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 3 },
   sectionCopy: { flex: 1, gap: 5 },
   sectionTitle: { color: KlippColors.navy, fontSize: 18, lineHeight: 24, fontWeight: '900', letterSpacing: -0.25 },
   sectionIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   preferencesTitle: { color: KlippColors.navy, fontSize: 14, fontWeight: '900' },
   preferencesHint: { color: KlippColors.muted, fontSize: 12, lineHeight: 18 },
+  preferenceCard: { gap: 12 },
   preferenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingTop: 15, borderTopWidth: 1, borderTopColor: KlippColors.border },
   preferenceCopy: { flex: 1, gap: 4 },
   preferenceLabel: { color: KlippColors.navy, fontSize: 13, fontWeight: '900' },
@@ -553,7 +562,7 @@ const styles = StyleSheet.create({
   preferenceChannelCopy: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 5 },
   preferenceChannelLabel: { color: KlippColors.slate, fontSize: 11, fontWeight: '700' },
   webPushHint: { color: KlippColors.muted, fontSize: 11, lineHeight: 17, paddingTop: 10 },
-  pushCard: { padding: 20, borderRadius: 22, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: KlippColors.border, gap: 15, shadowColor: KlippColors.navy, shadowOpacity: 0.035, shadowOffset: { width: 0, height: 8 }, shadowRadius: 20, elevation: 2 },
+  pushCard: { padding: 20, borderRadius: 24, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, gap: 15, shadowColor: KlippColors.navy, shadowOpacity: 0.045, shadowOffset: { width: 0, height: 9 }, shadowRadius: 22, elevation: 2 },
   pushHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pushIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   pushCopy: { flex: 1, gap: 4 },
@@ -561,16 +570,16 @@ const styles = StyleSheet.create({
   deviceStatusText: { fontSize: 9, fontWeight: '900', letterSpacing: 0.7 },
   pushActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
   pushButton: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16, borderRadius: 14 },
-  pushButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '900' },
-  removePushButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 13, backgroundColor: '#F8FAFC' },
+  pushButtonText: { color: KlippColors.white, fontSize: 12, fontWeight: '900' },
+  removePushButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 13, backgroundColor: KlippColors.surfaceMuted },
   removePushText: { color: KlippColors.muted, fontSize: 11, fontWeight: '800' },
-  notice: { padding: 12, borderWidth: 1, borderColor: '#B7E4D1', borderRadius: 13, backgroundColor: '#ECFDF5', color: '#067647', fontSize: 12, lineHeight: 18 },
-  error: { padding: 12, borderWidth: 1, borderColor: '#FECACA', borderRadius: 13, backgroundColor: '#FEF2F2', color: KlippColors.danger, fontSize: 12, lineHeight: 18 },
+  notice: { padding: 12, borderWidth: 1, borderColor: KlippColors.surfaceSuccess, borderRadius: 13, backgroundColor: KlippColors.surfaceSuccess, color: KlippColors.success, fontSize: 12, lineHeight: 18 },
+  error: { padding: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 13, backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger, fontSize: 12, lineHeight: 18 },
   listHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, paddingTop: 3 },
   listHeadingCopy: { flex: 1, gap: 4 },
   itemCount: { color: KlippColors.muted, fontSize: 10, fontWeight: '800' },
   list: { gap: 10 },
-  notification: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: KlippColors.border, shadowColor: KlippColors.navy, shadowOpacity: 0.025, shadowOffset: { width: 0, height: 5 }, shadowRadius: 14, elevation: 1 },
+  notification: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 18, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, shadowColor: KlippColors.navy, shadowOpacity: 0.025, shadowOffset: { width: 0, height: 5 }, shadowRadius: 14, elevation: 1 },
   unreadNotification: { borderWidth: 1.2 },
   itemIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   itemCopy: { flex: 1, gap: 4 },
@@ -579,7 +588,7 @@ const styles = StyleSheet.create({
   unreadDot: { width: 8, height: 8, borderRadius: 4 },
   itemBody: { color: KlippColors.slate, fontSize: 12, lineHeight: 18 },
   itemDate: { color: KlippColors.muted, fontSize: 10, fontWeight: '700', marginTop: 2 },
-  empty: { minHeight: 210, alignItems: 'center', justifyContent: 'center', paddingVertical: 38, paddingHorizontal: 24, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 22, backgroundColor: '#FFFFFF', gap: 10 },
+  empty: { minHeight: 210, alignItems: 'center', justifyContent: 'center', paddingVertical: 38, paddingHorizontal: 24, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 24, backgroundColor: KlippColors.white, gap: 10 },
   emptyIcon: { width: 60, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { color: KlippColors.navy, fontSize: 16, fontWeight: '900' },
   emptyText: { maxWidth: 390, color: KlippColors.muted, fontSize: 12, lineHeight: 18, textAlign: 'center' },

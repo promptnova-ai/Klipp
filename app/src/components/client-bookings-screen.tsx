@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SymbolView } from 'expo-symbols';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image } from 'expo-image';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { KlippColors } from '@/lib/brand';
+import { serviceArt } from '@/lib/service-art';
+import { EmptyState, KlippBottomSheet, KlippChip, KlippTextField, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
 import type { Booking, BookingStatus, ProCard, Review } from '@/lib/types';
@@ -19,6 +22,8 @@ type LocationPoint = { latitude: number; longitude: number };
 type QueueInfo = { previous_stops: number; previous_service_in_progress: boolean; departure_window: string };
 type BookingMessage = { id: number; booking_id: string; sender_id: string; body: string; created_at: string };
 type PaymentSummary = { id: string; booking_id: string; provider: string; amount_dop: number; status: 'pending' | 'held' | 'released' | 'refunded' | 'failed'; created_at: string; held_at: string | null; released_at: string | null };
+
+const chatAvailableStatuses: BookingStatus[] = ['scheduled', 'en_route', 'arrived', 'in_progress'];
 
 const statusLabels: Record<BookingStatus, string> = {
   requested: 'Solicitud enviada',
@@ -55,12 +60,15 @@ export function ClientBookingsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [sendingMessageId, setSendingMessageId] = useState<string | null>(null);
+  const sendingMessageLock = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const loadBookings = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) { setBookings([]); setLoading(false); return; }
     setError(null);
+    try {
     const { data, error: queryError } = await supabase
       .from('bookings')
       .select('id, client_id, pro_id, service_type_id, pricing_tier_id, pro_service_id, address_id, client_lat, client_lng, address_text, landmark_notes, assignment_mode, status, scheduled_start, est_minutes, price_dop, commission_pct, commission_dop, pro_payout_dop, notes, created_at, accepted_at, en_route_at, arrived_at, started_at, completed_at, confirmed_at, cancelled_at, cancelled_by, cancel_reason, service_types(name), pricing_tiers(label), addresses(label, street, references_text)')
@@ -108,7 +116,11 @@ export function ClientBookingsScreen() {
     setQueueInfo(Object.fromEntries(queueResults.flatMap((result) =>
       'info' in result && result.info ? [[result.bookingId, result.info]] : [],
     )));
-    setLoading(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar tus reservas. Comprueba tu conexión e inténtalo de nuevo.');
+    } finally {
+      setLoading(false);
+    }
   }, [userId]);
 
   useFocusEffect(useCallback(() => { void loadBookings(); }, [loadBookings]));
@@ -131,6 +143,8 @@ export function ClientBookingsScreen() {
           if (!active) return;
           if (messagesError) setError(messagesError.message);
           else setMessages((current) => ({ ...current, [requestedBookingId]: (data ?? []) as BookingMessage[] }));
+        }, (cause: unknown) => {
+          if (active) setError(cause instanceof Error ? cause.message : 'No pudimos cargar el chat de esta reserva.');
         });
     });
     return () => { active = false; };
@@ -190,6 +204,8 @@ export function ClientBookingsScreen() {
           else if (typeof data?.latitude === 'number' && typeof data.longitude === 'number') {
             setTracking((current) => ({ ...current, [booking.id]: { latitude: data.latitude, longitude: data.longitude } }));
           }
+        }, (cause: unknown) => {
+          setError(cause instanceof Error ? cause.message : 'No pudimos actualizar la ubicación del profesional.');
         });
       return channel;
     });
@@ -197,8 +213,8 @@ export function ClientBookingsScreen() {
   }, [bookings]);
 
   useEffect(() => {
-    const activeBookings = bookings.filter((booking) => booking.status === 'en_route');
-    const channels = activeBookings.map((booking) => supabase
+    const chatBookings = bookings.filter((booking) => Boolean(booking.pro_id) && chatAvailableStatuses.includes(booking.status));
+    const channels = chatBookings.map((booking) => supabase
       .channel(`booking-messages:${booking.id}`)
       .on('postgres_changes', {
         event: 'INSERT',
@@ -225,40 +241,54 @@ export function ClientBookingsScreen() {
 
   async function refresh() {
     setRefreshing(true);
-    await loadBookings();
-    setRefreshing(false);
+    try {
+      await loadBookings();
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   async function confirmService(bookingId: string) {
+    if (busyId) return;
     setBusyId(bookingId);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('advance_booking', { p_booking_id: bookingId, p_new_status: 'confirmed' });
-    if (rpcError) setError(rpcError.message);
-    else {
-      setNotice('Servicio confirmado.');
-      await loadBookings();
+    try {
+      const { error: rpcError } = await supabase.rpc('advance_booking', { p_booking_id: bookingId, p_new_status: 'confirmed' });
+      if (rpcError) setError(rpcError.message);
+      else {
+        setNotice('Servicio confirmado.');
+        await loadBookings();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos confirmar el servicio. Actualiza la reserva antes de volver a intentarlo.');
+    } finally {
+      setBusyId(null);
     }
-    setBusyId(null);
   }
 
   async function submitReview(booking: ClientBooking) {
-    if (!session?.user.id || !booking.pro_id) return;
+    if (!session?.user.id || !booking.pro_id || busyId) return;
     const rating = ratings[booking.id] ?? 5;
     setBusyId(booking.id);
     setError(null);
-    const { error: reviewError } = await supabase.from('reviews').insert({
-      booking_id: booking.id,
-      client_id: session.user.id,
-      pro_id: booking.pro_id,
-      rating,
-      comment: comments[booking.id]?.trim() || null,
-    });
-    if (reviewError) setError(reviewError.message);
-    else {
-      setNotice('Gracias por compartir tu reseña.');
-      await loadBookings();
+    try {
+      const { error: reviewError } = await supabase.from('reviews').insert({
+        booking_id: booking.id,
+        client_id: session.user.id,
+        pro_id: booking.pro_id,
+        rating,
+        comment: comments[booking.id]?.trim() || null,
+      });
+      if (reviewError) setError(reviewError.message);
+      else {
+        setNotice('Gracias por compartir tu reseña.');
+        await loadBookings();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos enviar tu reseña. Actualiza la reserva antes de volver a intentarlo.');
+    } finally {
+      setBusyId(null);
     }
-    setBusyId(null);
   }
 
   async function toggleChat(bookingId: string) {
@@ -267,44 +297,59 @@ export function ClientBookingsScreen() {
       return;
     }
     setOpenChatId(bookingId);
-    const { data, error: messagesError } = await supabase
-      .from('messages')
-      .select('id, booking_id, sender_id, body, created_at')
-      .eq('booking_id', bookingId)
-      .order('created_at', { ascending: true })
-      .limit(20);
-    if (messagesError) setError(messagesError.message);
-    else setMessages((current) => ({ ...current, [bookingId]: (data ?? []) as BookingMessage[] }));
-  }
-
-  async function sendMessage(bookingId: string) {
-    if (!session?.user.id) return;
-    const body = messageDrafts[bookingId]?.trim();
-    if (!body) return;
-    const { data, error: sendError } = await supabase
-      .from('messages')
-      .insert({ booking_id: bookingId, sender_id: session.user.id, body })
-      .select('id, booking_id, sender_id, body, created_at')
-      .single();
-    if (sendError) setError(sendError.message);
-    else {
-      setMessageDrafts((current) => ({ ...current, [bookingId]: '' }));
-      setMessages((current) => {
-        const currentMessages = current[bookingId] ?? [];
-        if (currentMessages.some((item) => item.id === data.id)) return current;
-        return { ...current, [bookingId]: [...currentMessages, data as BookingMessage].slice(-20) };
-      });
+    setError(null);
+    try {
+      const { data, error: messagesError } = await supabase
+        .from('messages')
+        .select('id, booking_id, sender_id, body, created_at')
+        .eq('booking_id', bookingId)
+        .order('created_at', { ascending: true })
+        .limit(20);
+      if (messagesError) setError(messagesError.message);
+      else setMessages((current) => ({ ...current, [bookingId]: (data ?? []) as BookingMessage[] }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar la conversación.');
     }
   }
 
-  if (loading) return <View style={styles.centered}><ActivityIndicator color="#16766c" /><Text style={styles.body}>Cargando reservas...</Text></View>;
+  async function sendMessage(bookingId: string) {
+    if (!session?.user.id || sendingMessageLock.current.has(bookingId)) return;
+    const body = messageDrafts[bookingId]?.trim();
+    if (!body) return;
+    sendingMessageLock.current.add(bookingId);
+    setSendingMessageId(bookingId);
+    setError(null);
+    try {
+      const { data, error: sendError } = await supabase
+        .from('messages')
+        .insert({ booking_id: bookingId, sender_id: session.user.id, body })
+        .select('id, booking_id, sender_id, body, created_at')
+        .single();
+      if (sendError) setError(sendError.message);
+      else if (data) {
+        setMessageDrafts((current) => ({ ...current, [bookingId]: '' }));
+        setMessages((current) => {
+          const currentMessages = current[bookingId] ?? [];
+          if (currentMessages.some((item) => item.id === data.id)) return current;
+          return { ...current, [bookingId]: [...currentMessages, data as BookingMessage].slice(-20) };
+        });
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos enviar el mensaje. Comprueba la conversación antes de repetirlo.');
+    } finally {
+      sendingMessageLock.current.delete(bookingId);
+      setSendingMessageId((current) => current === bookingId ? null : current);
+    }
+  }
+
+  if (loading) return <View style={styles.centered}><ActivityIndicator color={KlippColors.blueDark} /><Text style={styles.body}>Cargando reservas...</Text></View>;
 
   return (
-    <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor="#16766c" />}>
+    <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor={KlippColors.blueDark} />}>
       <BrandScreenHeader eyebrow="SERVICIOS" title="Mis reservas" subtitle="Consulta el estado de tus servicios." />
       {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-      {!error && bookings.length === 0 && <View style={styles.empty}><Text style={styles.cardTitle}>Todavía no tienes reservas</Text><Text style={styles.body}>Cuando solicites un servicio, podrás seguirlo aquí.</Text></View>}
+      {!error && bookings.length === 0 && <EmptyState title="Todavía no tienes reservas" description="Cuando solicites un servicio, podrás seguirlo aquí." />}
       {bookings.map((booking) => {
         const pro = booking.pro_id ? pros[booking.pro_id] : undefined;
         const review = reviews[booking.id];
@@ -320,37 +365,20 @@ export function ClientBookingsScreen() {
           : null;
         const startedAt = booking.started_at ? new Date(booking.started_at).getTime() : null;
         const elapsedMinutes = startedAt ? Math.max(0, Math.floor((currentTime - startedAt) / 60_000)) : 0;
-        const statusPillTone = ['completed', 'confirmed'].includes(booking.status)
-          ? styles.statusPillSuccess
-          : ['cancelled', 'disputed', 'expired'].includes(booking.status)
-            ? styles.statusPillNeutral
-            : styles.statusPillActive;
-        const statusTextTone = ['completed', 'confirmed'].includes(booking.status)
-          ? styles.statusTextSuccess
-          : ['cancelled', 'disputed', 'expired'].includes(booking.status)
-            ? styles.statusTextNeutral
-            : styles.statusTextActive;
-        const statusDotTone = ['completed', 'confirmed'].includes(booking.status)
-          ? styles.statusDotSuccess
-          : ['cancelled', 'disputed', 'expired'].includes(booking.status)
-            ? styles.statusDotNeutral
-            : styles.statusDotActive;
         return (
-          <View key={booking.id} style={styles.card}>
+          <SurfaceCard key={booking.id} style={styles.card}>
             <View style={styles.cardHeader}>
               <View style={styles.serviceHeading}>
-                <View style={styles.serviceIcon}>
-                  <SymbolView name={{ ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' }} tintColor={KlippColors.blueDark} size={19} />
-                </View>
+                <Image cachePolicy="memory-disk" source={serviceArt(booking.service_types?.name ?? 'Limpieza')} contentFit="cover" transition={220} style={styles.serviceIconImage} />
                 <View style={styles.serviceHeadingCopy}>
                   <Text style={styles.cardTitle}>{booking.service_types?.name ?? 'Servicio de limpieza'}</Text>
                   <Text style={styles.tier}>{booking.pricing_tiers?.label ?? `${booking.est_minutes} min`}</Text>
                 </View>
               </View>
-              <View style={[styles.statusPill, statusPillTone]}>
-                <View style={[styles.statusDot, statusDotTone]} />
-                <Text style={[styles.status, statusTextTone]}>{statusLabel}</Text>
-              </View>
+              <StatusPill
+                label={statusLabel}
+                tone={['completed', 'confirmed'].includes(booking.status) ? 'success' : ['cancelled', 'disputed', 'expired'].includes(booking.status) ? 'neutral' : searching ? 'warning' : 'info'}
+              />
             </View>
             <View style={styles.cardDivider} />
             <View style={styles.detailRow}>
@@ -384,37 +412,16 @@ export function ClientBookingsScreen() {
                     <Text style={styles.tier}>★ {Number(pro.rating_avg).toFixed(1)} · {pro.transport_type || 'En camino'}</Text>
                   </View>
                 </View>}
-                <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/tracking', params: { bookingId: booking.id } })} style={({ pressed }) => [styles.followButton, pressed && styles.buttonPressed]}>
-                  <Text style={styles.followButtonText}>Ver seguimiento en vivo</Text>
-                </Pressable>
+                <PrimaryButton title="Ver seguimiento en vivo" onPress={() => router.push({ pathname: '/(client)/tracking', params: { bookingId: booking.id } })} />
                 <View style={styles.contactActions}>
-                  <Pressable accessibilityRole="button" onPress={() => void toggleChat(booking.id)} style={({ pressed }) => [styles.contactButton, styles.messageButton, pressed && styles.buttonPressed]}>
-                    <Text style={styles.contactButtonText}>{openChatId === booking.id ? 'Cerrar chat' : 'Abrir chat en Klipp'}</Text>
-                  </Pressable>
+                  <PrimaryButton title={openChatId === booking.id ? 'Cerrar chat' : 'Abrir chat en Klipp'} variant="secondary" onPress={() => void toggleChat(booking.id)} />
                 </View>
                 <Text style={styles.body}>Toda la comunicación se realiza dentro de Klipp. No necesitas compartir tu número de teléfono.</Text>
-                {openChatId === booking.id && (
-                  <View style={styles.chatPanel}>
-                    {(messages[booking.id] ?? []).map((message) => (
-                      <View key={message.id} style={[styles.chatMessage, message.sender_id === session?.user.id && styles.chatMessageOwn]}>
-                        <Text style={styles.chatMessageText}>{message.body}</Text>
-                      </View>
-                    ))}
-                    <TextInput
-                      accessibilityLabel="Escribe un mensaje al profesional"
-                      maxLength={2000}
-                      onChangeText={(value) => setMessageDrafts((current) => ({ ...current, [booking.id]: value }))}
-                      placeholder="Escribe un mensaje..."
-                      placeholderTextColor={KlippColors.muted}
-                      style={styles.messageInput}
-                      value={messageDrafts[booking.id] ?? ''}
-                    />
-                    <Pressable accessibilityRole="button" onPress={() => void sendMessage(booking.id)} style={({ pressed }) => [styles.sendMessageButton, pressed && styles.buttonPressed]}>
-                      <Text style={styles.sendMessageText}>Enviar mensaje</Text>
-                    </Pressable>
-                  </View>
-                )}
+
               </View>
+            )}
+            {booking.status !== 'en_route' && booking.pro_id && chatAvailableStatuses.includes(booking.status) && (
+              <PrimaryButton title={openChatId === booking.id ? 'Cerrar chat' : 'Abrir chat en Klipp'} variant="secondary" onPress={() => void toggleChat(booking.id)} />
             )}
             {booking.status === 'in_progress' && (
               <View style={styles.queueBanner}>
@@ -442,21 +449,93 @@ export function ClientBookingsScreen() {
                     : 'El pago con tarjeta aún no está habilitado. No realices transferencias ni pagos fuera de Klipp.';
               return <View style={styles.payment}><Text style={styles.paymentTitle}>{paymentTitle}</Text><Text style={styles.body}>{paymentMessage}</Text></View>;
             })()}
-            {booking.status === 'completed' && <Pressable accessibilityRole="button" disabled={busyId === booking.id} onPress={() => void confirmService(booking.id)} style={[styles.button, busyId === booking.id && styles.disabled]}><Text style={styles.buttonText}>{busyId === booking.id ? 'Confirmando...' : 'Confirmar servicio'}</Text></Pressable>}
+            {booking.status === 'completed' && <PrimaryButton title={busyId === booking.id ? 'Confirmando…' : 'Confirmar servicio'} loading={busyId === booking.id} disabled={busyId === booking.id} onPress={() => void confirmService(booking.id)} />}
             {canReview && (
               <View style={styles.reviewForm}>
                 <Text style={styles.reviewTitle}>¿Cómo fue el servicio?</Text>
                 <View style={styles.ratingRow}>
-                  {[1, 2, 3, 4, 5].map((rating) => <Pressable accessibilityRole="radio" accessibilityState={{ selected: (ratings[booking.id] ?? 5) === rating }} key={rating} onPress={() => setRatings((current) => ({ ...current, [booking.id]: rating }))} style={styles.star}><Text style={styles.starText}>{(ratings[booking.id] ?? 5) >= rating ? '★' : '☆'}</Text></Pressable>)}
+                  {[1, 2, 3, 4, 5].map((rating) => (
+                    <KlippChip
+                      key={rating}
+                      label={`${rating} ★`}
+                      selected={(ratings[booking.id] ?? 5) === rating}
+                      accentColor={KlippColors.blueDark}
+                      accentSoftColor={KlippColors.surfaceBlue}
+                      onPress={() => setRatings((current) => ({ ...current, [booking.id]: rating }))}
+                    />
+                  ))}
                 </View>
-                <TextInput multiline onChangeText={(value) => setComments((current) => ({ ...current, [booking.id]: value }))} placeholder="Comentario (opcional)" placeholderTextColor="#85918b" style={styles.commentInput} value={comments[booking.id] ?? ''} />
-                <Pressable accessibilityRole="button" disabled={busyId === booking.id} onPress={() => void submitReview(booking)} style={styles.reviewButton}><Text style={styles.buttonText}>Enviar reseña</Text></Pressable>
+                <KlippTextField label="Comentario (opcional)" multiline onChangeText={(value) => setComments((current) => ({ ...current, [booking.id]: value }))} placeholder="Cuéntanos cómo fue tu experiencia" value={comments[booking.id] ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
+                <PrimaryButton title="Enviar reseña" disabled={busyId === booking.id} loading={busyId === booking.id} onPress={() => void submitReview(booking)} />
               </View>
             )}
             {review && <Text style={styles.reviewDone}>Tu reseña: {'★'.repeat(review.rating)} {review.comment ?? ''}</Text>}
-          </View>
+          </SurfaceCard>
         );
       })}
+      <KlippBottomSheet
+        visible={openChatId !== null}
+        onClose={() => setOpenChatId(null)}
+        maxHeight={640}
+        accessibilityLabel="Chat con tu profesional">
+        <View style={{ gap: 12 }}>
+          <Text style={{ color: KlippColors.navy, fontSize: 20, fontWeight: '900' }}>
+            {openChatId ? `Chat con ${pros[openChatId]?.full_name ?? 'tu profesional'}` : 'Chat de Klipp'}
+          </Text>
+          <Text style={{ color: KlippColors.muted, fontSize: 12, lineHeight: 18 }}>
+            La conversación queda vinculada a esta reserva. No necesitas compartir tu teléfono.
+          </Text>
+          <ScrollView
+            style={{ maxHeight: 270 }}
+            contentContainerStyle={{ gap: 9, paddingVertical: 4 }}
+            keyboardShouldPersistTaps="handled">
+            {openChatId && (messages[openChatId] ?? []).length === 0 && (
+              <Text style={{ color: KlippColors.muted, fontSize: 13, lineHeight: 19 }}>
+                Todavía no hay mensajes. Puedes iniciar la conversación aquí.
+              </Text>
+            )}
+            {openChatId && (messages[openChatId] ?? []).map((message) => (
+              <View
+                key={message.id}
+                style={{
+                  alignSelf: message.sender_id === session?.user.id ? 'flex-end' : 'flex-start',
+                  maxWidth: '88%',
+                  paddingHorizontal: 13,
+                  paddingVertical: 10,
+                  borderRadius: 16,
+                  borderBottomRightRadius: message.sender_id === session?.user.id ? 5 : 16,
+                  borderBottomLeftRadius: message.sender_id === session?.user.id ? 16 : 5,
+                  backgroundColor: message.sender_id === session?.user.id ? KlippColors.surfaceBlue : KlippColors.surfaceMuted,
+                }}>
+                <Text style={{ color: KlippColors.navy, fontSize: 13, lineHeight: 19 }}>{message.body}</Text>
+                <Text style={{ color: KlippColors.muted, fontSize: 10, marginTop: 4 }}>
+                  {new Date(message.created_at).toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' })}
+                </Text>
+              </View>
+            ))}
+          </ScrollView>
+          {openChatId && (
+            <KlippTextField
+              label="Tu mensaje"
+              accessibilityLabel="Escribe un mensaje al profesional"
+              maxLength={2000}
+              multiline
+              placeholder="Escribe un mensaje..."
+              value={messageDrafts[openChatId] ?? ''}
+              onChangeText={(value) => setMessageDrafts((current) => ({ ...current, [openChatId]: value }))}
+              inputStyle={{ minHeight: 76, textAlignVertical: 'top' }}
+            />
+          )}
+          {openChatId && (
+            <PrimaryButton
+              title={sendingMessageId === openChatId ? 'Enviando…' : 'Enviar mensaje'}
+              loading={sendingMessageId === openChatId}
+              disabled={!messageDrafts[openChatId]?.trim() || sendingMessageId === openChatId}
+              onPress={() => void sendMessage(openChatId)}
+            />
+          )}
+        </View>
+      </KlippBottomSheet>
     </ScrollView>
   );
 }
@@ -471,72 +550,74 @@ function distanceInKm(from: LocationPoint, to: LocationPoint) {
 }
 
 const styles = StyleSheet.create({
-  page: { width: '100%', maxWidth: 1040, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 44, gap: 20, backgroundColor: KlippColors.canvas, flexGrow: 1 },
+  serviceIconImage: { width: 48, height: 48, borderRadius: 15, backgroundColor: KlippColors.surfaceMuted },
+
+  page: { width: '100%', maxWidth: 1040, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 48, gap: 22, backgroundColor: KlippColors.canvas, flexGrow: 1 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: KlippColors.canvas },
   title: { color: KlippColors.navy, fontSize: 28, fontWeight: '700' },
   empty: { marginTop: 4, marginHorizontal: 20, padding: 20, borderRadius: 18, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, gap: 8 },
-  card: { marginHorizontal: 20, padding: 18, width: '100%', maxWidth: 860, alignSelf: 'center', borderRadius: 22, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, gap: 15, shadowColor: '#0F172A', shadowOpacity: 0.04, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 3 },
+  card: { marginHorizontal: 20, padding: 18, width: '100%', maxWidth: 860, alignSelf: 'center', borderRadius: 24, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, gap: 15, shadowColor: KlippColors.navy, shadowOpacity: 0.045, shadowOffset: { width: 0, height: 9 }, shadowRadius: 22, elevation: 3 },
   cardHeader: { gap: 12 },
   serviceHeading: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  serviceIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#EEF4FF', alignItems: 'center', justifyContent: 'center' },
+  serviceIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: KlippColors.surfaceBlue, alignItems: 'center', justifyContent: 'center' },
   serviceHeadingCopy: { flex: 1, gap: 3 },
   cardTitle: { color: KlippColors.navy, fontSize: 16, fontWeight: '700' },
   tier: { color: KlippColors.muted, fontSize: 13 },
   statusPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
-  statusPillActive: { backgroundColor: '#EEF4FF' },
-  statusPillSuccess: { backgroundColor: '#ECFDF5' },
-  statusPillNeutral: { backgroundColor: '#F1F5F9' },
+  statusPillActive: { backgroundColor: KlippColors.surfaceBlue },
+  statusPillSuccess: { backgroundColor: KlippColors.surfaceTeal },
+  statusPillNeutral: { backgroundColor: KlippColors.surfaceMuted },
   statusTextActive: { color: KlippColors.blueDark },
-  statusTextSuccess: { color: '#047857' },
+  statusTextSuccess: { color: KlippColors.tealDark },
   statusTextNeutral: { color: KlippColors.muted },
   statusDotActive: { backgroundColor: KlippColors.blueDark },
-  statusDotSuccess: { backgroundColor: '#047857' },
+  statusDotSuccess: { backgroundColor: KlippColors.tealDark },
   statusDotNeutral: { backgroundColor: KlippColors.muted },
   status: { fontSize: 11, fontWeight: '700' },
   cardDivider: { height: 1, backgroundColor: KlippColors.border },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   body: { color: KlippColors.muted, fontSize: 14, lineHeight: 21 },
   reference: { color: KlippColors.muted, fontSize: 12, lineHeight: 18, marginLeft: 26 },
-  queueBanner: { padding: 14, borderRadius: 14, backgroundColor: '#F4F7FF', gap: 5 },
+  queueBanner: { padding: 14, borderRadius: 14, backgroundColor: KlippColors.surfaceBlue, gap: 5 },
   queueTitle: { color: KlippColors.navy, fontSize: 14, fontWeight: '700', lineHeight: 20 },
   trackingPanel: { gap: 12 },
-  followButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: KlippColors.blue },
+  followButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: KlippColors.blueDark },
   followButtonText: { color: KlippColors.white, fontSize: 14, fontWeight: '800' },
-  etaBadge: { alignSelf: 'flex-start', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999, backgroundColor: '#ECFDF5', color: '#047857', fontSize: 14, fontWeight: '800' },
+  etaBadge: { alignSelf: 'flex-start', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999, backgroundColor: KlippColors.surfaceTeal, color: KlippColors.tealDark, fontSize: 14, fontWeight: '800' },
   trackingPro: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14 },
   contactActions: { flexDirection: 'row', gap: 9 },
-  contactButton: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: KlippColors.blue },
+  contactButton: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: KlippColors.blueDark },
   messageButton: { backgroundColor: KlippColors.navy },
   buttonPressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
   contactButtonText: { color: KlippColors.white, fontSize: 13, fontWeight: '700' },
-  chatPanel: { padding: 12, borderRadius: 14, backgroundColor: '#F8FAFC', gap: 8 },
+  chatPanel: { padding: 12, borderRadius: 14, backgroundColor: KlippColors.surfaceMuted, gap: 8 },
   chatMessage: { alignSelf: 'flex-start', maxWidth: '85%', padding: 9, borderRadius: 12, backgroundColor: KlippColors.white },
-  chatMessageOwn: { alignSelf: 'flex-end', backgroundColor: '#EAF2FF' },
+  chatMessageOwn: { alignSelf: 'flex-end', backgroundColor: KlippColors.surfaceBlue },
   chatMessageText: { color: KlippColors.slate, fontSize: 13, lineHeight: 18 },
   messageInput: { minHeight: 42, paddingHorizontal: 11, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 10, backgroundColor: KlippColors.white, color: KlippColors.navy, fontSize: 13 },
-  sendMessageButton: { minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: KlippColors.blue },
+  sendMessageButton: { minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: KlippColors.blueDark },
   sendMessageText: { color: KlippColors.white, fontSize: 13, fontWeight: '700' },
   proChip: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  proAvatar: { width: 26, height: 26, borderRadius: 13, backgroundColor: '#EEF4FF', alignItems: 'center', justifyContent: 'center' },
+  proAvatar: { width: 26, height: 26, borderRadius: 13, backgroundColor: KlippColors.surfaceBlue, alignItems: 'center', justifyContent: 'center' },
   proAvatarText: { color: KlippColors.blueDark, fontSize: 12, fontWeight: '700' },
   proText: { color: KlippColors.slate, fontSize: 13, fontWeight: '600' },
-  priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 13, backgroundColor: '#F4F7FF' },
+  priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 13, backgroundColor: KlippColors.surfaceBlue },
   priceLabel: { color: KlippColors.muted, fontSize: 13, fontWeight: '600' },
   price: { color: KlippColors.blueDark, fontSize: 15, fontWeight: '800' },
   payment: { padding: 14, borderRadius: 14, backgroundColor: KlippColors.goldLight, gap: 4 },
-  paymentTitle: { color: '#8A5B00', fontSize: 14, fontWeight: '700' },
-  button: { minHeight: 48, marginTop: 2, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: KlippColors.blue },
-  buttonText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  paymentTitle: { color: KlippColors.warning, fontSize: 14, fontWeight: '700' },
+  button: { minHeight: 48, marginTop: 2, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: KlippColors.blueDark },
+  buttonText: { color: KlippColors.white, fontWeight: '700', fontSize: 14 },
   disabled: { opacity: 0.55 },
   reviewForm: { marginTop: 3, paddingTop: 15, borderTopWidth: 1, borderTopColor: KlippColors.border, gap: 10 },
   reviewTitle: { color: KlippColors.navy, fontSize: 15, fontWeight: '700' },
   ratingRow: { flexDirection: 'row', gap: 8 },
   star: { paddingVertical: 2, paddingHorizontal: 3 },
-  starText: { color: '#A46D00', fontSize: 28 },
+  starText: { color: KlippColors.warning, fontSize: 28 },
   commentInput: { minHeight: 74, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12, padding: 12, color: KlippColors.navy, textAlignVertical: 'top' },
-  reviewButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: KlippColors.blue },
+  reviewButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: KlippColors.blueDark },
   reviewDone: { color: KlippColors.muted, fontSize: 13, lineHeight: 20, marginTop: 4 },
-  notice: { color: '#067647', fontSize: 14 },
+  notice: { color: KlippColors.success, fontSize: 14 },
   error: { color: KlippColors.danger, fontSize: 14, lineHeight: 20 },
 });

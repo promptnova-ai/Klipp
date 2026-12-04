@@ -1,5 +1,6 @@
 import MapView, { Marker, type Region } from 'react-native-maps';
 import { StyleSheet, Text, View } from 'react-native';
+import { KlippColors } from '@/lib/brand';
 
 export type MapCoordinate = { latitude: number; longitude: number };
 
@@ -25,7 +26,7 @@ export function LocationPicker({ coordinate, onChange }: { coordinate: MapCoordi
 }
 
 const styles = StyleSheet.create({
-  container: { height: 190, overflow: 'hidden', borderRadius: 16, backgroundColor: '#E8EEF7' },
-  hint: { position: 'absolute', right: 8, bottom: 8, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 10, backgroundColor: '#FFFFFFE8' },
-  hintText: { color: '#334155', fontSize: 11, fontWeight: '600' },
+  container: { height: 190, overflow: 'hidden', borderRadius: 16, backgroundColor: 'KlippColors.surfaceMuted' },
+  hint: { position: 'absolute', right: 8, bottom: 8, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 10, backgroundColor: 'KlippColors.white' },
+  hintText: { color: 'KlippColors.ink', fontSize: 11, fontWeight: '600' },
 });

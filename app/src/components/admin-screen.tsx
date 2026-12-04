@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { AdminOperationsPanel } from '@/components/admin-operations-panel';
+import { AdminSupportPanel } from '@/components/admin-support-panel';
 import { useAuth } from '@/components/auth-provider';
-import { KlippColors } from '@/lib/brand';
+import { KlippColors, RoleThemes } from '@/lib/brand';
+import { KlippChoiceCard, KlippChip, KlippConfirmDialog, KlippSegmentedControl, KlippTextField, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import type { VerificationStatus } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
 
-type AdminSection = 'operations' | 'verification' | 'accounts' | 'issues' | 'configuration' | 'staff';
+type AdminSection = 'operations' | 'verification' | 'accounts' | 'issues' | 'support' | 'configuration' | 'staff';
 type StaffPermission = { code: string; description: string; sensitive: boolean; allowed: boolean; overridden: boolean };
 type StaffRow = { user_id: string; email: string | null; full_name: string | null; template_key: string; is_owner: boolean; permissions: StaffPermission[] };
 type StaffTemplate = { template_key: string; name: string; description: string; permissions: string[] };
@@ -46,6 +48,7 @@ const sections: { key: AdminSection; title: string }[] = [
   { key: 'verification', title: 'Verificaciones' },
   { key: 'accounts', title: 'Cuentas y roles' },
   { key: 'issues', title: 'Incidencias' },
+  { key: 'support', title: 'Soporte IA' },
   { key: 'configuration', title: 'Configuración' },
   { key: 'staff', title: 'Equipo y permisos' },
 ];
@@ -57,7 +60,8 @@ const permissionLabels: Record<string, string> = {
   'verification.review': 'Revisar verificaciones',
   'bookings.read': 'Consultar reservas',
   'bookings.manage': 'Gestionar reservas',
-  'support.manage': 'Atender incidencias',
+  'support.manage': 'Atender incidencias y conversaciones',
+  'payments.refund': 'Ejecutar devoluciones Stripe',
   'catalog.manage': 'Gestionar servicios y tarifas',
   'finance.read': 'Consultar finanzas',
   'finance.reconcile': 'Conciliar pagos',
@@ -80,6 +84,7 @@ function permissionLabel(code: string) {
 export function AdminScreen() {
   const { profile, session, signOut } = useAuth();
   const [section, setSection] = useState<AdminSection>('verification');
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [staffRows, setStaffRows] = useState<StaffRow[]>([]);
@@ -100,6 +105,7 @@ export function AdminScreen() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -115,7 +121,7 @@ export function AdminScreen() {
 
       const permissionCodes = [
         'accounts.read', 'accounts.manage_clients', 'verification.review',
-        'catalog.manage', 'bookings.read', 'bookings.manage',
+        'catalog.manage', 'bookings.read', 'bookings.manage', 'support.manage', 'payments.refund',
       ];
       const permissionResults = owner
         ? permissionCodes.map(() => ({ data: true, error: null }))
@@ -204,6 +210,7 @@ export function AdminScreen() {
     if (item.key === 'verification') return isSuperAdmin || permissions.includes('verification.review');
     if (item.key === 'accounts') return isSuperAdmin || permissions.includes('accounts.read');
     if (item.key === 'issues') return isSuperAdmin || permissions.includes('support.manage');
+    if (item.key === 'support') return isSuperAdmin || permissions.includes('support.manage');
     if (item.key === 'configuration') return isSuperAdmin || permissions.includes('catalog.manage');
     return false;
   });
@@ -217,6 +224,20 @@ export function AdminScreen() {
       ? accounts.filter((account) => `${account.full_name ?? ''} ${account.email ?? ''} ${account.phone ?? ''}`.toLocaleLowerCase().includes(normalized))
       : accounts;
   }, [accounts, search]);
+
+  async function confirmAdminSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setError(null);
+    try {
+      await signOut();
+      setConfirmSignOut(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cerrar tu sesión de administración.');
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   async function runAction(key: string, action: () => Promise<void>, successMessage: string) {
     setBusyKey(key);
@@ -393,15 +414,27 @@ export function AdminScreen() {
   }
 
   return (
+    <>
+    <KlippConfirmDialog
+      visible={confirmSignOut}
+      title="¿Cerrar sesión de administración?"
+      description="Tendrás que volver a iniciar sesión para acceder al panel y a las herramientas operativas."
+      cancelLabel="Seguir en el panel"
+      confirmLabel={signingOut ? 'Cerrando sesión…' : 'Cerrar sesión'}
+      busy={signingOut}
+      onCancel={() => { if (!signingOut) setConfirmSignOut(false); }}
+      onConfirm={() => void confirmAdminSignOut()}
+    />
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <BrandScreenHeader role="admin" eyebrow={isSuperAdmin ? 'ADMINISTRACIÓN · PROPIETARIO' : 'ESPACIO DE TRABAJO'} title={isSuperAdmin ? 'Panel de control' : 'Centro de operaciones'} subtitle={isSuperAdmin ? 'Gestiona el equipo, las cuentas y la operación de Klipp.' : 'Accede a las herramientas disponibles para tu puesto. Las opciones visibles dependen de tus permisos.'} />
-      <View style={styles.sectionTabs}>
-        {visibleSections.map((item) => (
-          <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{ selected: activeSection === item.key }} onPress={() => setSection(item.key)} style={[styles.sectionTab, activeSection === item.key && styles.sectionTabSelected]}>
-            <Text style={[styles.sectionTabText, activeSection === item.key && styles.sectionTabTextSelected]}>{item.title}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <KlippSegmentedControl
+        accessibilityLabel="Secciones de administración"
+        options={visibleSections.map((item) => ({ label: item.title, value: item.key }))}
+        value={activeSection}
+        accentColor={RoleThemes.admin.accentStrong}
+        accentSoftColor={KlippColors.surfaceBlue}
+        onChange={(value) => setSection(value as AdminSection)}
+      />
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {visibleSections.length === 0 && <Text style={styles.empty}>Tu cuenta no tiene permisos para acceder a las secciones de administración.</Text>}
       {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
@@ -443,20 +476,21 @@ export function AdminScreen() {
             <Text style={styles.body}>Primero crea la cuenta mediante el registro habitual. Después cambia su rol a Administrador en “Cuentas y roles” y asígnale aquí el perfil adecuado.</Text>
           </View>
           {staffRows.filter((staff) => !staff.is_owner).map((staff) => (
-            <View key={staff.user_id} style={styles.card}>
+            <SurfaceCard key={staff.user_id} style={styles.card}>
               <Text style={styles.cardTitle}>{staff.full_name || staff.email || 'Empleado'}</Text>
               <Text style={styles.body}>{staff.email || 'Sin correo'}</Text>
-              <View style={styles.employeeHeader}><View style={styles.employeeIdentity}><Text style={styles.label}>Perfil actual</Text><Text style={styles.body}>{staff.template_key === 'custom' ? 'Acceso personalizado' : staffTemplates.find((item) => item.template_key === staff.template_key)?.name ?? staff.template_key}</Text></View><View style={styles.statusPill}><Text style={styles.statusText}>ACTIVO</Text></View></View>
+              <View style={styles.employeeHeader}><View style={styles.employeeIdentity}><Text style={styles.label}>Perfil actual</Text><Text style={styles.body}>{staff.template_key === 'custom' ? 'Acceso personalizado' : staffTemplates.find((item) => item.template_key === staff.template_key)?.name ?? staff.template_key}</Text></View><StatusPill label="ACTIVO" tone="success" /></View>
               <View style={styles.actions}>
                 {staffTemplates.map((template) => (
-                  <Pressable key={template.template_key}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: staff.template_key === template.template_key }}
-                    onPress={() => void assignStaffTemplate(staff.user_id, template.template_key)}
+                  <KlippChip
+                    key={template.template_key}
+                    label={template.name}
+                    selected={staff.template_key === template.template_key}
                     disabled={busyKey === `staff-template:${staff.user_id}`}
-                    style={[styles.roleOption, staff.template_key === template.template_key && styles.roleOptionSelected]}>
-                    <Text style={[styles.roleText, staff.template_key === template.template_key && styles.roleTextSelected]}>{template.name}</Text>
-                  </Pressable>
+                    accentColor={RoleThemes.admin.accentStrong}
+                    accentSoftColor={KlippColors.surfaceBlue}
+                    onPress={() => void assignStaffTemplate(staff.user_id, template.template_key)}
+                  />
                 ))}
               </View>
               <Text style={styles.label}>Permisos de este empleado</Text><Text style={styles.body}>“Habilitar” concede el acceso. “Denegar” lo bloquea aunque la plantilla lo incluya. “Restablecer” vuelve al permiso de la plantilla.</Text>
@@ -468,26 +502,26 @@ export function AdminScreen() {
                     <Text style={styles.permissionCode}>{permission.overridden ? 'AJUSTE INDIVIDUAL' : 'HEREDADO DEL PERFIL'}</Text>
                   </View>
                   <View style={styles.permissionActions}>
-                    <Pressable accessibilityRole="button" onPress={() => void setStaffPermission(staff.user_id, permission.code, true)}
-                      disabled={busyKey === `staff-permission:${staff.user_id}:${permission.code}`}
-                      style={[styles.permissionToggle, permission.allowed && styles.permissionToggleActive]}>
-                      <Text style={[styles.permissionToggleText, permission.allowed && styles.permissionToggleTextActive]}>Sí</Text>
-                    </Pressable>
-                    <Pressable accessibilityRole="button" onPress={() => void setStaffPermission(staff.user_id, permission.code, false)}
-                      disabled={busyKey === `staff-permission:${staff.user_id}:${permission.code}`}
-                      style={[styles.permissionToggle, !permission.allowed && styles.permissionToggleDenied]}>
-                      <Text style={[styles.permissionToggleText, !permission.allowed && styles.permissionToggleTextDenied]}>No</Text>
-                    </Pressable>
-                    <Pressable accessibilityRole="button" onPress={() => void setStaffPermission(staff.user_id, permission.code, null)}
+                    <KlippSegmentedControl
+                      accessibilityLabel={`Permiso ${permissionLabel(permission.code)}`}
+                      options={[{ label: 'Habilitar', value: 'yes' }, { label: 'Denegar', value: 'no' }]}
+                      value={permission.allowed ? 'yes' : 'no'}
+                      accentColor={RoleThemes.admin.accentStrong}
+                      accentSoftColor={KlippColors.surfaceBlue}
+                      onChange={(value) => void setStaffPermission(staff.user_id, permission.code, value === 'yes')}
+                    />
+                    <PrimaryButton
+                      title="Restablecer"
+                      variant="quiet"
+                      accentColor={RoleThemes.admin.accentStrong}
                       disabled={!permission.overridden || busyKey === `staff-permission:${staff.user_id}:${permission.code}`}
-                      style={[styles.permissionReset, !permission.overridden && styles.disabled]}>
-                      <Text style={styles.permissionCode}>Restablecer</Text>
-                    </Pressable>
+                      onPress={() => void setStaffPermission(staff.user_id, permission.code, null)}
+                    />
                   </View>
                 </View>
               ))}
               <ActionButton secondary label="Revocar acceso de empleado" disabled={busyKey === `staff-revoke:${staff.user_id}`} onPress={() => void revokeStaff(staff.user_id)} />
-            </View>
+            </SurfaceCard>
           ))}
           {staffRows.filter((staff) => !staff.is_owner).length === 0 && <Text style={styles.empty}>Aún no hay empleados con rol de administrador.</Text>}
           <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>Historial de seguridad</Text><Text style={styles.body}>Últimos 100 cambios administrativos. Revisa quién hizo cada cambio y cuándo.</Text></View>
@@ -514,9 +548,7 @@ export function AdminScreen() {
             <View key={issue.issue_id} style={styles.card}>
               <View style={styles.employeeHeader}>
                 <Text style={styles.cardTitle}>{issue.category.replaceAll('_', ' ')}</Text>
-                <View style={[styles.issueStatus, issue.status === 'resolved' && styles.issueStatusDone, issue.status === 'in_review' && styles.issueStatusReview]}>
-                  <Text style={styles.issueStatusText}>{issue.status === 'open' ? 'ABIERTA' : issue.status === 'in_review' ? 'EN REVISIÓN' : 'RESUELTA'}</Text>
-                </View>
+                <StatusPill label={issue.status === 'open' ? 'ABIERTA' : issue.status === 'in_review' ? 'EN REVISIÓN' : 'RESUELTA'} tone={issue.status === 'resolved' ? 'success' : issue.status === 'in_review' ? 'info' : 'warning'} />
               </View>
               <Text style={styles.body}>Reportada por: {issue.reporter_name || issue.reporter_email || 'Usuario'}{issue.reporter_email ? ` · ${issue.reporter_email}` : ''}</Text>
               {issue.professional_name && <Text style={styles.body}>Profesional: {issue.professional_name}</Text>}
@@ -525,7 +557,7 @@ export function AdminScreen() {
               <Text style={styles.permissionCode}>Creada: {new Date(issue.created_at).toLocaleString()}</Text>
               {issue.status !== 'resolved' ? (
                 <>
-                  <TextInput accessibilityLabel="Nota de resolución de la incidencia" multiline onChangeText={(value) => setIssueNotes((current) => ({ ...current, [issue.issue_id]: value }))} placeholder="Describe la solución aplicada antes de cerrar el caso" style={[styles.input, styles.multiline]} value={issueNotes[issue.issue_id] ?? ''} />
+                  <KlippTextField label="Nota de resolución" accessibilityLabel="Nota de resolución de la incidencia" multiline onChangeText={(value) => setIssueNotes((current) => ({ ...current, [issue.issue_id]: value }))} placeholder="Describe la solución aplicada antes de cerrar el caso" value={issueNotes[issue.issue_id] ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
                   <View style={styles.actions}>
                     {issue.status === 'open' && <ActionButton secondary label="Marcar en revisión" disabled={busyKey === `issue:${issue.issue_id}`} onPress={() => void updateIssue(issue, 'in_review')} />}
                     <ActionButton label="Resolver incidencia" disabled={busyKey === `issue:${issue.issue_id}` || !(issueNotes[issue.issue_id] ?? '').trim()} onPress={() => void updateIssue(issue, 'resolved')} />
@@ -536,6 +568,15 @@ export function AdminScreen() {
               )}
             </View>
           ))}
+        </View>
+      )}
+
+      {activeSection === 'support' && (
+        <View style={styles.section}>
+          <AdminSupportPanel
+            canManage={isSuperAdmin || permissions.includes('support.manage')}
+            canRefund={isSuperAdmin || permissions.includes('payments.refund')}
+          />
         </View>
       )}
 
@@ -556,11 +597,11 @@ export function AdminScreen() {
                   onPress={() => void openVerificationDocument(account.id_document_path!)}
                 />
               ) : <Text style={styles.warning}>Aún no ha subido documento.</Text>}
-              <TextInput
+              <KlippTextField
+                label="Motivo de revisión"
                 accessibilityLabel={`Motivo para ${account.full_name ?? account.email ?? 'profesional'}`}
                 onChangeText={(value) => setReviewNotes((current) => ({ ...current, [account.user_id]: value }))}
                 placeholder="Motivo de rechazo (obligatorio al rechazar)"
-                style={styles.input}
                 value={reviewNotes[account.user_id] ?? ''}
               />
               <View style={styles.actions}>
@@ -576,26 +617,26 @@ export function AdminScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Cuentas y roles</Text>
           <Text style={styles.body}>Crea las cuentas desde el registro habitual. El rol de administrador solo puede asignarlo el superadministrador; el empleado recibirá inicialmente permisos personalizados sin accesos concedidos.</Text>
-          <TextInput accessibilityLabel="Buscar cuentas" onChangeText={setSearch} placeholder="Buscar por nombre, correo o teléfono" style={styles.input} value={search} />
+          <KlippTextField label="Buscar cuentas" accessibilityLabel="Buscar cuentas" onChangeText={setSearch} placeholder="Buscar por nombre, correo o teléfono" value={search} />
           {filteredAccounts.map((account) => (
-            <View key={account.user_id} style={styles.card}>
+            <SurfaceCard key={account.user_id} style={styles.card}>
               <Text style={styles.cardTitle}>{account.full_name || 'Cuenta sin nombre'}</Text>
               <Text style={styles.body}>{account.email || 'Sin correo'}{account.phone ? ` · ${account.phone}` : ''}</Text>
               <Text style={styles.label}>{account.role === 'admin' ? 'Administrador' : account.role === 'pro' ? 'Profesional' : 'Cliente'}</Text>
               <View style={styles.actions}>
                 {(['client', 'pro', ...(isSuperAdmin ? ['admin' as const] : [])] as const).map((role) => (
-                  <Pressable
+                  <KlippChip
                     key={role}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: account.role === role, disabled: account.user_id === profile?.id }}
+                    label={role === 'client' ? 'Cliente' : role === 'pro' ? 'Profesional' : 'Administrador'}
+                    selected={account.role === role}
                     disabled={account.user_id === profile?.id || (!canManageAccounts && role !== 'admin') || busyKey === `role:${account.user_id}`}
+                    accentColor={RoleThemes.admin.accentStrong}
+                    accentSoftColor={KlippColors.surfaceBlue}
                     onPress={() => void changeRole(account, role)}
-                    style={[styles.roleOption, account.role === role && styles.roleOptionSelected, account.user_id === profile?.id && styles.disabled]}>
-                    <Text style={[styles.roleText, account.role === role && styles.roleTextSelected]}>{role}</Text>
-                  </Pressable>
+                  />
                 ))}
               </View>
-            </View>
+            </SurfaceCard>
           ))}
         </View>
       )}
@@ -605,10 +646,8 @@ export function AdminScreen() {
           {isSuperAdmin && <View style={styles.section}>
             <Text style={styles.sectionTitle}>Parámetros críticos · solo propietario</Text>
             <Text style={styles.body}>Estos valores se aplican al crear nuevas reservas y solicitudes profesionales.</Text>
-            <Text style={styles.label}>Comisión de Klipp (%) · máximo 50</Text>
-            <TextInput keyboardType="decimal-pad" onChangeText={setCommissionPct} style={styles.input} value={commissionPct} />
-            <Text style={styles.label}>Vencimiento de una solicitud (minutos)</Text>
-            <TextInput keyboardType="number-pad" onChangeText={setRequestExpiryMinutes} style={styles.input} value={requestExpiryMinutes} />
+            <KlippTextField label="Comisión de Klipp (%) · máximo 50" keyboardType="decimal-pad" onChangeText={setCommissionPct} value={commissionPct} />
+            <KlippTextField label="Vencimiento de una solicitud (minutos)" keyboardType="number-pad" onChangeText={setRequestExpiryMinutes} value={requestExpiryMinutes} />
             <ActionButton disabled={busyKey === 'settings'} label={busyKey === 'settings' ? 'Guardando...' : 'Guardar parámetros'} onPress={() => void saveSettings()} />
           </View>}
           {(isSuperAdmin || permissions.includes('catalog.manage')) && <View style={styles.section}>
@@ -619,11 +658,9 @@ export function AdminScreen() {
               if (!draft) return null;
               return (
                 <View key={category.id} style={styles.card}>
-                  <TextInput accessibilityLabel={`Nombre de categoría ${category.name}`} onChangeText={(name) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, name } }))} style={styles.input} value={draft.name} />
-                  <TextInput accessibilityLabel={`Descripción de categoría ${category.name}`} onChangeText={(description) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, description } }))} style={styles.input} value={draft.description} />
-                  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: draft.active }} onPress={() => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, active: !draft.active } }))} style={styles.roleOption}>
-                    <Text style={styles.body}>{draft.active ? '✓ Categoría activa' : 'Categoría desactivada'}</Text>
-                  </Pressable>
+                  <KlippTextField label="Nombre de categoría" accessibilityLabel={`Nombre de categoría ${category.name}`} onChangeText={(name) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, name } }))} value={draft.name} />
+                  <KlippTextField label="Descripción" accessibilityLabel={`Descripción de categoría ${category.name}`} onChangeText={(description) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, description } }))} value={draft.description} />
+                  <KlippChoiceCard title={draft.active ? 'Categoría activa' : 'Categoría desactivada'} selected={draft.active} mode="checkbox" accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceBlue} onPress={() => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, active: !draft.active } }))} />
                   <ActionButton disabled={busyKey === `category:${category.id}`} label="Guardar categoría" onPress={() => void saveCategory(category)} secondary />
                 </View>
               );
@@ -632,22 +669,16 @@ export function AdminScreen() {
               const draft = serviceDrafts[service.id];
               if (!draft) return null;
               return (
-                <View key={service.id} style={styles.card}>
+                <SurfaceCard key={service.id} style={styles.card}>
                   <Text style={styles.cardTitle}>{service.code}</Text>
-                  <TextInput accessibilityLabel={`Nombre de ${service.name}`} onChangeText={(name) => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, name } }))} style={styles.input} value={draft.name} />
-                  <TextInput accessibilityLabel={`Descripción de ${service.name}`} multiline onChangeText={(description) => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, description } }))} style={[styles.input, styles.multiline]} value={draft.description} />
-                  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: draft.active }} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, active: !draft.active } }))} style={styles.roleOption}>
-                    <Text style={styles.body}>{draft.active ? '✓ Servicio publicado' : 'Servicio desactivado'}</Text>
-                  </Pressable>
+                  <KlippTextField label="Nombre del servicio" accessibilityLabel={`Nombre de ${service.name}`} onChangeText={(name) => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, name } }))} value={draft.name} />
+                  <KlippTextField label="Descripción del servicio" accessibilityLabel={`Descripción de ${service.name}`} multiline onChangeText={(description) => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, description } }))} value={draft.description} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
+                  <KlippChoiceCard title={draft.active ? 'Servicio publicado' : 'Servicio desactivado'} selected={draft.active} mode="checkbox" accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceBlue} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, active: !draft.active } }))} />
                   <Text style={styles.label}>Categoría</Text>
                   <View style={styles.actions}>
-                    <Pressable accessibilityRole="radio" accessibilityState={{ selected: draft.category_id === null }} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, category_id: null } }))} style={[styles.roleOption, draft.category_id === null && styles.roleOptionSelected]}>
-                      <Text style={[styles.roleText, draft.category_id === null && styles.roleTextSelected]}>Sin categoría</Text>
-                    </Pressable>
+                    <KlippChip label="Sin categoría" selected={draft.category_id === null} accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceBlue} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, category_id: null } }))} />
                     {categories.filter((category) => category.active || category.id === draft.category_id).map((category) => (
-                      <Pressable key={category.id} accessibilityRole="radio" accessibilityState={{ selected: draft.category_id === category.id }} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, category_id: category.id } }))} style={[styles.roleOption, draft.category_id === category.id && styles.roleOptionSelected]}>
-                        <Text style={[styles.roleText, draft.category_id === category.id && styles.roleTextSelected]}>{category.name}</Text>
-                      </Pressable>
+                      <KlippChip key={category.id} label={category.name} selected={draft.category_id === category.id} accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceBlue} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, category_id: category.id } }))} />
                     ))}
                   </View>
                   <ActionButton disabled={busyKey === `service:${service.id}`} label="Guardar servicio" onPress={() => void saveService(service)} />
@@ -656,104 +687,101 @@ export function AdminScreen() {
                     if (!tierDraft) return null;
                     return (
                       <View key={tier.id} style={styles.tierCard}>
-                        <TextInput accessibilityLabel={`Etiqueta de tarifa ${tier.id}`} onChangeText={(label) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...tierDraft, label } }))} style={styles.input} value={tierDraft.label} />
+                        <KlippTextField label="Nombre de la tarifa" accessibilityLabel={`Etiqueta de tarifa ${tier.id}`} onChangeText={(label) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...tierDraft, label } }))} value={tierDraft.label} />
                         <View style={styles.actions}>
-                          <TextInput accessibilityLabel={`Precio de tarifa ${tier.id}`} keyboardType="decimal-pad" onChangeText={(value) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...tierDraft, price_dop: Number(value) } }))} style={[styles.input, styles.flex]} value={String(tierDraft.price_dop)} />
-                          <TextInput accessibilityLabel={`Duración de tarifa ${tier.id}`} keyboardType="number-pad" onChangeText={(value) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...tierDraft, est_minutes: Number(value) } }))} style={[styles.input, styles.flex]} value={String(tierDraft.est_minutes)} />
+                          <KlippTextField label="Precio · RD$" accessibilityLabel={`Precio de tarifa ${tier.id}`} keyboardType="decimal-pad" onChangeText={(value) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...tierDraft, price_dop: Number(value) } }))} value={String(tierDraft.price_dop)} containerStyle={styles.flex} />
+                          <KlippTextField label="Duración · min" accessibilityLabel={`Duración de tarifa ${tier.id}`} keyboardType="number-pad" onChangeText={(value) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...tierDraft, est_minutes: Number(value) } }))} value={String(tierDraft.est_minutes)} containerStyle={styles.flex} />
                         </View>
                         <ActionButton disabled={busyKey === `tier:${tier.id}`} label="Guardar tarifa" onPress={() => void saveTier(tier)} secondary />
                       </View>
                     );
                   })}
-                </View>
+                </SurfaceCard>
               );
             })}
           </View>}
         </>
       )}
-      <ActionButton label="Cerrar sesión de administrador" onPress={() => void signOut()} secondary />
+      <ActionButton label="Cerrar sesión de administrador" onPress={() => setConfirmSignOut(true)} secondary />
     </ScrollView>
+    </>
   );
 }
 
 function ActionButton({ label, onPress, disabled = false, secondary = false }: { label: string; onPress: () => void; disabled?: boolean; secondary?: boolean }) {
-  return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.actionButton, secondary && styles.secondaryButton, disabled && styles.disabled]}>
-      <Text style={[styles.actionText, secondary && styles.secondaryActionText]}>{label}</Text>
-    </Pressable>
-  );
+  return <PrimaryButton title={label} onPress={onPress} disabled={disabled} variant={secondary ? 'secondary' : 'primary'} accentColor={RoleThemes.admin.accentStrong} />;
 }
 
 const styles = StyleSheet.create({
-  page: { width: '100%', maxWidth: 1200, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 8, paddingBottom: 52, gap: 20, backgroundColor: KlippColors.canvas },
+  page: { width: '100%', maxWidth: 1200, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 52, gap: 22, backgroundColor: KlippColors.canvas },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: KlippColors.canvas },
-  section: { padding: 17, gap: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white },
+  section: { padding: 20, gap: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 24, backgroundColor: KlippColors.white },
   sectionTitle: { color: KlippColors.navy, fontSize: 18, fontWeight: '700' },
   issueSummary: { flexDirection: 'row', gap: 8 },
-  issueCount: { flex: 1, padding: 12, borderRadius: 10, backgroundColor: '#F3F6FA', gap: 3 },
+  issueCount: { flex: 1, padding: 12, borderRadius: 10, backgroundColor: KlippColors.input, gap: 3 },
   issueCountValue: { color: KlippColors.navy, fontSize: 22, fontWeight: '800' },
   issueCountLabel: { color: KlippColors.muted, fontSize: 11, fontWeight: '600' },
-  issueStatus: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, backgroundColor: '#FFF4DB' },
-  issueStatusReview: { backgroundColor: '#EAF2FF' },
-  issueStatusDone: { backgroundColor: '#E8F7EE' },
+  issueStatus: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, backgroundColor: KlippColors.surfaceWarning },
+  issueStatusReview: { backgroundColor: KlippColors.surfaceBlue },
+  issueStatusDone: { backgroundColor: KlippColors.surfaceSuccess },
   issueStatusText: { color: KlippColors.slate, fontSize: 10, fontWeight: '800' },
-  resolutionBox: { padding: 12, gap: 8, borderRadius: 10, backgroundColor: '#F0F8F3' },
-  heroCard: { padding: 22, gap: 14, borderRadius: 22, backgroundColor: '#27213F' },
-  eyebrow: { color: '#B8D2FF', fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
+  resolutionBox: { padding: 12, gap: 8, borderRadius: 10, backgroundColor: KlippColors.surfaceSuccess },
+  heroCard: { padding: 24, gap: 16, borderRadius: 26, backgroundColor: RoleThemes.admin.ink },
+  eyebrow: { color: KlippColors.surfaceBlue, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
   heroTitle: { color: KlippColors.white, fontSize: 23, fontWeight: '800' },
   summaryGrid: { flexDirection: 'row', gap: 8, marginTop: 5 },
-  summaryItem: { flex: 1, padding: 10, borderRadius: 11, backgroundColor: '#FFFFFF18', gap: 3 },
+  summaryItem: { flex: 1, padding: 10, borderRadius: 11, backgroundColor: KlippColors.overlaySubtle, gap: 3 },
   summaryValue: { color: KlippColors.white, fontSize: 22, fontWeight: '800' },
-  summaryLabel: { color: '#D6E2F2', fontSize: 10, fontWeight: '600' },
+  summaryLabel: { color: KlippColors.border, fontSize: 10, fontWeight: '600' },
   sectionHeading: { gap: 4, marginTop: 5 },
   templateGrid: { gap: 9 },
   templateCard: { padding: 14, gap: 7, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 16, backgroundColor: KlippColors.white },
   templateName: { color: KlippColors.navy, fontSize: 16, fontWeight: '800' },
-  templateMeta: { color: '#7051C8', fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
+  templateMeta: { color: RoleThemes.admin.accent, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
   permissionSummary: { color: KlippColors.slate, fontSize: 12, lineHeight: 18 },
   employeeHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   employeeIdentity: { flex: 1, gap: 3 },
-  statusPill: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, backgroundColor: '#E8F7EE' },
-  statusText: { color: '#067647', fontSize: 10, fontWeight: '800' },
+  statusPill: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, backgroundColor: KlippColors.surfaceSuccess },
+  statusText: { color: KlippColors.success, fontSize: 10, fontWeight: '800' },
   permissionName: { color: KlippColors.navy, fontSize: 14, fontWeight: '700' },
   auditAction: { color: KlippColors.navy, fontSize: 13, fontWeight: '800', textTransform: 'capitalize' },
   sectionTabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   sectionTab: { minHeight: 42, paddingHorizontal: 15, justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white },
-  sectionTabSelected: { backgroundColor: '#7051C8', borderColor: '#7051C8' },
+  sectionTabSelected: { backgroundColor: RoleThemes.admin.accent, borderColor: RoleThemes.admin.accent },
   sectionTabText: { color: KlippColors.slate, fontWeight: '600', fontSize: 13 },
   sectionTabTextSelected: { color: KlippColors.white },
-  card: { padding: 13, gap: 10, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 16, backgroundColor: '#FFFFFF' },
+  card: { padding: 13, gap: 10, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 16, backgroundColor: KlippColors.white },
   tierCard: { paddingTop: 10, gap: 8, borderTopWidth: 1, borderTopColor: KlippColors.border },
   cardTitle: { color: KlippColors.navy, fontSize: 15, fontWeight: '700' },
   body: { color: KlippColors.muted, fontSize: 13, lineHeight: 19 },
   label: { color: KlippColors.slate, fontSize: 13, fontWeight: '700' },
-  input: { minHeight: 44, paddingHorizontal: 11, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, backgroundColor: KlippColors.white, color: KlippColors.navy, fontSize: 14 },
+  input: { minHeight: 48, paddingHorizontal: 13, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, backgroundColor: KlippColors.white, color: KlippColors.navy, fontSize: 14 },
   multiline: { minHeight: 70, paddingVertical: 9, textAlignVertical: 'top' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   flex: { flex: 1, minWidth: 100 },
-  roleOption: { minHeight: 38, flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 9, backgroundColor: KlippColors.white },
-  roleOptionSelected: { borderColor: '#7051C8', backgroundColor: KlippColors.surfaceViolet },
+  roleOption: { minHeight: 48, flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 16, backgroundColor: KlippColors.white },
+  roleOptionSelected: { borderColor: RoleThemes.admin.accent, backgroundColor: KlippColors.surfaceBlue },
   roleText: { color: KlippColors.slate, fontSize: 12, fontWeight: '700' },
-  roleTextSelected: { color: '#593DAA' },
+  roleTextSelected: { color: RoleThemes.admin.accentStrong },
   auditRow: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: KlippColors.border, gap: 4 },
   permissionRow: { flexDirection: 'column', gap: 7, paddingVertical: 9, borderTopWidth: 1, borderTopColor: KlippColors.border },
   permissionCopy: { gap: 2 },
   permissionCode: { color: KlippColors.muted, fontSize: 11 },
   permissionActions: { flexDirection: 'row', gap: 6 },
-  permissionToggle: { minWidth: 48, minHeight: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: KlippColors.border, borderRadius: 8 },
-  permissionToggleActive: { backgroundColor: '#E8F7EE', borderColor: '#16A34A' },
-  permissionToggleDenied: { backgroundColor: '#FEECEB', borderColor: KlippColors.danger },
+  permissionToggle: { minWidth: 48, minHeight: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12 },
+  permissionToggleActive: { backgroundColor: KlippColors.surfaceSuccess, borderColor: KlippColors.success },
+  permissionToggleDenied: { backgroundColor: KlippColors.surfaceDanger, borderColor: KlippColors.danger },
   permissionToggleText: { color: KlippColors.slate, fontSize: 12, fontWeight: '700' },
-  permissionToggleTextActive: { color: '#067647' },
+  permissionToggleTextActive: { color: KlippColors.success },
   permissionToggleTextDenied: { color: KlippColors.danger },
   permissionReset: { minWidth: 54, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
-  actionButton: { minHeight: 42, flex: 1, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: '#7051C8' },
+  actionButton: { minHeight: 42, flex: 1, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: RoleThemes.admin.accent },
   actionText: { color: KlippColors.white, fontWeight: '700', fontSize: 13, textAlign: 'center' },
-  secondaryButton: { backgroundColor: '#FEECEB' },
+  secondaryButton: { backgroundColor: KlippColors.surfaceDanger },
   secondaryActionText: { color: KlippColors.danger },
   disabled: { opacity: 0.5 },
-  warning: { color: '#946200', fontSize: 13, fontWeight: '600' },
+  warning: { color: KlippColors.warning, fontSize: 13, fontWeight: '600' },
   empty: { color: KlippColors.muted, fontSize: 14, paddingVertical: 8 },
   error: { color: KlippColors.danger, fontSize: 14 },
-  notice: { color: '#067647', fontSize: 14 },
+  notice: { color: KlippColors.success, fontSize: 14 },
 });

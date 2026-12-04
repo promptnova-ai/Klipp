@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
-import { ActivityIndicator, AppState, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
-import { KlippColors } from '@/lib/brand';
+import { KlippColors, RoleThemes } from '@/lib/brand';
+import { EmptyState, KlippBottomSheet, KlippConfirmDialog, KlippSwitchRow, KlippTextField, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
 import { getProLocationTaskError, updateActiveProTrackingBookings } from '@/lib/pro-location-task';
@@ -17,6 +18,8 @@ type AgendaBooking = Booking & {
   addresses: { label: string | null; street: string | null; references_text: string | null } | null;
 };
 type AgendaMessage = { id: number; booking_id: string; sender_id: string; body: string; created_at: string };
+
+const chatAvailableStatuses: BookingStatus[] = ['scheduled', 'en_route', 'arrived', 'in_progress'];
 
 const nextStep: Partial<Record<BookingStatus, { status: BookingStatus; label: string }>> = {
   scheduled: { status: 'en_route', label: 'Marcar en camino' },
@@ -35,6 +38,8 @@ export function ProAgendaScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [sendingMessage, setSendingMessage] = useState(false);
+  const sendingMessageLock = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [chatBookingId, setChatBookingId] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<AgendaMessage[]>([]);
@@ -48,20 +53,30 @@ export function ProAgendaScreen() {
     .join(',');
 
   const loadBookings = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) {
+      setBookings([]);
+      setReassignmentLockedIds([]);
+      setLoading(false);
+      return;
+    }
     setError(null);
-    const { data, error: queryError } = await supabase
-      .from('bookings')
-      .select('id, client_id, pro_id, service_type_id, pricing_tier_id, pro_service_id, address_id, client_lat, client_lng, address_text, landmark_notes, assignment_mode, status, scheduled_start, est_minutes, price_dop, commission_pct, commission_dop, pro_payout_dop, notes, created_at, accepted_at, en_route_at, arrived_at, started_at, completed_at, confirmed_at, cancelled_at, cancelled_by, cancel_reason, service_types(name), pricing_tiers(label), addresses(label, street, references_text)')
-      .eq('pro_id', userId)
-      .in('status', ['awaiting_payment', 'scheduled', 'en_route', 'arrived', 'in_progress'])
-      .order('scheduled_start');
-    if (queryError) setError(queryError.message);
-    else setBookings((data ?? []) as unknown as AgendaBooking[]);
-    const { data: lockedData, error: lockedError } = await supabase.rpc('pro_list_pending_reassignment_locks');
-    if (lockedError) setError(lockedError.message);
-    else setReassignmentLockedIds((lockedData ?? []).map((row: { booking_id: string }) => row.booking_id));
-    setLoading(false);
+    try {
+      const { data, error: queryError } = await supabase
+        .from('bookings')
+        .select('id, client_id, pro_id, service_type_id, pricing_tier_id, pro_service_id, address_id, client_lat, client_lng, address_text, landmark_notes, assignment_mode, status, scheduled_start, est_minutes, price_dop, commission_pct, commission_dop, pro_payout_dop, notes, created_at, accepted_at, en_route_at, arrived_at, started_at, completed_at, confirmed_at, cancelled_at, cancelled_by, cancel_reason, service_types(name), pricing_tiers(label), addresses(label, street, references_text)')
+        .eq('pro_id', userId)
+        .in('status', ['awaiting_payment', 'scheduled', 'en_route', 'arrived', 'in_progress'])
+        .order('scheduled_start');
+      if (queryError) throw queryError;
+      setBookings((data ?? []) as unknown as AgendaBooking[]);
+      const { data: lockedData, error: lockedError } = await supabase.rpc('pro_list_pending_reassignment_locks');
+      if (lockedError) throw lockedError;
+      setReassignmentLockedIds((lockedData ?? []).map((row: { booking_id: string }) => row.booking_id));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos actualizar tu agenda. Comprueba tu conexión.');
+    } finally {
+      setLoading(false);
+    }
   }, [userId]);
 
   useFocusEffect(useCallback(() => {
@@ -69,13 +84,17 @@ export function ProAgendaScreen() {
     if (!userId) return;
     let active = true;
     const refreshPresence = async () => {
-      const { data, error: presenceError } = await supabase.from('pro_presence')
-        .select('is_online, last_seen_at')
-        .eq('pro_id', userId)
-        .maybeSingle();
-      if (!active) return;
-      if (presenceError) setError(presenceError.message);
-      else setIsOnline(Boolean(data?.is_online && data.last_seen_at && Date.now() - new Date(data.last_seen_at).getTime() < 90000));
+      try {
+        const { data, error: presenceError } = await supabase.from('pro_presence')
+          .select('is_online, last_seen_at')
+          .eq('pro_id', userId)
+          .maybeSingle();
+        if (!active) return;
+        if (presenceError) setError(presenceError.message);
+        else setIsOnline(Boolean(data?.is_online && data.last_seen_at && Date.now() - new Date(data.last_seen_at).getTime() < 90000));
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : 'No pudimos comprobar tu disponibilidad.');
+      }
     };
     void refreshPresence();
     const channel = supabase.channel(`pro-presence-status:${userId}`)
@@ -154,15 +173,19 @@ export function ProAgendaScreen() {
             distanceInterval: 10,
             timeInterval: 5000,
           }, async ({ coords }) => {
-            const { data: published, error: publishError } = await supabase.rpc('publish_pro_location', {
-              p_booking_id: bookingId,
-              p_latitude: coords.latitude,
-              p_longitude: coords.longitude,
-            });
-            if (publishError && active) setError(publishError.message);
-            if (published === false) {
-              subscription?.remove();
-              if (active) await loadBookings();
+            try {
+              const { data: published, error: publishError } = await supabase.rpc('publish_pro_location', {
+                p_booking_id: bookingId,
+                p_latitude: coords.latitude,
+                p_longitude: coords.longitude,
+              });
+              if (publishError && active) setError(publishError.message);
+              if (published === false) {
+                subscription?.remove();
+                if (active) await loadBookings();
+              }
+            } catch (cause) {
+              if (active) setError(cause instanceof Error ? cause.message : 'No pudimos compartir tu ubicación. Comprueba tu conexión.');
             }
           });
           if (active) subscriptions.push(subscription);
@@ -211,14 +234,16 @@ export function ProAgendaScreen() {
           if (!active) return;
           if (messagesError) setError(messagesError.message);
           else setChatMessages((data ?? []) as AgendaMessage[]);
+        }, (cause: unknown) => {
+          if (active) setError(cause instanceof Error ? cause.message : 'No pudimos cargar el chat de esta reserva.');
         });
     });
     return () => { active = false; };
   }, [requestedBookingId, bookings]);
 
   useEffect(() => {
-    const channels = bookings
-      .filter((booking) => booking.status === 'en_route')
+    const chatBookings = bookings.filter((booking) => Boolean(booking.pro_id) && chatAvailableStatuses.includes(booking.status));
+    const channels = chatBookings
       .map((booking) => supabase
         .channel(`pro-booking-messages:${booking.id}`)
         .on('postgres_changes', {
@@ -279,11 +304,15 @@ export function ProAgendaScreen() {
           distanceInterval: 25,
           timeInterval: 15000,
         }, async ({ coords }) => {
-          const { error: heartbeatError } = await supabase.rpc('heartbeat_pro_presence', {
-            p_latitude: coords.latitude,
-            p_longitude: coords.longitude,
-          });
-          if (heartbeatError && active) setError(heartbeatError.message);
+          try {
+            const { error: heartbeatError } = await supabase.rpc('heartbeat_pro_presence', {
+              p_latitude: coords.latitude,
+              p_longitude: coords.longitude,
+            });
+            if (heartbeatError && active) setError(heartbeatError.message);
+          } catch (cause) {
+            if (active) setError(cause instanceof Error ? cause.message : 'No pudimos mantener tu disponibilidad activa.');
+          }
         });
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'No pudimos mantener tu conexión activa.');
@@ -295,8 +324,11 @@ export function ProAgendaScreen() {
 
   async function refresh() {
     setRefreshing(true);
-    await loadBookings();
-    setRefreshing(false);
+    try {
+      await loadBookings();
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   async function advance(booking: AgendaBooking) {
@@ -310,36 +342,48 @@ export function ProAgendaScreen() {
       setEquipmentConfirmationBooking(booking);
       return;
     }
+    if (busyId) return;
     setBusyId(booking.id);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('advance_booking', {
-      p_booking_id: booking.id,
-      p_new_status: step.status,
-    });
-    if (rpcError) setError(rpcError.message);
-    else {
-      setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, status: step.status } : item));
-      await loadBookings();
+    try {
+      const { error: rpcError } = await supabase.rpc('advance_booking', {
+        p_booking_id: booking.id,
+        p_new_status: step.status,
+      });
+      if (rpcError) setError(rpcError.message);
+      else {
+        setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, status: step.status } : item));
+        await loadBookings();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos actualizar el estado del servicio. Actualiza la agenda antes de volver a intentarlo.');
+    } finally {
+      setBusyId(null);
     }
-    setBusyId(null);
   }
 
   async function confirmEquipmentAndStart() {
     const booking = equipmentConfirmationBooking;
     if (!booking) return;
+    if (busyId) return;
     setBusyId(booking.id);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('confirm_booking_equipment_and_start', {
-      p_booking_id: booking.id,
-    });
-    if (rpcError) {
-      setError(rpcError.message);
-    } else {
-      setEquipmentConfirmationBooking(null);
-      setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, status: 'in_progress' } : item));
-      await loadBookings();
+    try {
+      const { error: rpcError } = await supabase.rpc('confirm_booking_equipment_and_start', {
+        p_booking_id: booking.id,
+      });
+      if (rpcError) {
+        setError(rpcError.message);
+      } else {
+        setEquipmentConfirmationBooking(null);
+        setBookings((current) => current.map((item) => item.id === booking.id ? { ...item, status: 'in_progress' } : item));
+        await loadBookings();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos iniciar el servicio. Actualiza la agenda antes de volver a intentarlo.');
+    } finally {
+      setBusyId(null);
     }
-    setBusyId(null);
   }
 
   async function toggleChat(bookingId: string) {
@@ -348,82 +392,92 @@ export function ProAgendaScreen() {
       return;
     }
     setChatBookingId(bookingId);
-    const { data, error: messagesError } = await supabase
-      .from('messages')
-      .select('id, booking_id, sender_id, body, created_at')
-      .eq('booking_id', bookingId)
-      .order('created_at', { ascending: true })
-      .limit(20);
-    if (messagesError) setError(messagesError.message);
-    else setChatMessages((data ?? []) as AgendaMessage[]);
-  }
-
-  async function sendMessage(bookingId: string) {
-    if (!session?.user.id) return;
-    const body = messageDraft.trim();
-    if (!body) return;
-    const { data, error: sendError } = await supabase
-      .from('messages')
-      .insert({ booking_id: bookingId, sender_id: userId, body })
-      .select('id, booking_id, sender_id, body, created_at')
-      .single();
-    if (sendError) setError(sendError.message);
-    else {
-      setMessageDraft('');
-      setChatMessages((current) => current.some((item) => item.id === data.id) ? current : [...current, data as AgendaMessage].slice(-20));
+    setError(null);
+    try {
+      const { data, error: messagesError } = await supabase
+        .from('messages')
+        .select('id, booking_id, sender_id, body, created_at')
+        .eq('booking_id', bookingId)
+        .order('created_at', { ascending: true })
+        .limit(20);
+      if (messagesError) setError(messagesError.message);
+      else setChatMessages((data ?? []) as AgendaMessage[]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar la conversación.');
     }
   }
 
-  if (loading) return <View style={styles.centered}><ActivityIndicator color="#16766c" /><Text style={styles.body}>Cargando agenda...</Text></View>;
+  async function sendMessage(bookingId: string) {
+    if (!session?.user.id || sendingMessageLock.current) return;
+    const body = messageDraft.trim();
+    if (!body) return;
+    sendingMessageLock.current = true;
+    setSendingMessage(true);
+    setError(null);
+    try {
+      const { data, error: sendError } = await supabase
+        .from('messages')
+        .insert({ booking_id: bookingId, sender_id: userId, body })
+        .select('id, booking_id, sender_id, body, created_at')
+        .single();
+      if (sendError) setError(sendError.message);
+      else if (data) {
+        setMessageDraft('');
+        setChatMessages((current) => current.some((item) => item.id === data.id) ? current : [...current, data as AgendaMessage].slice(-20));
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos enviar el mensaje. Comprueba la conversación antes de repetirlo.');
+    } finally {
+      sendingMessageLock.current = false;
+      setSendingMessage(false);
+    }
+  }
+
+  if (loading) return <View style={styles.centered}><ActivityIndicator color={KlippColors.blueDark} /><Text style={styles.body}>Cargando agenda...</Text></View>;
 
   return (
     <>
-      <Modal
-        animationType="fade"
-        transparent
+      <KlippConfirmDialog
         visible={equipmentConfirmationBooking !== null}
-        onRequestClose={() => { if (!busyId) setEquipmentConfirmationBooking(null); }}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.equipmentModal}>
-            <Text style={styles.modalTitle}>Confirmar equipamiento</Text>
-            <Text style={styles.modalMessage}>¿Confirmas que tienes contigo todas las herramientas, equipos, productos y materiales necesarios para realizar este servicio? Klipp no espera que utilices materiales del cliente.</Text>
-            <View style={styles.modalActions}>
-              <Pressable accessibilityRole="button" disabled={busyId !== null} onPress={() => setEquipmentConfirmationBooking(null)} style={styles.modalSecondary}>
-                <Text style={styles.modalSecondaryText}>Ahora no</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" disabled={busyId !== null} onPress={() => void confirmEquipmentAndStart()} style={[styles.modalPrimary, busyId !== null && styles.disabled]}>
-                <Text style={styles.modalPrimaryText}>{busyId === equipmentConfirmationBooking?.id ? 'Confirmando…' : 'Sí, confirmo'}</Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
-      <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor="#16766c" />}>
+        title="Confirmar equipamiento"
+        description="¿Confirmas que tienes contigo todas las herramientas, equipos, productos y materiales necesarios para realizar este servicio? Klipp no espera que utilices materiales del cliente."
+        cancelLabel="Ahora no"
+        confirmLabel={busyId === equipmentConfirmationBooking?.id ? 'Confirmando…' : 'Sí, confirmo'}
+        busy={busyId !== null}
+        onCancel={() => { if (!busyId) setEquipmentConfirmationBooking(null); }}
+        onConfirm={() => void confirmEquipmentAndStart()}
+      />
+      <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor={KlippColors.blueDark} />}>
       <BrandScreenHeader role="pro" eyebrow="ESPACIO PROFESIONAL" title="Mi agenda" subtitle="Servicios confirmados y en curso." />
-      <View style={styles.presenceCard}>
-        <View style={styles.presenceCopy}>
-          <View style={styles.presenceStatusRow}>
-            <View style={[styles.presenceDot, isOnline ? styles.presenceDotOnline : styles.presenceDotOffline]} />
-            <Text style={styles.presenceTitle}>{isOnline ? 'ONLINE · Estás disponible' : 'OFFLINE · No recibirás solicitudes'}</Text>
-          </View>
-          <Text style={styles.body}>{isOnline ? 'Klipp puede enviarte solicitudes inmediatas mientras tu ubicación siga activa. Si dejas vencer una solicitud sin responder, pasarás automáticamente a OFFLINE.' : 'Conéctate cuando quieras recibir solicitudes inmediatas. Tus reservas programadas no cambian.'}</Text>
+      <SurfaceCard style={styles.presenceCard}>
+        <View style={styles.presenceStatusRow}>
+          <StatusPill label={isOnline ? 'ONLINE' : 'OFFLINE'} tone={isOnline ? 'success' : 'neutral'} />
+          <Text style={styles.presenceTitle}>{isOnline ? 'Estás disponible' : 'No recibirás solicitudes'}</Text>
         </View>
-        <Pressable accessibilityRole="switch" accessibilityState={{ checked: isOnline }} disabled={presenceBusy} onPress={() => void togglePresence()} style={[styles.presenceButton, isOnline && styles.presenceButtonOnline, presenceBusy && styles.disabled]}>
-          <Text style={styles.presenceButtonText}>{presenceBusy ? 'Actualizando…' : isOnline ? 'Desconectarme' : 'Conectarme'}</Text>
-        </Pressable>
-      </View>
+        <KlippSwitchRow
+          title="Recibir solicitudes inmediatas"
+          description={isOnline ? 'Klipp puede enviarte solicitudes mientras tu ubicación esté activa. Si dejas vencer una solicitud, pasarás automáticamente a OFFLINE.' : 'Conéctate cuando quieras recibir solicitudes inmediatas. Tus reservas programadas no cambian.'}
+          value={isOnline}
+          disabled={presenceBusy}
+          accentColor={RoleThemes.pro.accentStrong}
+          onValueChange={() => void togglePresence()}
+        />
+      </SurfaceCard>
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {!error && bookings.length === 0 && (
-        <View style={styles.empty}>
-          <Text style={styles.cardTitle}>No tienes servicios próximos</Text>
-          <Text style={styles.body}>Las reservas aceptadas aparecerán aquí.</Text>
-        </View>
+        <EmptyState title="No tienes servicios próximos" description="Las reservas aceptadas aparecerán aquí." />
       )}
       {bookings.map((booking) => {
         const step = nextStep[booking.status];
         return (
-          <View key={booking.id} style={styles.card}>
-            <Text style={styles.cardTitle}>{booking.service_types?.name ?? 'Servicio de limpieza'}</Text>
+          <SurfaceCard key={booking.id} style={styles.card}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <Text style={styles.cardTitle}>{booking.service_types?.name ?? 'Servicio de limpieza'}</Text>
+              <StatusPill
+                label={booking.status.replace(/_/g, ' ').toUpperCase()}
+                tone={booking.status === 'in_progress' ? 'success' : booking.status === 'awaiting_payment' ? 'warning' : 'info'}
+              />
+            </View>
             <Text style={styles.body}>{booking.pricing_tiers?.label ?? `${booking.est_minutes} min`}</Text>
             <Text style={styles.body}>Fecha: {formatBusinessDate(booking.scheduled_start)}</Text>
             <Text style={styles.body}>Ubicación: {booking.address_text || booking.addresses?.label || booking.addresses?.street || 'No disponible'}</Text>
@@ -432,84 +486,128 @@ export function ProAgendaScreen() {
             {booking.status === 'en_route' && <Text style={styles.locationNotice}>Compartiendo ubicación en vivo con el cliente.</Text>}
             {booking.status === 'en_route' && (
               <>
-                <Pressable accessibilityRole="button" onPress={() => void toggleChat(booking.id)} style={({ pressed }) => [styles.chatButton, pressed && styles.disabled]}>
-                  <Text style={styles.chatButtonText}>{chatBookingId === booking.id ? 'Cerrar chat con cliente' : 'Mensaje del cliente'}</Text>
-                </Pressable>
-                {chatBookingId === booking.id && (
-                  <View style={styles.chatPanel}>
-                    {chatMessages.map((message) => (
-                      <View key={message.id} style={[styles.chatMessage, message.sender_id === session?.user.id && styles.chatMessageOwn]}>
-                        <Text style={styles.chatMessageText}>{message.body}</Text>
-                      </View>
-                    ))}
-                    <TextInput
-                      accessibilityLabel="Escribe un mensaje al cliente"
-                      maxLength={2000}
-                      onChangeText={setMessageDraft}
-                      placeholder="Escribe un mensaje..."
-                      placeholderTextColor={KlippColors.muted}
-                      style={styles.messageInput}
-                      value={messageDraft}
-                    />
-                    <Pressable accessibilityRole="button" onPress={() => void sendMessage(booking.id)} style={({ pressed }) => [styles.chatButton, pressed && styles.disabled]}>
-                      <Text style={styles.chatButtonText}>Enviar mensaje</Text>
-                    </Pressable>
-                  </View>
-                )}
+                <PrimaryButton title={chatBookingId === booking.id ? 'Cerrar chat con cliente' : 'Mensaje del cliente'} variant="secondary" accentColor={RoleThemes.pro.accentStrong} onPress={() => void toggleChat(booking.id)} />
+
               </>
+            )}
+            {booking.status !== 'en_route' && chatAvailableStatuses.includes(booking.status) && (
+              <PrimaryButton title={chatBookingId === booking.id ? 'Cerrar chat con cliente' : 'Mensaje del cliente'} variant="secondary" accentColor={RoleThemes.pro.accentStrong} onPress={() => void toggleChat(booking.id)} />
             )}
             {booking.status === 'awaiting_payment' && <Text style={styles.paymentNotice}>Pendiente de pago del cliente. No te desplaces ni inicies el servicio hasta que Klipp confirme la reserva.</Text>}
             <Text style={styles.payout}>{booking.status === 'awaiting_payment' ? 'Pago estimado al profesional:' : 'Pago al profesional:'} {formatDop(booking.pro_payout_dop)}</Text>
-            {step && <Pressable accessibilityRole="button" disabled={busyId === booking.id || reassignmentLockedIds.includes(booking.id)} onPress={() => void advance(booking)} style={[styles.button, busyId === booking.id && styles.disabled]}><Text style={styles.buttonText}>{busyId === booking.id ? 'Actualizando...' : step.label}</Text></Pressable>}
-          </View>
+            {step && <PrimaryButton title={busyId === booking.id ? 'Actualizando…' : step.label} loading={busyId === booking.id} disabled={busyId === booking.id || reassignmentLockedIds.includes(booking.id)} accentColor={RoleThemes.pro.accentStrong} onPress={() => void advance(booking)} />}
+          </SurfaceCard>
         );
       })}
       </ScrollView>
+      <KlippBottomSheet
+        visible={chatBookingId !== null}
+        onClose={() => setChatBookingId(null)}
+        maxHeight={640}
+        accessibilityLabel="Chat con tu cliente">
+        <View style={{ gap: 12 }}>
+          <Text style={{ color: KlippColors.navy, fontSize: 20, fontWeight: '900' }}>
+            Chat con tu cliente
+          </Text>
+          <Text style={{ color: KlippColors.muted, fontSize: 12, lineHeight: 18 }}>
+            Mantén la comunicación dentro de Klipp y vinculada al servicio.
+          </Text>
+          <ScrollView
+            style={{ maxHeight: 270 }}
+            contentContainerStyle={{ gap: 9, paddingVertical: 4 }}
+            keyboardShouldPersistTaps="handled">
+            {chatMessages.length === 0 && (
+              <Text style={{ color: KlippColors.muted, fontSize: 13, lineHeight: 19 }}>
+                Todavía no hay mensajes. Puedes escribir al cliente desde aquí.
+              </Text>
+            )}
+            {chatMessages.map((message) => (
+              <View
+                key={message.id}
+                style={{
+                  alignSelf: message.sender_id === session?.user.id ? 'flex-end' : 'flex-start',
+                  maxWidth: '88%',
+                  paddingHorizontal: 13,
+                  paddingVertical: 10,
+                  borderRadius: 16,
+                  borderBottomRightRadius: message.sender_id === session?.user.id ? 5 : 16,
+                  borderBottomLeftRadius: message.sender_id === session?.user.id ? 16 : 5,
+                  backgroundColor: message.sender_id === session?.user.id ? RoleThemes.pro.accentSoft : KlippColors.surfaceMuted,
+                }}>
+                <Text style={{ color: KlippColors.navy, fontSize: 13, lineHeight: 19 }}>{message.body}</Text>
+                <Text style={{ color: KlippColors.muted, fontSize: 10, marginTop: 4 }}>
+                  {new Date(message.created_at).toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' })}
+                </Text>
+              </View>
+            ))}
+          </ScrollView>
+          {chatBookingId && (
+            <KlippTextField
+              label="Tu mensaje"
+              accessibilityLabel="Escribe un mensaje al cliente"
+              maxLength={2000}
+              multiline
+              placeholder="Escribe un mensaje..."
+              value={messageDraft}
+              onChangeText={setMessageDraft}
+              inputStyle={{ minHeight: 76, textAlignVertical: 'top' }}
+            />
+          )}
+          {chatBookingId && (
+            <PrimaryButton
+              title={sendingMessage ? 'Enviando…' : 'Enviar mensaje'}
+              loading={sendingMessage}
+              disabled={!messageDraft.trim() || sendingMessage}
+              onPress={() => void sendMessage(chatBookingId)}
+            />
+          )}
+        </View>
+      </KlippBottomSheet>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { width: '100%', maxWidth: 1080, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 44, gap: 18, backgroundColor: KlippColors.canvas, flexGrow: 1 },
-  modalBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 22, backgroundColor: 'rgba(15, 23, 42, 0.55)' },
-  equipmentModal: { width: '100%', maxWidth: 440, padding: 22, borderRadius: 18, backgroundColor: KlippColors.white, gap: 14 },
+  page: { width: '100%', maxWidth: 1080, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 48, gap: 20, backgroundColor: KlippColors.canvas, flexGrow: 1 },
+  modalBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 22, backgroundColor: KlippColors.overlay },
+  equipmentModal: { width: '100%', maxWidth: 440, padding: 22, borderRadius: 22, backgroundColor: KlippColors.white, gap: 14 },
   modalTitle: { color: KlippColors.navy, fontSize: 20, fontWeight: '800' },
   modalMessage: { color: KlippColors.slate, fontSize: 15, lineHeight: 23 },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 },
   modalSecondary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 15, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 10 },
   modalSecondaryText: { color: KlippColors.navy, fontSize: 14, fontWeight: '700' },
-  modalPrimary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 10, backgroundColor: KlippColors.teal },
+  modalPrimary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 10, backgroundColor: RoleThemes.pro.accent },
   modalPrimaryText: { color: KlippColors.white, fontSize: 14, fontWeight: '800' },
   presenceCard: { marginHorizontal: 16, padding: 16, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white, gap: 14 },
   presenceCopy: { gap: 7 },
   presenceStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   presenceDot: { width: 11, height: 11, borderRadius: 6 },
-  presenceDotOnline: { backgroundColor: '#15966f' },
-  presenceDotOffline: { backgroundColor: '#b42318' },
+  presenceDotOnline: { backgroundColor: KlippColors.success },
+  presenceDotOffline: { backgroundColor: KlippColors.danger },
   presenceTitle: { color: KlippColors.navy, fontSize: 16, fontWeight: '900' },
-  presenceButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: KlippColors.blue },
-  presenceButtonOnline: { backgroundColor: '#475569' },
-  presenceButtonText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  presenceButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: RoleThemes.pro.accent },
+  presenceButtonOnline: { backgroundColor: KlippColors.slate },
+  presenceButtonText: { color: KlippColors.white, fontSize: 14, fontWeight: '800' },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: KlippColors.canvas },
-  title: { color: '#18332d', fontSize: 28, fontWeight: '700' },
-  subtitle: { color: '#52615b', fontSize: 15, marginTop: -8 },
-  card: { padding: 17, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 18, backgroundColor: KlippColors.white, gap: 10 },
+  title: { color: KlippColors.navy, fontSize: 28, fontWeight: '700' },
+  subtitle: { color: KlippColors.muted, fontSize: 15, marginTop: -8 },
+  card: { padding: 19, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 24, backgroundColor: KlippColors.white, gap: 10 },
   empty: { marginTop: 20, padding: 18, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 8, backgroundColor: KlippColors.white, gap: 7 },
   cardTitle: { color: KlippColors.navy, fontSize: 17, fontWeight: '700' },
   body: { color: KlippColors.muted, fontSize: 14, lineHeight: 21 },
-  payout: { color: KlippColors.tealDark, fontSize: 15, fontWeight: '800', marginTop: 3 },
-  reassignmentNotice: { color: '#8A5B00', backgroundColor: '#FFF4D6', borderRadius: 8, padding: 10, fontSize: 12, lineHeight: 18, fontWeight: '700' },
+  payout: { color: RoleThemes.pro.accentStrong, fontSize: 15, fontWeight: '800', marginTop: 3 },
+  reassignmentNotice: { color: KlippColors.warning, backgroundColor: KlippColors.surfaceAmber, borderRadius: 8, padding: 10, fontSize: 12, lineHeight: 18, fontWeight: '700' },
   paymentNotice: { color: KlippColors.warning, backgroundColor: KlippColors.goldLight, borderRadius: 10, padding: 10, fontSize: 13, lineHeight: 19, fontWeight: '600' },
-  locationNotice: { color: '#047857', fontSize: 13, fontWeight: '700' },
+  locationNotice: { color: KlippColors.success, fontSize: 13, fontWeight: '700' },
   chatButton: { minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: KlippColors.navy },
   chatButtonText: { color: KlippColors.white, fontSize: 13, fontWeight: '700' },
-  chatPanel: { padding: 12, borderRadius: 14, backgroundColor: '#F8FAFC', gap: 8 },
+  chatPanel: { padding: 12, borderRadius: 16, backgroundColor: KlippColors.surfaceMuted, gap: 8 },
   chatMessage: { alignSelf: 'flex-start', maxWidth: '85%', padding: 9, borderRadius: 12, backgroundColor: KlippColors.white },
-  chatMessageOwn: { alignSelf: 'flex-end', backgroundColor: '#EAF2FF' },
+  chatMessageOwn: { alignSelf: 'flex-end', backgroundColor: KlippColors.surfaceBlue },
   chatMessageText: { color: KlippColors.slate, fontSize: 13, lineHeight: 18 },
   messageInput: { minHeight: 42, paddingHorizontal: 11, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 10, backgroundColor: KlippColors.white, color: KlippColors.navy, fontSize: 13 },
-  button: { minHeight: 46, marginTop: 7, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: KlippColors.teal },
-  buttonText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  button: { minHeight: 50, marginTop: 7, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: RoleThemes.pro.accent },
+  buttonText: { color: KlippColors.white, fontWeight: '700', fontSize: 14 },
   disabled: { opacity: 0.5 },
   error: { color: KlippColors.danger, fontSize: 14, lineHeight: 20 },
 });

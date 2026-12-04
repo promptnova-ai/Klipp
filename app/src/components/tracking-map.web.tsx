@@ -79,7 +79,7 @@ export function TrackingMap({ clientCoordinate, proCoordinate, routePolyline }: 
         const route = new Polyline({
           map: googleMap,
           path: routePolylineValue.current ? decodePolyline(routePolylineValue.current) : [proPosition, clientPosition],
-          strokeColor: '#208AEF',
+          strokeColor: 'KlippColors.cobalt',
           strokeOpacity: 0.85,
           strokeWeight: 5,
         });
@@ -141,10 +141,10 @@ export function TrackingMap({ clientCoordinate, proCoordinate, routePolyline }: 
 }
 
 const styles = StyleSheet.create({
-  container: { height: 360, overflow: 'hidden', borderRadius: 20, backgroundColor: '#E8EEF7' },
-  error: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 18, backgroundColor: '#FFFFFFE8' },
+  container: { height: 360, overflow: 'hidden', borderRadius: 20, backgroundColor: 'KlippColors.surfaceMuted' },
+  error: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 18, backgroundColor: 'KlippColors.white' },
   errorText: { color: KlippColors.slate, fontSize: 13, textAlign: 'center' },
-  loading: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFFD9' },
+  loading: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'KlippColors.white' },
   loadingText: { color: KlippColors.slate, fontSize: 13, fontWeight: '600' },
-  legend: { position: 'absolute', right: 10, bottom: 10, overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: '#FFFFFFE8', color: KlippColors.navy, fontSize: 11, fontWeight: '700' },
+  legend: { position: 'absolute', right: 10, bottom: 10, overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: 'KlippColors.white', color: KlippColors.navy, fontSize: 11, fontWeight: '700' },
 });

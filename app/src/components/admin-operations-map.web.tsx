@@ -60,9 +60,9 @@ export function AdminOperationsMap({ points }: { points: OperationsMapPoint[] })
         title: `${point.professionalName || 'Profesional'} · ${point.serviceName || 'Servicio Klipp'}`,
         icon: {
           path: google.maps.SymbolPath.CIRCLE,
-          fillColor: stale ? '#DC2626' : point.selected ? '#F59E0B' : '#208AEF',
+          fillColor: stale ? '#DC2626' : point.selected ? '#F59E0B' : 'KlippColors.cobalt',
           fillOpacity: 1,
-          strokeColor: '#FFFFFF',
+          strokeColor: 'KlippColors.white',
           strokeWeight: 2,
           scale: point.selected ? 9 : 7,
         },
@@ -103,8 +103,8 @@ const styles = StyleSheet.create({
   heading: { gap: 3 },
   title: { color: KlippColors.navy, fontSize: 15, fontWeight: '800' },
   caption: { color: KlippColors.muted, fontSize: 11 },
-  map: { height: 310, overflow: 'hidden', borderRadius: 13, backgroundColor: '#E8EEF7' },
-  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#FFFFFFD9' },
+  map: { height: 310, overflow: 'hidden', borderRadius: 13, backgroundColor: 'KlippColors.surfaceMuted' },
+  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: 'KlippColors.white' },
   error: { color: KlippColors.danger, fontSize: 12, textAlign: 'center' },
   legend: { color: KlippColors.muted, fontSize: 10 },
 });

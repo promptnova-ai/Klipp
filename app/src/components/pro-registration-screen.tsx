@@ -6,11 +6,9 @@ import {
   Animated,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -18,6 +16,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/components/auth-provider';
 import { CoverageRadiusPicker, type CoverageCoordinate } from '@/components/coverage-radius-picker';
+import { KlippMark } from '@/components/klipp-mark';
+import { KlippChoiceCard, KlippChip, KlippSelect, KlippTextField, MotionPressable, PrimaryButton } from '@/components/ui-primitives';
 import { KlippColors, RoleThemes } from '@/lib/brand';
 import type { ServiceType } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
@@ -230,6 +230,10 @@ export function ProRegistrationScreen() {
           price: '',
           minutes: String(tier.est_minutes || 60),
         }])));
+      }, (cause: unknown) => {
+        if (requestId !== tierRequestId.current) return;
+        setError(cause instanceof Error ? cause.message : 'No pudimos cargar las modalidades de esta profesión.');
+        setTiersLoading(false);
       });
     void supabase.from('service_equipment_requirements')
       .select('id, item_name, details, required, sort_order')
@@ -244,6 +248,10 @@ export function ProRegistrationScreen() {
           return;
         }
         setEquipmentRequirements((data ?? []) as EquipmentRequirement[]);
+        setEquipmentLoading(false);
+      }, (cause: unknown) => {
+        if (requestId !== tierRequestId.current) return;
+        setError(cause instanceof Error ? cause.message : 'No pudimos cargar el equipamiento de esta profesión.');
         setEquipmentLoading(false);
       });
   }
@@ -337,14 +345,12 @@ export function ProRegistrationScreen() {
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" onPress={() => step === 0 ? router.back() : animateToStep(step - 1)} style={styles.backButton}>
-            <Text style={styles.backText}>‹</Text>
-          </Pressable>
+          <PrimaryButton title="Volver" variant="quiet" onPress={() => step === 0 ? router.back() : animateToStep(step - 1)} accentColor={RoleThemes.pro.accentStrong} style={styles.backButton} />
           <View style={styles.brandRow}>
-            <View style={styles.logoMark}><Text style={styles.logoLetter}>K</Text></View>
+            <KlippMark size={38} />
             <View style={styles.brandCopy}>
-              <Text style={styles.brand}>KLIPP</Text>
-              <Text style={styles.brandRole}>PROFESIONAL</Text>
+              <Text style={styles.brandWordmark}>Klipp</Text>
+              <Text style={styles.brandRole}>PRO</Text>
             </View>
           </View>
           <Text style={styles.stepCount}>{String(step + 1).padStart(2, '0')} / {String(steps.length).padStart(2, '0')}</Text>
@@ -366,44 +372,32 @@ export function ProRegistrationScreen() {
 
             {step === 0 && (
               <View style={styles.card}>
-                <Field label="Nombre completo">
-                  <TextInput autoComplete="name" autoCapitalize="words" onChangeText={setFullName} placeholder="¿Cómo te llamas?" placeholderTextColor={KlippColors.muted} style={styles.input} value={fullName} />
-                </Field>
-                <Field label="Teléfono de contacto">
-                  <TextInput autoComplete="tel" keyboardType="phone-pad" onChangeText={setPhone} placeholder="809 555 0123" placeholderTextColor={KlippColors.muted} style={styles.input} value={phone} />
-                </Field>
+                <KlippTextField label="Nombre completo" autoComplete="name" autoCapitalize="words" onChangeText={setFullName} placeholder="¿Cómo te llamas?" value={fullName} />
+                <KlippTextField label="Teléfono de contacto" autoComplete="tel" keyboardType="phone-pad" onChangeText={setPhone} placeholder="809 555 0123" value={phone} />
                 <View style={[styles.twoColumns, compact && styles.stackedColumns]}>
-                  <Field label="Años de experiencia">
-                    <TextInput keyboardType="number-pad" onChangeText={setYears} placeholder="Ej. 4" placeholderTextColor={KlippColors.muted} style={styles.input} value={years} />
-                  </Field>
+                  <KlippTextField label="Años de experiencia" keyboardType="number-pad" onChangeText={setYears} placeholder="Ej. 4" value={years} />
                   <View style={styles.experienceHint}>
                     <Text style={styles.helper}>Puedes dejar este dato vacío y completarlo más adelante.</Text>
                   </View>
                 </View>
-                <Field label="Una breve presentación">
-                  <TextInput multiline onChangeText={setBio} placeholder="Cuéntales a tus futuros clientes qué te hace especial..." placeholderTextColor={KlippColors.muted} style={[styles.input, styles.multiline]} value={bio} />
-                </Field>
+                <KlippTextField label="Una breve presentación" multiline onChangeText={setBio} placeholder="Cuéntales a tus futuros clientes qué te hace especial..." value={bio} inputStyle={{ minHeight: 94, textAlignVertical: 'top' }} />
                 <View style={styles.transportSection}>
-                  <Text style={styles.label}>¿Cómo te trasladas al domicilio?</Text>
-                  <Text style={styles.helper}>Ayuda a tus clientes a saber cómo llegarás a su servicio.</Text>
-                  <View style={styles.chips}>
-                    {transportOptions.map((option) => (
-                      <Chip
-                        key={option}
-                        label={option}
-                        selected={transportType === option}
-                        onPress={() => setTransportType(option)}
-                      />
-                    ))}
-                  </View>
+                  <KlippSelect
+                    accentColor={RoleThemes.pro.accentStrong}
+                    accentSoftColor={RoleThemes.pro.accentSoft}
+                    label="¿Cómo te trasladas al domicilio?"
+                    value={transportType}
+                    placeholder="Selecciona tu medio de transporte"
+                    options={transportOptions.map((option) => ({ label: option, value: option }))}
+                    onChange={setTransportType}
+                    helperText="Ayuda a tus clientes a saber cómo llegarás a su servicio."
+                  />
                   {transportType === 'Otro' && (
-                    <TextInput
-                      accessibilityLabel="Especifica tu medio de transporte"
+                    <KlippTextField
+                      label="Especifica tu medio de transporte"
                       maxLength={50}
                       onChangeText={setOtherTransportType}
                       placeholder="Especifica tu medio de transporte"
-                      placeholderTextColor={KlippColors.muted}
-                      style={styles.input}
                       value={otherTransportType}
                     />
                   )}
@@ -422,61 +416,47 @@ export function ProRegistrationScreen() {
                     <View style={styles.catalogErrorCard}>
                       <Text style={styles.catalogErrorTitle}>No pudimos cargar las profesiones</Text>
                       <Text style={styles.helper}>{catalogError}</Text>
-                      <Pressable accessibilityRole="button" onPress={retryCatalog} style={styles.retryButton}><Text style={styles.retryButtonText}>Reintentar</Text></Pressable>
+                      <PrimaryButton title="Reintentar" variant="secondary" accentColor={RoleThemes.pro.accentStrong} onPress={retryCatalog} />
                     </View>
                   ) : catalog.map((service) => {
                     const selected = selectedServiceId === service.id;
                     return (
-                      <Pressable key={service.id} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => chooseProfession(service.id)} style={[styles.professionOption, selected && styles.professionOptionSelected]}>
-                        <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>{selected && <View style={styles.radioInner} />}</View>
-                        <View style={styles.serviceCopy}>
-                          <Text style={styles.serviceName}>{service.name}</Text>
-                          {!!service.description && <Text style={styles.serviceDescription}>{service.description}</Text>}
-                        </View>
-                      </Pressable>
+                      <KlippChoiceCard
+                        key={service.id}
+                        title={service.name}
+                        subtitle={service.description ?? undefined}
+                        selected={selected}
+                        onPress={() => chooseProfession(service.id)}
+                        accentColor={RoleThemes.pro.accentStrong}
+                        accentSoftColor={RoleThemes.pro.accentSoft}
+                      />
                     );
                   })}
                 </View>
                 {selectedProfession && (
                   <View style={styles.card}>
                     <Text style={styles.cardTitle}>Detalles de {selectedProfession.name.toLowerCase()}</Text>
-                    <Field label="Especialidad o trabajo principal">
-                      <TextInput onChangeText={(value) => setServiceDetails((current) => ({ ...current, specialty: value }))} placeholder="Ej. cortes clásicos y degradados" placeholderTextColor={KlippColors.muted} style={styles.input} value={serviceDetails.specialty ?? ''} />
-                    </Field>
+                    <KlippTextField label="Especialidad o trabajo principal" onChangeText={(value) => setServiceDetails((current) => ({ ...current, specialty: value }))} placeholder="Ej. cortes clásicos y degradados" value={serviceDetails.specialty ?? ''} />
                     {selectedProfession.code === 'peluqueria' && (
-                      <Field label="Tipos y largos de cabello que atiendes">
-                        <TextInput onChangeText={(value) => setServiceDetails((current) => ({ ...current, hair_lengths: value }))} placeholder="Ej. corto, medio, largo y rizado" placeholderTextColor={KlippColors.muted} style={styles.input} value={serviceDetails.hair_lengths ?? ''} />
-                      </Field>
+                      <KlippTextField label="Tipos y largos de cabello que atiendes" onChangeText={(value) => setServiceDetails((current) => ({ ...current, hair_lengths: value }))} placeholder="Ej. corto, medio, largo y rizado" value={serviceDetails.hair_lengths ?? ''} />
                     )}
                     {selectedProfession.code === 'estetica' && (
-                      <Field label="Higiene y desinfección de instrumentos">
-                        <TextInput multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, hygiene: value }))} placeholder="Describe cómo limpias y desinfectas tus instrumentos" placeholderTextColor={KlippColors.muted} style={[styles.input, styles.multiline]} value={serviceDetails.hygiene ?? ''} />
-                      </Field>
+                      <KlippTextField label="Higiene y desinfección de instrumentos" multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, hygiene: value }))} placeholder="Describe cómo limpias y desinfectas tus instrumentos" value={serviceDetails.hygiene ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
                     )}
                     {selectedProfession.code === 'carwash' && (
-                      <Field label="Agua y energía en el lugar del servicio">
-                        <TextInput multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, utilities: value }))} placeholder="Indica qué necesitas del lugar y cómo trabajas si no hay toma de agua" placeholderTextColor={KlippColors.muted} style={[styles.input, styles.multiline]} value={serviceDetails.utilities ?? ''} />
-                      </Field>
+                      <KlippTextField label="Agua y energía en el lugar del servicio" multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, utilities: value }))} placeholder="Indica qué necesitas del lugar y cómo trabajas si no hay toma de agua" value={serviceDetails.utilities ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
                     )}
                     {selectedProfession.code === 'detailing' && (
-                      <Field label="Tipos de vehículos que atiendes">
-                        <TextInput onChangeText={(value) => setServiceDetails((current) => ({ ...current, vehicle_types: value }))} placeholder="Ej. sedanes, SUV y camionetas" placeholderTextColor={KlippColors.muted} style={styles.input} value={serviceDetails.vehicle_types ?? ''} />
-                      </Field>
+                      <KlippTextField label="Tipos de vehículos que atiendes" onChangeText={(value) => setServiceDetails((current) => ({ ...current, vehicle_types: value }))} placeholder="Ej. sedanes, SUV y camionetas" value={serviceDetails.vehicle_types ?? ''} />
                     )}
                     {['limpieza_regular', 'limpieza-oficinas'].includes(selectedProfession.code) && (
-                      <Field label="Frecuencia y disponibilidad">
-                        <TextInput onChangeText={(value) => setServiceDetails((current) => ({ ...current, frequency: value }))} placeholder="Ej. servicios puntuales, semanales o quincenales" placeholderTextColor={KlippColors.muted} style={styles.input} value={serviceDetails.frequency ?? ''} />
-                      </Field>
+                      <KlippTextField label="Frecuencia y disponibilidad" onChangeText={(value) => setServiceDetails((current) => ({ ...current, frequency: value }))} placeholder="Ej. servicios puntuales, semanales o quincenales" value={serviceDetails.frequency ?? ''} />
                     )}
                     {selectedProfession.code === 'limpieza_profunda' && (
-                      <Field label="Alcance y tareas adicionales">
-                        <TextInput multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, extras: value }))} placeholder="Indica qué tareas profundas o adicionales realizas" placeholderTextColor={KlippColors.muted} style={[styles.input, styles.multiline]} value={serviceDetails.extras ?? ''} />
-                      </Field>
+                      <KlippTextField label="Alcance y tareas adicionales" multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, extras: value }))} placeholder="Indica qué tareas profundas o adicionales realizas" value={serviceDetails.extras ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
                     )}
                     {selectedProfession.code === 'mantenimiento' && (
-                      <Field label="Herramientas y trabajos que puedes realizar">
-                        <TextInput multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, tools: value }))} placeholder="Ej. herramientas propias para plomería y montaje" placeholderTextColor={KlippColors.muted} style={[styles.input, styles.multiline]} value={serviceDetails.tools ?? ''} />
-                      </Field>
+                      <KlippTextField label="Herramientas y trabajos que puedes realizar" multiline onChangeText={(value) => setServiceDetails((current) => ({ ...current, tools: value }))} placeholder="Ej. herramientas propias para plomería y montaje" value={serviceDetails.tools ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
                     )}
                   </View>
                 )}
@@ -494,12 +474,8 @@ export function ProRegistrationScreen() {
                         <View key={tier.id} style={styles.tierCard}>
                           <Text style={styles.serviceName}>{tier.label}</Text>
                           <View style={[styles.serviceFields, compact && styles.stackedServiceFields]}>
-                            <Field label="Precio · RD$">
-                              <TextInput keyboardType="decimal-pad" onChangeText={(price) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...draft, price } }))} placeholder="1500" placeholderTextColor={KlippColors.muted} style={styles.input} value={draft.price} />
-                            </Field>
-                            <Field label="Duración · min">
-                              <TextInput keyboardType="number-pad" onChangeText={(minutes) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...draft, minutes } }))} placeholder="60" placeholderTextColor={KlippColors.muted} style={styles.input} value={draft.minutes} />
-                            </Field>
+                            <KlippTextField label="Precio · RD$" keyboardType="decimal-pad" onChangeText={(price) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...draft, price } }))} placeholder="1500" value={draft.price} />
+                            <KlippTextField label="Duración · min" keyboardType="number-pad" onChangeText={(minutes) => setTierDrafts((current) => ({ ...current, [tier.id]: { ...draft, minutes } }))} placeholder="60" value={draft.minutes} />
                           </View>
                         </View>
                       );
@@ -523,13 +499,16 @@ export function ProRegistrationScreen() {
                     ))}
                   </View>
                 )}
-                <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: equipmentConfirmed }} onPress={() => setEquipmentConfirmed((value) => !value)} style={styles.equipmentConsent}>
-                  <View style={[styles.checkbox, equipmentConfirmed && styles.checkboxSelected]}>{equipmentConfirmed && <Text style={styles.checkmark}>✓</Text>}</View>
-                  <View style={styles.serviceCopy}>
-                    <Text style={styles.serviceName}>Llevaré mis propias herramientas y materiales</Text>
-                    <Text style={styles.helper}>Klipp no proporciona herramientas ni materiales. El profesional debe acudir con todo lo necesario para realizar el servicio. No se utilizarán los materiales del cliente.</Text>
-                  </View>
-                </Pressable>
+                <KlippChoiceCard
+                  title="Llevaré mis propias herramientas y materiales"
+                  subtitle="Klipp no proporciona herramientas ni materiales. El profesional debe acudir con todo lo necesario para realizar el servicio. No se utilizarán los materiales del cliente."
+                  selected={equipmentConfirmed}
+                  mode="checkbox"
+                  accentColor={RoleThemes.pro.accentStrong}
+                  accentSoftColor={RoleThemes.pro.accentSoft}
+                  onPress={() => setEquipmentConfirmed((value) => !value)}
+                  style={styles.equipmentConsent}
+                />
               </View>
             )}
 
@@ -542,9 +521,7 @@ export function ProRegistrationScreen() {
                     <Text style={styles.helper}>Clientes dentro del círculo podrán encontrarte.</Text>
                   </View>
                 </View>
-                <Pressable accessibilityRole="button" disabled={locating} onPress={() => void requestCurrentLocation()} style={({ pressed }) => [styles.locationButton, pressed && styles.pressed]}>
-                  {locating ? <ActivityIndicator color={KlippColors.blueDark} /> : <Text style={styles.locationButtonText}>{center ? 'Actualizar con mi ubicación' : 'Usar mi ubicación actual'}</Text>}
-                </Pressable>
+                <PrimaryButton title={center ? 'Actualizar con mi ubicación' : 'Usar mi ubicación actual'} variant="secondary" accentColor={RoleThemes.pro.accentStrong} loading={locating} disabled={locating} onPress={() => void requestCurrentLocation()} />
                 {center ? (
                   <CoverageRadiusPicker center={center} onChange={setCenter} radiusMeters={radiusKm * 1000} />
                 ) : (
@@ -564,12 +541,8 @@ export function ProRegistrationScreen() {
                   ))}
                 </View>
                 <View style={[styles.timeRow, compact && styles.stackedColumns]}>
-                  <Field label="Desde">
-                    <TextInput keyboardType="numbers-and-punctuation" onChangeText={setStartTime} placeholder="08:00" placeholderTextColor={KlippColors.muted} style={styles.input} value={startTime} />
-                  </Field>
-                  <Field label="Hasta">
-                    <TextInput keyboardType="numbers-and-punctuation" onChangeText={setEndTime} placeholder="17:00" placeholderTextColor={KlippColors.muted} style={styles.input} value={endTime} />
-                  </Field>
+                  <KlippTextField label="Desde" keyboardType="numbers-and-punctuation" onChangeText={setStartTime} placeholder="08:00" value={startTime} />
+                  <KlippTextField label="Hasta" keyboardType="numbers-and-punctuation" onChangeText={setEndTime} placeholder="17:00" value={endTime} />
                 </View>
               </View>
             )}
@@ -584,15 +557,9 @@ export function ProRegistrationScreen() {
                   </View>
                 </View>
                 <View style={styles.card}>
-                  <Field label="Correo electrónico">
-                    <TextInput autoCapitalize="none" autoComplete="email" autoCorrect={false} keyboardType="email-address" onChangeText={setEmail} placeholder="nombre@correo.com" placeholderTextColor={KlippColors.muted} style={styles.input} value={email} />
-                  </Field>
-                  <Field label="Contraseña">
-                    <TextInput autoComplete="new-password" onChangeText={setPassword} placeholder="Al menos 8 caracteres" placeholderTextColor={KlippColors.muted} secureTextEntry style={styles.input} value={password} />
-                  </Field>
-                  <Field label="Confirma tu contraseña">
-                    <TextInput autoComplete="new-password" onChangeText={setConfirmPassword} placeholder="Repite tu contraseña" placeholderTextColor={KlippColors.muted} secureTextEntry style={styles.input} value={confirmPassword} />
-                  </Field>
+                  <KlippTextField label="Correo electrónico" autoCapitalize="none" autoComplete="email" autoCorrect={false} keyboardType="email-address" onChangeText={setEmail} placeholder="nombre@correo.com" value={email} />
+                  <KlippTextField label="Contraseña" autoComplete="new-password" onChangeText={setPassword} placeholder="Al menos 8 caracteres" secureTextEntry value={password} />
+                  <KlippTextField label="Confirma tu contraseña" autoComplete="new-password" onChangeText={setConfirmPassword} placeholder="Repite tu contraseña" secureTextEntry value={confirmPassword} />
                   <Text style={styles.privacyNote}>🔒 Tus datos se usan para crear y proteger tu cuenta profesional.</Text>
                 </View>
               </>
@@ -603,69 +570,56 @@ export function ProRegistrationScreen() {
               <View accessibilityRole="status" style={styles.noticeCard}>
                 <Text style={styles.noticeIcon}>✉</Text>
                 <Text style={styles.noticeText}>{notice}</Text>
-                <Pressable accessibilityRole="button" onPress={() => router.replace('/(auth)/login')} style={styles.loginButton}>
-                  <Text style={styles.loginButtonText}>Ir a iniciar sesión</Text>
-                </Pressable>
+                <PrimaryButton title="Ir a iniciar sesión" variant="secondary" onPress={() => router.replace('/(auth)/login')} accentColor={RoleThemes.pro.accentStrong} />
               </View>
             )}
           </Animated.View>
         </ScrollView>
         <View style={styles.footer}>
           {step < steps.length - 1 ? (
-            <Pressable accessibilityRole="button" onPress={continueRegistration} style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryPressed]}>
-              <Text style={styles.primaryButtonText}>Continuar</Text>
-              <Text style={styles.primaryArrow}>→</Text>
-            </Pressable>
+            <PrimaryButton title="Continuar →" onPress={continueRegistration} accentColor={RoleThemes.pro.accentStrong} style={styles.footerAction} />
           ) : (
-            <Pressable accessibilityRole="button" disabled={busy || Boolean(notice)} onPress={() => void createProfessionalAccount()} style={({ pressed }) => [styles.primaryButton, (busy || notice) && styles.buttonDisabled, pressed && !busy && styles.primaryPressed]}>
-              {busy ? <ActivityIndicator color={KlippColors.white} /> : <Text style={styles.primaryButtonText}>Crear cuenta profesional</Text>}
-              {!busy && <Text style={styles.primaryArrow}>→</Text>}
-            </Pressable>
+            <PrimaryButton title="Crear cuenta profesional →" loading={busy} disabled={busy || Boolean(notice)} onPress={() => void createProfessionalAccount()} accentColor={RoleThemes.pro.accentStrong} style={styles.footerAction} />
           )}
-          <Text style={styles.footerText}>¿Ya tienes una cuenta? <Text onPress={() => router.replace('/(auth)/login')} style={styles.footerLink}>Inicia sesión</Text></Text>
+          <View style={styles.footerTextRow}>
+            <Text style={styles.footerText}>¿Ya tienes una cuenta?</Text>
+            <MotionPressable accessibilityRole="link" onPress={() => router.replace('/(auth)/login')} style={styles.footerLinkTap}>
+              <Text style={styles.footerLink}>Inicia sesión</Text>
+            </MotionPressable>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <View style={styles.field}><Text style={styles.label}>{label}</Text>{children}</View>;
-}
-
 function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }} onPress={onPress} style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}>
-      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
-    </Pressable>
-  );
+  return <KlippChip label={label} selected={selected} onPress={onPress} accessibilityRole="button" accentColor={RoleThemes.pro.accentStrong} accentSoftColor={RoleThemes.pro.accentSoft} />;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  safeArea: { flex: 1, backgroundColor: '#F5F7FB' },
+  safeArea: { flex: 1, backgroundColor: KlippColors.canvas },
   header: { width: '100%', maxWidth: 760, minHeight: 64, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
   backButton: { width: 42, height: 42, alignItems: 'flex-start', justifyContent: 'center', borderRadius: 13 },
   backText: { color: KlippColors.navy, fontSize: 34, lineHeight: 38 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logoMark: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: RoleThemes.pro.accentStrong },
-  logoLetter: { color: KlippColors.white, fontSize: 20, fontWeight: '900' },
   brandCopy: { gap: 1 },
-  brand: { color: KlippColors.navy, fontSize: 20, fontWeight: '900', letterSpacing: 1 },
+  brandWordmark: { color: KlippColors.navy, fontSize: 17, fontWeight: '900', letterSpacing: -0.5 },
   brandRole: { color: RoleThemes.pro.accentStrong, fontSize: 8, fontWeight: '900', letterSpacing: 1.2 },
   stepCount: { color: KlippColors.muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
-  progressTrack: { width: '100%', maxWidth: 720, height: 4, alignSelf: 'center', marginHorizontal: 20, overflow: 'hidden', borderRadius: 999, backgroundColor: '#E5EAF0' },
+  progressTrack: { width: '100%', maxWidth: 720, height: 4, alignSelf: 'center', marginHorizontal: 20, overflow: 'hidden', borderRadius: 999, backgroundColor: KlippColors.border },
   progressFill: { height: 4, borderRadius: 999, backgroundColor: RoleThemes.pro.accent },
-  scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 28, paddingBottom: 28 },
+  scrollContent: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 30, paddingBottom: 32 },
   stepContent: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 22 },
   heading: { gap: 8, marginBottom: 2 },
   eyebrow: { color: RoleThemes.pro.accentStrong, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   title: { color: KlippColors.navy, fontSize: 31, lineHeight: 38, fontWeight: '900', letterSpacing: -0.65 },
   subtitle: { color: KlippColors.muted, fontSize: 14, lineHeight: 21, maxWidth: 620 },
-  card: { padding: 22, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 24, backgroundColor: KlippColors.white, gap: 17, shadowColor: '#17243D', shadowOpacity: 0.04, shadowOffset: { width: 0, height: 10 }, shadowRadius: 24, elevation: 2 },
+  card: { padding: 24, borderWidth: 0, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white, gap: 17, shadowColor: KlippColors.navy, shadowOpacity: 0.04, shadowOffset: { width: 0, height: 10 }, shadowRadius: 24, elevation: 2 },
   field: { flex: 1, gap: 8, minWidth: 0 },
-  label: { color: '#344054', fontSize: 12, fontWeight: '800' },
-  input: { minHeight: 52, paddingHorizontal: 15, borderWidth: 1, borderColor: '#DCE3EB', borderRadius: 14, backgroundColor: '#FFFFFF', color: KlippColors.navy, fontSize: 15 },
+  label: { color: KlippColors.slate, fontSize: 12, fontWeight: '800' },
+  input: { minHeight: 52, paddingHorizontal: 15, borderWidth: 0, borderColor: KlippColors.border, borderRadius: 10, backgroundColor: KlippColors.input, color: KlippColors.navy, fontSize: 15 },
   multiline: { minHeight: 112, paddingTop: 13, textAlignVertical: 'top' },
   transportSection: { gap: 10, paddingTop: 3 },
   twoColumns: { flexDirection: 'row', alignItems: 'flex-end', gap: 14 },
@@ -673,24 +627,24 @@ const styles = StyleSheet.create({
   experienceHint: { flex: 1, minHeight: 52, justifyContent: 'center', paddingHorizontal: 8 },
   serviceList: { gap: 16 },
   loading: { minHeight: 160, alignItems: 'center', justifyContent: 'center', gap: 10 },
-  catalogErrorCard: { padding: 18, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 18, backgroundColor: KlippColors.white, gap: 11 },
+  catalogErrorCard: { padding: 18, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 24, backgroundColor: KlippColors.white, gap: 11 },
   catalogErrorTitle: { color: KlippColors.navy, fontSize: 15, fontWeight: '800' },
-  retryButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: KlippColors.surfaceTeal },
+  retryButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: RoleThemes.pro.accentSoft },
   retryButtonText: { color: RoleThemes.pro.accentStrong, fontSize: 13, fontWeight: '800' },
-  serviceCard: { padding: 17, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 18, backgroundColor: KlippColors.white, gap: 14, shadowColor: '#17243D', shadowOpacity: 0.025, shadowOffset: { width: 0, height: 6 }, shadowRadius: 14, elevation: 2 },
-  serviceCardSelected: { borderColor: '#A7D9CB', backgroundColor: '#F9FCFB' },
-  professionOption: { minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 13, padding: 15, borderWidth: 1, borderColor: '#E5EAF1', borderRadius: 17, backgroundColor: KlippColors.white },
-  professionOptionSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: '#F3FAF7' },
-  radioOuter: { width: 21, height: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#CBD5E1', borderRadius: 99 },
+  serviceCard: { padding: 17, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 22, backgroundColor: KlippColors.white, gap: 14, shadowColor: KlippColors.navy, shadowOpacity: 0.025, shadowOffset: { width: 0, height: 6 }, shadowRadius: 14, elevation: 2 },
+  serviceCardSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: KlippColors.canvas },
+  professionOption: { minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 13, padding: 15, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white },
+  professionOptionSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: RoleThemes.pro.accentSoft },
+  radioOuter: { width: 21, height: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: KlippColors.border, borderRadius: 99 },
   radioOuterSelected: { borderColor: RoleThemes.pro.accent },
   radioInner: { width: 10, height: 10, borderRadius: 99, backgroundColor: RoleThemes.pro.accent },
-  tierCard: { gap: 11, paddingTop: 13, borderTopWidth: 1, borderTopColor: '#E8EDF2' },
-  equipmentConsent: { flexDirection: 'row', alignItems: 'flex-start', gap: 13, padding: 17, borderWidth: 1, borderColor: '#B7DCCF', borderRadius: 18, backgroundColor: '#F3FAF7' },
+  tierCard: { gap: 11, paddingTop: 13, borderTopWidth: 1, borderTopColor: KlippColors.border },
+  equipmentConsent: { flexDirection: 'row', alignItems: 'flex-start', gap: 13, padding: 17, borderWidth: 1, borderColor: KlippColors.mint, borderRadius: 18, backgroundColor: KlippColors.surfaceMint },
   equipmentItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, paddingVertical: 8 },
   emptyState: { color: KlippColors.muted, fontSize: 13, lineHeight: 20, paddingVertical: 10 },
   equipmentBullet: { color: RoleThemes.pro.accentStrong, fontSize: 15, fontWeight: '900' },
   serviceRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  checkbox: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#CBD5E1', borderRadius: 7 },
+  checkbox: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: KlippColors.border, borderRadius: 7 },
   checkboxSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: RoleThemes.pro.accent },
   checkmark: { color: KlippColors.white, fontSize: 14, fontWeight: '900' },
   serviceCopy: { flex: 1, minWidth: 0, gap: 4 },
@@ -701,40 +655,43 @@ const styles = StyleSheet.create({
   helper: { color: KlippColors.muted, fontSize: 12, lineHeight: 18 },
   selectionNote: { color: RoleThemes.pro.accentStrong, fontSize: 13, fontWeight: '800', textAlign: 'center' },
   locationIntro: { flexDirection: 'row', alignItems: 'center', gap: 13 },
-  locationIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: KlippColors.surfaceTeal },
+  locationIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: RoleThemes.pro.accentSoft },
   locationPin: { color: RoleThemes.pro.accent, fontSize: 25, fontWeight: '800' },
   locationCopy: { flex: 1, gap: 3 },
   cardTitle: { color: KlippColors.navy, fontSize: 15, fontWeight: '800' },
-  locationButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: KlippColors.surfaceTeal },
+  locationButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: RoleThemes.pro.accentSoft },
   locationButtonText: { color: RoleThemes.pro.accentStrong, fontSize: 13, fontWeight: '800' },
   testLocationButtonText: { color: KlippColors.slate, fontSize: 12, fontWeight: '700', textAlign: 'center' },
-  noLocation: { minHeight: 122, alignItems: 'center', justifyContent: 'center', padding: 16, borderRadius: 16, backgroundColor: '#F8FAFC', gap: 6 },
+  noLocation: { minHeight: 122, alignItems: 'center', justifyContent: 'center', padding: 16, borderRadius: 16, backgroundColor: KlippColors.surfaceMuted, gap: 6 },
   noLocationTitle: { color: KlippColors.navy, fontSize: 14, fontWeight: '800' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 39, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: '#DCE3EB', borderRadius: 999, backgroundColor: KlippColors.white },
-  chipSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: KlippColors.surfaceTeal },
+  chip: { minHeight: 39, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 999, backgroundColor: KlippColors.white },
+  chipSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: RoleThemes.pro.accentSoft },
   chipText: { color: KlippColors.slate, fontSize: 12, fontWeight: '700' },
   chipTextSelected: { color: RoleThemes.pro.accentStrong, fontWeight: '800' },
-  divider: { height: 1, backgroundColor: '#E8EDF2' },
+  divider: { height: 1, backgroundColor: KlippColors.divider },
   timeRow: { flexDirection: 'row', gap: 14 },
-  summaryCard: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 17, borderWidth: 1, borderColor: '#B7DCCF', borderRadius: 18, backgroundColor: '#F3FAF7' },
-  summaryIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: '#D9F0E7' },
+  summaryCard: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 17, borderWidth: 1, borderColor: RoleThemes.pro.accentSoft, borderRadius: 18, backgroundColor: RoleThemes.pro.accentSoft },
+  summaryIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: RoleThemes.pro.accentSoft },
   summaryIconText: { color: RoleThemes.pro.accentStrong, fontSize: 17, fontWeight: '900' },
   summaryCopy: { flex: 1, gap: 4 },
   privacyNote: { color: KlippColors.muted, fontSize: 11, lineHeight: 17 },
-  footer: { width: '100%', alignItems: 'center', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 12, borderTopWidth: 1, borderTopColor: '#E5EAF1', backgroundColor: '#FFFFFF' },
+  footerAction: { width: '100%' },
+  footer: { width: '100%', alignItems: 'center', paddingHorizontal: 20, paddingTop: 14, paddingBottom: 12, borderTopWidth: 1, borderTopColor: KlippColors.border, backgroundColor: KlippColors.white },
   primaryButton: { width: '100%', maxWidth: 720, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 16, backgroundColor: RoleThemes.pro.accentStrong },
   primaryPressed: { opacity: 0.92, transform: [{ scale: 0.99 }] },
   buttonDisabled: { opacity: 0.55 },
   primaryButtonText: { color: KlippColors.white, fontSize: 14, fontWeight: '900' },
   primaryArrow: { color: KlippColors.white, fontSize: 19, fontWeight: '700' },
+  footerTextRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  footerLinkTap: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 },
   footerText: { marginTop: 12, color: KlippColors.muted, fontSize: 12, textAlign: 'center' },
   footerLink: { color: RoleThemes.pro.accentStrong, fontWeight: '900' },
   pressed: { opacity: 0.88 },
-  error: { padding: 13, borderWidth: 1, borderColor: '#FECACA', borderRadius: 14, backgroundColor: '#FEF2F2', color: KlippColors.danger, fontSize: 13, lineHeight: 19 },
-  noticeCard: { alignItems: 'center', padding: 20, borderWidth: 1, borderColor: '#B7E4D1', borderRadius: 18, backgroundColor: '#ECFDF5', gap: 10 },
-  noticeIcon: { color: '#047857', fontSize: 22 },
-  noticeText: { color: '#065F46', fontSize: 13, lineHeight: 20, textAlign: 'center' },
-  loginButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 19, borderRadius: 13, backgroundColor: '#D1FAE5' },
-  loginButtonText: { color: '#047857', fontSize: 13, fontWeight: '800' },
+  error: { padding: 13, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger, fontSize: 13, lineHeight: 19 },
+  noticeCard: { alignItems: 'center', padding: 20, borderWidth: 1, borderColor: KlippColors.surfaceSuccess, borderRadius: 18, backgroundColor: KlippColors.surfaceSuccess, gap: 10 },
+  noticeIcon: { color: KlippColors.success, fontSize: 22 },
+  noticeText: { color: KlippColors.success, fontSize: 13, lineHeight: 20, textAlign: 'center' },
+  loginButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 19, borderRadius: 13, backgroundColor: RoleThemes.pro.accentSoft },
+  loginButtonText: { color: RoleThemes.pro.accentStrong, fontSize: 13, fontWeight: '800' },
 });
