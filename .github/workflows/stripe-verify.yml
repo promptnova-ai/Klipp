@@ -1,0 +1,36 @@
+name: Stripe payment validation
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/stripe-*/**"
+      - "supabase/migrations/*stripe*.sql"
+      - "supabase/config.toml"
+      - ".github/workflows/stripe-verify.yml"
+  push:
+    branches:
+      - "feat/stripe-checkout-marketplace-2026-12-04"
+    paths:
+      - "supabase/functions/stripe-*/**"
+      - "supabase/migrations/*stripe*.sql"
+      - "supabase/config.toml"
+      - ".github/workflows/stripe-verify.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deno:
+    name: Deno format and type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Format check
+        run: deno fmt --check supabase/functions/stripe-create-checkout-session/index.ts supabase/functions/stripe-webhook/index.ts
+      - name: Type check
+        run: |
+          deno check supabase/functions/stripe-create-checkout-session/index.ts
+          deno check supabase/functions/stripe-webhook/index.ts
