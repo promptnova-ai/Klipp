@@ -51,7 +51,9 @@ export function AdminFinancePanel({ canReconcile = false }: { canReconcile?: boo
     }
   }, []);
 
-  useEffect(() => { void loadPayments(); }, [loadPayments]);
+  useEffect(() => {
+    void Promise.resolve().then(loadPayments);
+  }, [loadPayments]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
