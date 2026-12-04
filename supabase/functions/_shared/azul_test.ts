@@ -1,6 +1,8 @@
 import {
   calculateItbisMinorUnits,
   createAzulRequestHash,
+  createAzulHoldRequestHash,
+  createAzulPostVoidRequestHash,
   createAzulResponseHash,
   encodeUtf16Le,
   escapeHtml,
@@ -54,6 +56,45 @@ Deno.test('creates and verifies request AuthHash', async () => {
   if (!verifyHexHash(hash.toUpperCase(), hash)) throw new Error('Valid AuthHash was rejected');
   const altered = await createAzulRequestHash({ ...fields, amount: '10001' }, 'test-auth-key');
   if (verifyHexHash(hash, altered)) throw new Error('Altered request fields must invalidate AuthHash');
+});
+
+Deno.test('creates HOLD AuthHash with TrxType in the documented field order', async () => {
+  const fields = {
+    merchantId: '1234567890',
+    merchantName: 'Klipp',
+    merchantType: 'ECommerce',
+    currencyCode: 'DOP',
+    orderNumber: 'KL1234567890ABCDEF',
+    amount: '10000',
+    itbis: '1525',
+    approvedUrl: 'https://payments.example.do/azul/return?flow=approved',
+    declinedUrl: 'https://payments.example.do/azul/return?flow=declined',
+    cancelUrl: 'https://payments.example.do/azul/return?flow=cancelled',
+  };
+  const hash = await createAzulHoldRequestHash(fields, 'test-auth-key');
+  if (hash.length !== 128) throw new Error('HOLD AuthHash must be 512-bit hexadecimal');
+  const altered = await createAzulHoldRequestHash({ ...fields, orderNumber: 'KL1234567890ABCDF0' }, 'test-auth-key');
+  if (verifyHexHash(hash, altered)) throw new Error('HOLD AuthHash must bind the order number');
+});
+
+Deno.test('creates POST and VOID AuthHash with AzulOrderId and TrxType', async () => {
+  const base = {
+    merchantId: '1234567890',
+    merchantName: 'Klipp',
+    merchantType: 'ECommerce',
+    currencyCode: 'DOP',
+    orderNumber: 'KL1234567890ABCDEF',
+    amount: '10000',
+    itbis: '1525',
+    approvedUrl: 'https://payments.example.do/azul/return?flow=post',
+    declinedUrl: 'https://payments.example.do/azul/return?flow=post',
+    cancelUrl: 'https://payments.example.do/azul/return?flow=post',
+    azulOrderId: '987654321',
+  };
+  const postHash = await createAzulPostVoidRequestHash({ ...base, trxType: 'POST' }, 'test-auth-key');
+  const voidHash = await createAzulPostVoidRequestHash({ ...base, trxType: 'VOID' }, 'test-auth-key');
+  if (postHash.length !== 128 || voidHash.length !== 128) throw new Error('POST/VOID AuthHash must be 512-bit hexadecimal');
+  if (verifyHexHash(postHash, voidHash)) throw new Error('POST and VOID must have distinct AuthHash values');
 });
 
 Deno.test('creates and verifies response AuthHash', async () => {

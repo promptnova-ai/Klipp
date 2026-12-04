@@ -65,6 +65,60 @@ export async function createAzulRequestHash(fields: AzulRequestFields, authKey: 
   return hmacSha512Hex(authKey, message);
 }
 
+/**
+ * HOLD request hash follows the Payment Page HOLD field table order.
+ * AZUL marks TrxType and the custom fields as hash inputs.
+ */
+export async function createAzulHoldRequestHash(fields: AzulRequestFields, authKey: string): Promise<string> {
+  const message = [
+    fields.merchantId,
+    fields.merchantName,
+    fields.orderNumber,
+    'HOLD',
+    fields.merchantType,
+    fields.currencyCode,
+    fields.amount,
+    fields.itbis,
+    fields.approvedUrl,
+    fields.declinedUrl,
+    fields.cancelUrl,
+    '0', '', '',
+    '0', '', '',
+    authKey,
+  ].join('');
+  return hmacSha512Hex(authKey, message);
+}
+
+export type AzulPostVoidRequestFields = AzulRequestFields & {
+  trxType: 'POST' | 'VOID';
+  azulOrderId: string;
+};
+
+/**
+ * POST/VOID request hash follows the Payment Page POST/VOID field table order.
+ * Certification with the merchant's AZUL test credentials remains mandatory.
+ */
+export async function createAzulPostVoidRequestHash(fields: AzulPostVoidRequestFields, authKey: string): Promise<string> {
+  const message = [
+    fields.merchantId,
+    fields.orderNumber,
+    fields.merchantName,
+    fields.trxType,
+    fields.merchantType,
+    fields.currencyCode,
+    fields.azulOrderId,
+    fields.amount,
+    fields.itbis,
+    fields.approvedUrl,
+    fields.declinedUrl,
+    fields.cancelUrl,
+    '0', '', '',
+    '0', '', '',
+    authKey,
+  ].join('');
+  return hmacSha512Hex(authKey, message);
+}
+
 export async function createAzulResponseHash(fields: AzulResponseFields, authKey: string): Promise<string> {
   const message = [
     fields.orderNumber,
@@ -149,11 +203,12 @@ export function requireHttpsUrl(value: string, fieldName: string): string {
   return parsed.toString();
 }
 
-export function appendPaymentId(url: string, paymentId: string, flow: string, platform: 'web' | 'native'): string {
+export function appendPaymentId(url: string, paymentId: string, flow: string, platform: 'web' | 'native', callbackMode: 'browser' | 'server' = 'browser'): string {
   const parsed = new URL(requireHttpsUrl(url, 'AZUL return URL'));
   parsed.searchParams.set('paymentId', paymentId);
   parsed.searchParams.set('flow', flow);
   parsed.searchParams.set('platform', platform);
+  parsed.searchParams.set('callbackMode', callbackMode);
   return parsed.toString();
 }
 
