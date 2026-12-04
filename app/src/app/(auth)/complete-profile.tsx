@@ -66,11 +66,14 @@ export default function CompleteProfileScreen() {
 
     setBusy(true);
     try {
-      const { error: updateError } = await supabase
+      const { data: updatedProfile, error: updateError } = await supabase
         .from('profiles')
         .update({ full_name: normalizedName, phone: normalizedPhone })
-        .eq('id', session.user.id);
+        .eq('id', session.user.id)
+        .select('id')
+        .single();
       if (updateError) throw updateError;
+      if (!updatedProfile) throw new Error('No pudimos verificar los datos guardados. Inténtalo de nuevo.');
 
       await refreshProfile();
       router.replace('/(client)');
