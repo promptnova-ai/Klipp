@@ -7,6 +7,7 @@ import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { KlippMark } from '@/components/klipp-mark';
 import { KlippColors } from '@/lib/brand';
+import { EmptyState, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
 
@@ -41,31 +42,41 @@ export function ProRequestsScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(0);
-  const [materialsConfirmed, setMaterialsConfirmed] = useState(false);
-  const [materialsError, setMaterialsError] = useState(false);
+  const [materialsConfirmedForRequest, setMaterialsConfirmedForRequest] = useState<string | null>(null);
+  const [materialsErrorForRequest, setMaterialsErrorForRequest] = useState<string | null>(null);
   const [materialsShake] = useState(() => new Animated.Value(0));
   const activeRequest = requests[0] ?? null;
+  const materialsConfirmed = Boolean(activeRequest && materialsConfirmedForRequest === activeRequest.id);
+  const materialsError = Boolean(activeRequest && materialsErrorForRequest === activeRequest.id);
   useEffect(() => {
-    setMaterialsConfirmed(false);
-    setMaterialsError(false);
     materialsShake.setValue(0);
   }, [activeRequest?.id, materialsShake]);
 
   const secondsLeft = activeRequest ? Math.max(0, Math.ceil((new Date(activeRequest.expires_at).getTime() - nowMs) / 1000)) : 0;
 
   const loadRequests = useCallback(async () => {
-    if (!session?.user.id) return;
+    if (!session?.user.id) {
+      setRequests([]);
+      setReassignments([]);
+      setLoading(false);
+      return;
+    }
     setError(null);
-    const [requestResult, reassignmentResult] = await Promise.all([
-      supabase.rpc('pro_list_incoming_booking_requests'),
-      supabase.rpc('pro_list_pending_booking_reassignments'),
-    ]);
-    if (requestResult.error) setError(requestResult.error.message);
-    else setRequests((requestResult.data ?? []) as IncomingRequest[]);
-    if (reassignmentResult.error) setError(reassignmentResult.error.message);
-    else setReassignments((reassignmentResult.data ?? []) as IncomingReassignment[]);
-    setLoading(false);
-  }, [session]);
+    try {
+      const [requestResult, reassignmentResult] = await Promise.all([
+        supabase.rpc('pro_list_incoming_booking_requests'),
+        supabase.rpc('pro_list_pending_booking_reassignments'),
+      ]);
+      if (requestResult.error) setError(requestResult.error.message);
+      else setRequests((requestResult.data ?? []) as IncomingRequest[]);
+      if (reassignmentResult.error) setError(reassignmentResult.error.message);
+      else setReassignments((reassignmentResult.data ?? []) as IncomingReassignment[]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar las solicitudes. Comprueba tu conexión.');
+    } finally {
+      setLoading(false);
+    }
+  }, [session?.user.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -79,11 +90,12 @@ export function ProRequestsScreen() {
   }, []);
 
   const expiryHandledRef = useRef(new Set<string>());
+  const activeRequestId = activeRequest?.id ?? null;
   useEffect(() => {
-    if (!activeRequest || secondsLeft > 0 || expiryHandledRef.current.has(activeRequest.id)) return;
-    expiryHandledRef.current.add(activeRequest.id);
+    if (!activeRequestId || secondsLeft > 0 || expiryHandledRef.current.has(activeRequestId)) return;
+    expiryHandledRef.current.add(activeRequestId);
     let cancelled = false;
-    void Promise.resolve(supabase.rpc('pro_expire_booking_request', { p_request_id: activeRequest.id }))
+    void Promise.resolve(supabase.rpc('pro_expire_booking_request', { p_request_id: activeRequestId }))
       .then(async () => {
         if (!cancelled) await loadRequests();
       })
@@ -91,7 +103,7 @@ export function ProRequestsScreen() {
         if (!cancelled) void loadRequests();
       });
     return () => { cancelled = true; };
-  }, [activeRequest?.id, secondsLeft, loadRequests]);
+  }, [activeRequestId, secondsLeft, loadRequests]);
 
   useEffect(() => {
     const proId = session?.user.id;
@@ -130,13 +142,16 @@ export function ProRequestsScreen() {
 
   async function refresh() {
     setRefreshing(true);
-    await loadRequests();
-    setRefreshing(false);
+    try {
+      await loadRequests();
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   async function respond(requestId: string, accept: boolean) {
     if (accept && !materialsConfirmed) {
-      setMaterialsError(true);
+      setMaterialsErrorForRequest(requestId);
       Vibration.vibrate(90);
       Animated.sequence([
         Animated.timing(materialsShake, { toValue: 1, duration: 55, useNativeDriver: true }),
@@ -146,28 +161,40 @@ export function ProRequestsScreen() {
       ]).start();
       return;
     }
+    if (busyId) return;
     setBusyId(requestId);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('respond_to_request', {
-      p_request_id: requestId,
-      p_accept: accept,
-      p_materials_confirmed: accept ? materialsConfirmed : false,
-    });
-    if (rpcError) setError(rpcError.message);
-    else await loadRequests();
-    setBusyId(null);
+    try {
+      const { error: rpcError } = await supabase.rpc('respond_to_request', {
+        p_request_id: requestId,
+        p_accept: accept,
+        p_materials_confirmed: accept ? materialsConfirmed : false,
+      });
+      if (rpcError) setError(rpcError.message);
+      else await loadRequests();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos registrar tu respuesta. Actualiza las solicitudes antes de volver a intentarlo.');
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function respondReassignment(requestId: string, accept: boolean) {
+    if (busyId) return;
     setBusyId(requestId);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('pro_respond_booking_reassignment', {
-      p_request_id: requestId,
-      p_accept: accept,
-    });
-    if (rpcError) setError(rpcError.message);
-    else await loadRequests();
-    setBusyId(null);
+    try {
+      const { error: rpcError } = await supabase.rpc('pro_respond_booking_reassignment', {
+        p_request_id: requestId,
+        p_accept: accept,
+      });
+      if (rpcError) setError(rpcError.message);
+      else await loadRequests();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos registrar la respuesta a la sustitución. Actualiza las solicitudes antes de repetirla.');
+    } finally {
+      setBusyId(null);
+    }
   }
 
   if (loading) return <View style={styles.centered}><ActivityIndicator color={KlippColors.blueDark} /><Text style={styles.body}>Cargando solicitudes...</Text></View>;
@@ -197,7 +224,7 @@ export function ProRequestsScreen() {
               <Text style={styles.offerTitle}>¡Tienes un nuevo servicio cerca!</Text>
               <Text style={styles.offerSubtitle}>Revisa los datos y desliza para aceptar antes de que termine el tiempo.</Text>
 
-              <View style={styles.customerCard}>
+              <SurfaceCard style={styles.customerCard}>
                 {activeRequest.client_avatar_url ? (
                   <Image source={{ uri: activeRequest.client_avatar_url }} style={styles.avatarCircle} />
                 ) : (
@@ -210,7 +237,7 @@ export function ProRequestsScreen() {
                   <Text style={styles.customerName}>{activeRequest.client_name || 'Cliente Klipp'}</Text>
                   <Text style={styles.detailMuted}>Solicitud nueva · Cliente Klipp</Text>
                 </View>
-              </View>
+              </SurfaceCard>
 
               <View style={styles.offerDetailsCard}>
                 <Text style={styles.detailLabel}>SERVICIO SOLICITADO</Text>
@@ -278,8 +305,10 @@ export function ProRequestsScreen() {
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: materialsConfirmed }}
                   onPress={() => {
-                    setMaterialsConfirmed((current) => !current);
-                    setMaterialsError(false);
+                    if (activeRequest) {
+                      setMaterialsConfirmedForRequest((current) => current === activeRequest.id ? null : activeRequest.id);
+                    }
+                    setMaterialsErrorForRequest(null);
                     Vibration.vibrate(18);
                   }}
                   style={[styles.materialsCard, materialsError && styles.materialsCardError, materialsConfirmed && styles.materialsCardConfirmed]}>
@@ -296,6 +325,7 @@ export function ProRequestsScreen() {
               </Animated.View>
 
               <SlideToAccept
+                key={activeRequest.id}
                 disabled={busyId === activeRequest.id || secondsLeft <= 0}
                 label={busyId === activeRequest.id ? 'Enviando…' : secondsLeft <= 0 ? 'Solicitud expirada' : 'Desliza para aceptar'}
                 onAccept={() => void respond(activeRequest.id, true)}
@@ -316,14 +346,14 @@ export function ProRequestsScreen() {
       <BrandScreenHeader role="pro" eyebrow="ESPACIO PROFESIONAL" title="Solicitudes" subtitle="Solicitudes nuevas y sustituciones de reservas confirmadas." />
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       {!error && requests.length === 0 && reassignments.length === 0 && (
-        <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>No tienes solicitudes pendientes</Text>
-          <Text style={styles.body}>Cuando llegue una solicitud, aparecerá aquí.</Text>
-        </View>
+        <EmptyState title="No tienes solicitudes pendientes" description="Cuando llegue una solicitud, aparecerá aquí." />
       )}
       {reassignments.map((request) => (
-        <View key={request.request_id} style={styles.card}>
-          <Text style={styles.cardTitle}>Solicitud de sustitución</Text>
+        <SurfaceCard key={request.request_id} style={styles.card}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <Text style={styles.cardTitle}>Solicitud de sustitución</Text>
+            <StatusPill label="SUSTITUCIÓN" tone="warning" />
+          </View>
           <Text style={styles.body}>Klipp te propone asumir una reserva confirmada que actualmente tiene otro profesional.</Text>
           <Text style={styles.body}>Servicio: {request.service_name ?? 'Servicio Klipp'} · {request.pricing_tier_label ?? `${request.est_minutes} min`}</Text>
           <Text style={styles.body}>Fecha: {formatBusinessDate(request.scheduled_start)}</Text>
@@ -336,12 +366,15 @@ export function ProRequestsScreen() {
             <ResponseButton disabled={busyId === request.request_id} label={busyId === request.request_id ? 'Enviando...' : 'Aceptar sustitución'} onPress={() => void respondReassignment(request.request_id, true)} />
             <ResponseButton secondary disabled={busyId === request.request_id} label="Rechazar" onPress={() => void respondReassignment(request.request_id, false)} />
           </View>
-        </View>
+        </SurfaceCard>
       ))}
       {requests.length > 0 && reassignments.length > 0 && <Text style={styles.sectionTitle}>Otras solicitudes</Text>}
       {requests.map((request) => (
-        <View key={request.id} style={styles.card}>
-          <Text style={styles.cardTitle}>{request.service_name}</Text>
+        <SurfaceCard key={request.id} style={styles.card}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <Text style={styles.cardTitle}>{request.service_name}</Text>
+            <StatusPill label="PENDIENTE" tone="info" />
+          </View>
           {!!request.pricing_tier_label && <Text style={styles.body}>{request.pricing_tier_label}</Text>}
           <Text style={styles.body}>Cliente: {request.client_name}</Text>
           <Text style={styles.body}>Ubicación: {request.address_text ?? 'No disponible'}</Text>
@@ -353,7 +386,7 @@ export function ProRequestsScreen() {
             <ResponseButton disabled={busyId === request.id || new Date(request.expires_at).getTime() <= nowMs} label={busyId === request.id ? 'Enviando...' : 'Aceptar'} onPress={() => void respond(request.id, true)} />
             <ResponseButton secondary disabled={busyId === request.id || new Date(request.expires_at).getTime() <= nowMs} label="Rechazar" onPress={() => void respond(request.id, false)} />
           </View>
-        </View>
+        </SurfaceCard>
       ))}
     </ScrollView>
     </>
@@ -404,15 +437,15 @@ function SlideToAccept({ disabled, label, onAccept }: { disabled: boolean; label
     if (disabled) {
       translateX.setValue(0);
       fillProgress.setValue(0);
-      setReady(false);
     }
   }, [disabled, fillProgress, translateX]);
   const fillWidth = fillProgress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+  const readyToAccept = ready && !disabled;
   return (
     <View style={[styles.slideTrack, disabled && styles.slideDisabled]} onLayout={(event) => { trackWidth.current = event.nativeEvent.layout.width; }}>
       <Animated.View pointerEvents="none" style={[styles.slideFill, { width: fillWidth }]} />
-      <Text style={styles.slideLabel}>{ready ? 'ACEPTAR TRABAJO' : label}</Text>
-      <Animated.View {...responder.panHandlers} accessibilityRole="button" accessibilityLabel={ready ? 'Aceptar trabajo' : label} pointerEvents={disabled ? 'none' : 'auto'} style={[styles.slideThumb, { transform: [{ translateX }] }]}>
+      <Text style={styles.slideLabel}>{readyToAccept ? 'ACEPTAR TRABAJO' : label}</Text>
+      <Animated.View {...responder.panHandlers} accessibilityRole="button" accessibilityLabel={readyToAccept ? 'Aceptar trabajo' : label} pointerEvents={disabled ? 'none' : 'auto'} style={[styles.slideThumb, { transform: [{ translateX }] }]}>
         <Text style={styles.slideArrow}>››</Text>
       </Animated.View>
     </View>
@@ -460,9 +493,14 @@ function HoldToReject({ disabled, onReject }: { disabled: boolean; onReject: () 
 
 function ResponseButton({ label, onPress, disabled, secondary = false }: { label: string; onPress: () => void; disabled: boolean; secondary?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={[styles.button, secondary && styles.secondaryButton, disabled && styles.disabled]}>
-      <Text style={[styles.buttonText, secondary && styles.secondaryText]}>{label}</Text>
-    </Pressable>
+    <PrimaryButton
+      title={label}
+      onPress={onPress}
+      disabled={disabled}
+      variant={secondary ? 'secondary' : 'primary'}
+      accentColor={KlippColors.tealDark}
+      style={{ flex: 1, minWidth: 0 }}
+    />
   );
 }
 
@@ -470,7 +508,7 @@ const styles = StyleSheet.create({
   offerScreen: { flex: 1, backgroundColor: KlippColors.canvas },
   offerHeader: { width: '100%', paddingTop: 36, paddingHorizontal: 24, paddingBottom: 22, backgroundColor: KlippColors.navy, alignItems: 'center', gap: 9 },
   offerBrandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  offerBrand: { color: '#B9C9FF', fontSize: 12, fontWeight: '900', letterSpacing: 2.2 },
+  offerBrand: { color: KlippColors.surfaceBlue, fontSize: 12, fontWeight: '900', letterSpacing: 2.2 },
   offerEyebrow: { color: KlippColors.white, fontSize: 11, fontWeight: '800', letterSpacing: 1.15 },
   countdownPill: { marginTop: 3, minWidth: 82, paddingHorizontal: 17, paddingVertical: 9, borderRadius: 999, backgroundColor: KlippColors.tealDark },
   countdownText: { color: KlippColors.white, fontWeight: '900', fontSize: 18, textAlign: 'center' },

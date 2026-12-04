@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import * as Location from 'expo-location';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { LocationPicker } from '@/components/location-picker';
 import { KlippColors } from '@/lib/brand';
+import { EmptyState, KlippAccordion, KlippTextField, PrimaryButton, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import type { Address } from '@/lib/types';
 
@@ -15,6 +16,7 @@ type AddressCoordinate = { latitude: number; longitude: number };
 
 export function ClientAddressesScreen() {
   const { session } = useAuth();
+  const userId = session?.user.id;
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [coordinate, setCoordinate] = useState<AddressCoordinate | null>(null);
   const [label, setLabel] = useState('');
@@ -27,16 +29,22 @@ export function ClientAddressesScreen() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const loadAddresses = useCallback(async () => {
-    if (!session?.user.id) return;
-    setError(null);
-    const { data, error: addressError } = await supabase.from('addresses').select('id, client_id, label, street, references_text, location, created_at').eq('client_id', session.user.id).order('created_at', { ascending: false });
-    if (addressError) {
-      setError(addressError.message);
-    } else {
-      setAddresses((data ?? []) as SavedAddress[]);
+    if (!userId) {
+      setAddresses([]);
+      setLoading(false);
+      return;
     }
-    setLoading(false);
-  }, [session]);
+    setError(null);
+    try {
+      const { data, error: addressError } = await supabase.from('addresses').select('id, client_id, label, street, references_text, location, created_at').eq('client_id', userId).order('created_at', { ascending: false });
+      if (addressError) setError(addressError.message);
+      else setAddresses((data ?? []) as SavedAddress[]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar tus direcciones. Comprueba tu conexión.');
+    } finally {
+      setLoading(false);
+    }
+  }, [userId]);
 
   useFocusEffect(useCallback(() => { void loadAddresses(); }, [loadAddresses]));
 
@@ -75,12 +83,15 @@ export function ClientAddressesScreen() {
 
   async function refresh() {
     setRefreshing(true);
-    await loadAddresses();
-    setRefreshing(false);
+    try {
+      await loadAddresses();
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   async function saveAddress() {
-    if (!session?.user.id || !coordinate) {
+    if (!userId || !coordinate) {
       setError('Comparte tu ubicación o ajusta el pin en el mapa.');
       return;
     }
@@ -91,26 +102,37 @@ export function ClientAddressesScreen() {
     setSaving(true);
     setError(null);
     setNotice(null);
-    const { data: addressId, error: saveError } = await supabase.rpc('save_address_at_location', {
-      p_lat: coordinate.latitude,
-      p_lng: coordinate.longitude,
-      p_address_text: street.trim() || null,
-      p_landmark_notes: references.trim(),
-    });
-    if (saveError) setError(saveError.message);
-    else if (typeof addressId !== 'string') setError('No recibimos el identificador de la dirección guardada.');
-    else {
+    try {
+      const { data: addressId, error: saveError } = await supabase.rpc('save_address_at_location', {
+        p_lat: coordinate.latitude,
+        p_lng: coordinate.longitude,
+        p_address_text: street.trim() || null,
+        p_landmark_notes: references.trim(),
+      });
+      if (saveError) {
+        setError(saveError.message);
+        return;
+      }
+      if (typeof addressId !== 'string') {
+        setError('No recibimos la confirmación de la dirección guardada. Actualiza la lista antes de volver a intentarlo.');
+        await loadAddresses();
+        return;
+      }
       const labelValue = label.trim();
       const { error: labelError } = labelValue
-        ? await supabase.from('addresses').update({ label: labelValue }).eq('id', addressId).eq('client_id', session.user.id)
+        ? await supabase.from('addresses').update({ label: labelValue }).eq('id', addressId).eq('client_id', userId)
         : { error: null };
       setLabel('');
       setReferences('');
       if (!labelError) setNotice('Dirección guardada.');
       await loadAddresses();
       if (labelError) setError(`La ubicación se guardó, pero no se pudo actualizar su nombre: ${labelError.message}`);
+    } catch {
+      setError('No pudimos confirmar el guardado. Actualiza la lista de direcciones antes de repetir la operación.');
+      try { await loadAddresses(); } catch { /* Keep the original save error visible. */ }
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   if (loading) return <View style={styles.centered}><ActivityIndicator color={KlippColors.blueDark} /><Text style={styles.body}>Cargando direcciones...</Text></View>;
@@ -118,41 +140,74 @@ export function ClientAddressesScreen() {
   return (
     <ScrollView contentContainerStyle={styles.page} refreshControl={<RefreshControl onRefresh={() => void refresh()} refreshing={refreshing} tintColor={KlippColors.blueDark} />} keyboardShouldPersistTaps="handled">
       <BrandScreenHeader eyebrow="TU CUENTA" title="Mis direcciones" subtitle="Guarda ubicaciones con GPS para tus próximos servicios." />
-      {addresses.length === 0 && <Text style={styles.body}>Todavía no has guardado una dirección.</Text>}
+      {addresses.length === 0 && (
+        <EmptyState
+          title="Todavía no tienes direcciones"
+          description="Guarda tu casa o trabajo una vez y podrás seleccionarlos en tus próximas reservas."
+        />
+      )}
       {addresses.map((address) => (
-        <View key={address.id} style={styles.addressCard}>
+        <SurfaceCard key={address.id} style={styles.addressCard}>
           <Text style={styles.cardTitle}>{address.label || 'Dirección'}</Text>
           {!!address.street && <Text style={styles.body}>{address.street}</Text>}
           {!!address.references_text && <Text style={styles.body}>Referencias: {address.references_text}</Text>}
-        </View>
+        </SurfaceCard>
       ))}
 
-      <View style={styles.form}>
-        <Text style={styles.sectionTitle}>Añadir dirección</Text>
-        <Text style={styles.label}>Nombre para identificarla</Text>
-        <TextInput onChangeText={setLabel} placeholder="Casa, trabajo..." placeholderTextColor={KlippColors.hint} style={styles.input} value={label} />
+      <KlippAccordion title="Añadir dirección" subtitle="Guarda una ubicación con GPS para futuras reservas." defaultExpanded>
+        <View style={{ gap: 12 }}>
+        <KlippTextField
+          label="Nombre para identificarla"
+          value={label}
+          onChangeText={setLabel}
+          placeholder="Casa, trabajo..."
+          maxLength={50}
+        />
         <Text style={styles.label}>Ubicación del servicio</Text>
         {coordinate ? (
           <>
             <LocationPicker coordinate={coordinate} onChange={setCoordinate} />
-            <TextInput onChangeText={setStreet} placeholder="Dirección aproximada" placeholderTextColor={KlippColors.hint} style={styles.input} value={street} />
-            <Pressable accessibilityRole="button" onPress={() => void locateCurrentPosition()} style={styles.locationButton}>
-              <Text style={styles.locationButtonText}>Usar mi ubicación actual</Text>
-            </Pressable>
+            <KlippTextField
+              label="Dirección aproximada"
+              value={street}
+              onChangeText={setStreet}
+              placeholder="Calle, sector y ciudad"
+            />
+            <PrimaryButton
+              title="Usar mi ubicación actual"
+              variant="secondary"
+              onPress={() => void locateCurrentPosition()}
+              style={{ width: '100%' }}
+            />
           </>
         ) : (
-          <Pressable accessibilityRole="button" onPress={() => void locateCurrentPosition()} style={styles.locationButton}>
-            <Text style={styles.locationButtonText}>Compartir ubicación para continuar</Text>
-          </Pressable>
+          <PrimaryButton
+            title="Compartir ubicación para continuar"
+            variant="secondary"
+            onPress={() => void locateCurrentPosition()}
+            style={{ width: '100%' }}
+          />
         )}
-        <Text style={styles.label}>Indicaciones / Punto de referencia</Text>
-        <TextInput multiline onChangeText={setReferences} placeholder="Puntos de referencia para llegar" placeholderTextColor={KlippColors.hint} style={[styles.input, styles.multiline]} value={references} />
+        <KlippTextField
+          label="Indicaciones / Punto de referencia"
+          multiline
+          maxLength={500}
+          onChangeText={setReferences}
+          placeholder="Puntos de referencia para llegar"
+          value={references}
+          inputStyle={{ minHeight: 82, textAlignVertical: 'top' }}
+        />
         {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         {notice && <Text accessibilityRole="status" style={styles.success}>{notice}</Text>}
-        <Pressable accessibilityRole="button" disabled={saving} onPress={() => void saveAddress()} style={[styles.button, saving && styles.disabled]}>
-          <Text style={styles.buttonText}>{saving ? 'Guardando...' : 'Guardar dirección'}</Text>
-        </Pressable>
-      </View>
+        <PrimaryButton
+          title={saving ? 'Guardando dirección…' : 'Guardar dirección'}
+          loading={saving}
+          disabled={saving}
+          onPress={() => void saveAddress()}
+          style={{ width: '100%' }}
+        />
+        </View>
+      </KlippAccordion>
     </ScrollView>
   );
 }

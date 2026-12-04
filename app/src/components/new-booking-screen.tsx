@@ -2,13 +2,14 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Location from 'expo-location';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { LocationPicker } from '@/components/location-picker';
 import { KlippColors } from '@/lib/brand';
+import { KlippAccordion, KlippChip, KlippChoiceCard, KlippTextField, MotionPressable, PrimaryButton, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatDop } from '@/lib/format';
 import type { ProCard, PricingTier, Review, ServiceType } from '@/lib/types';
@@ -67,7 +68,7 @@ function getDateOptions(): BookingDateOption[] {
 
 function formatSlotTime(value: string) {
   const [hours, minutes] = value.split(':').map(Number);
-  return new Date(Date.UTC(2000, 0, 1, hours, minutes)).toLocaleTimeString('en-US', {
+  return new Date(Date.UTC(2000, 0, 1, hours, minutes)).toLocaleTimeString('es-DO', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: true,
@@ -80,6 +81,7 @@ export function NewBookingScreen() {
   const { serviceId: serviceIdParam, tierId: tierIdParam, offerId: offerIdParam } = useLocalSearchParams<{ serviceId?: string; tierId?: string; offerId?: string }>();
   const { session } = useAuth();
   const bookingSubmissionLock = useRef(false);
+  const proDetailRequestId = useRef(0);
   const [services, setServices] = useState<ServiceType[]>([]);
   const [equipmentByService, setEquipmentByService] = useState<Record<number, EquipmentRequirement[]>>({});
   const [serviceIds, setServiceIds] = useState<number[]>([]);
@@ -118,10 +120,6 @@ export function NewBookingScreen() {
   const [success, setSuccess] = useState<string | null>(null);
   const [submissionUncertain, setSubmissionUncertain] = useState(false);
   const dateOptions = useMemo(() => getDateOptions(), []);
-  const slotOptions = useMemo(
-    () => Array.from({ length: 21 }, (_, index) => `${String(8 + Math.floor(index / 2)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`),
-    [],
-  );
   const selectedOffer = offers.find((offer) => offer.id === selectedOfferId) ?? null;
   const getScheduledStart = useCallback(() => {
     if (timing === 'now') return new Date(Date.now() + 15 * 60 * 1000).toISOString();
@@ -185,16 +183,24 @@ export function NewBookingScreen() {
   }, [coordinate]);
 
   useEffect(() => {
+    let active = true;
     async function loadOptions() {
-      if (!session?.user.id) return;
-      const [serviceResult, tierResult, equipmentResult] = await Promise.all([
-        supabase.from('service_types').select('id, code, name, description, active, category_id').eq('active', true).order('name'),
-        supabase.from('pricing_tiers').select('id, service_type_id, label, bedrooms, bathrooms, price_dop, est_minutes').order('price_dop'),
-        supabase.from('service_equipment_requirements').select('id, service_type_id, item_name, details, required, sort_order').eq('active', true).order('sort_order'),
-      ]);
-      const loadError = serviceResult.error ?? tierResult.error ?? equipmentResult.error;
-      if (loadError) setError(loadError.message);
-      else {
+      if (!session?.user.id) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const [serviceResult, tierResult, equipmentResult] = await Promise.all([
+          supabase.from('service_types').select('id, code, name, description, active, category_id').eq('active', true).order('name'),
+          supabase.from('pricing_tiers').select('id, service_type_id, label, bedrooms, bathrooms, price_dop, est_minutes').order('price_dop'),
+          supabase.from('service_equipment_requirements').select('id, service_type_id, item_name, details, required, sort_order').eq('active', true).order('sort_order'),
+        ]);
+        if (!active) return;
+        const loadError = serviceResult.error ?? tierResult.error ?? equipmentResult.error;
+        if (loadError) {
+          setError(loadError.message);
+          return;
+        }
         const serviceRows = (serviceResult.data ?? []) as ServiceType[];
         const equipment = (equipmentResult.data ?? []) as EquipmentRequirement[];
         setEquipmentByService(Object.fromEntries(serviceRows.map((service) => [service.id, equipment.filter((item) => item.service_type_id === service.id)])));
@@ -211,10 +217,14 @@ export function NewBookingScreen() {
         setSelectedServiceId(initialServiceId);
         setSelectedTierId(initialTier?.id ?? null);
         setSelectedOfferId(null);
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : 'No pudimos cargar el catálogo de servicios. Comprueba tu conexión.');
+      } finally {
+        if (active) setLoading(false);
       }
-      setLoading(false);
     }
     void loadOptions();
+    return () => { active = false; };
   }, [session?.user.id, serviceIdParam, tierIdParam, offerIdParam]);
 
   useEffect(() => {
@@ -425,7 +435,7 @@ export function NewBookingScreen() {
           setError(slotsError.message);
           setAvailableSlots([]);
         } else {
-          setAvailableSlots(((data ?? []) as { slot_time: string }[]).map((slot) => slot.slot_time.slice(0, 5)));
+          setAvailableSlots(((data ?? []) as { slot_time: string }[]).map((slot) => slot.slot_time.slice(0, 5)).sort());
         }
         setLoadingSlots(false);
       })
@@ -446,56 +456,70 @@ export function NewBookingScreen() {
     const currentCoordinate = coordinate;
     let active = true;
     async function loadPros() {
-      setLoadingPros(true);
-      setError(null);
-      if (selectedOffer) {
-        if (active) {
-          setPros([{
-            pro_id: selectedOffer.pro_id,
-            full_name: selectedOffer.pro_name,
-            avatar_url: selectedOffer.avatar_url,
-            bio: selectedOffer.bio,
-            years_experience: selectedOffer.years_experience ?? null,
-            base_sector_id: null,
-            rating_avg: selectedOffer.rating_avg,
-            rating_count: selectedOffer.rating_count,
-            jobs_completed: selectedOffer.jobs_completed ?? 0,
-          }]);
-          setSelectedProId(selectedOffer.pro_id);
-        }
-      } else if (mode === 'manual') {
-        const scheduledStart = getScheduledStart();
-        if (!scheduledStart) {
+      if (active) {
+        setLoadingPros(true);
+        setError(null);
+      }
+      try {
+        if (selectedOffer) {
+          if (active) {
+            setPros([{
+              pro_id: selectedOffer.pro_id,
+              full_name: selectedOffer.pro_name,
+              avatar_url: selectedOffer.avatar_url,
+              bio: selectedOffer.bio,
+              years_experience: selectedOffer.years_experience ?? null,
+              base_sector_id: null,
+              rating_avg: selectedOffer.rating_avg,
+              rating_count: selectedOffer.rating_count,
+              jobs_completed: selectedOffer.jobs_completed ?? 0,
+            }]);
+            setSelectedProId(selectedOffer.pro_id);
+          }
+        } else if (mode === 'manual') {
+          const scheduledStart = getScheduledStart();
+          if (!scheduledStart) {
+            if (active) {
+              setPros([]);
+              setSelectedProId(null);
+            }
+          } else {
+            const { data, error: prosError } = await supabase.rpc('get_available_pros_at_location', {
+              p_lat: currentCoordinate.latitude,
+              p_lng: currentCoordinate.longitude,
+              p_scheduled_start: scheduledStart,
+              p_est_minutes: selectedDuration,
+              p_service_type_id: selectedTier?.service_type_id,
+              p_pricing_tier_id: selectedTier?.id ?? null,
+            });
+            if (active && prosError) setError(prosError.message);
+            else if (active) {
+              setPros((data ?? []) as ProCard[]);
+              setSelectedProId(null);
+            }
+          }
+        } else if (active) {
           setPros([]);
           setSelectedProId(null);
-        } else {
-          const { data, error: prosError } = await supabase.rpc('get_available_pros_at_location', {
-            p_lat: currentCoordinate.latitude,
-            p_lng: currentCoordinate.longitude,
-            p_scheduled_start: scheduledStart,
-            p_est_minutes: selectedDuration,
-            p_service_type_id: selectedTier?.service_type_id,
-            p_pricing_tier_id: selectedTier?.id ?? null,
-          });
-          if (active && prosError) setError(prosError.message);
-          else if (active) {
-            setPros((data ?? []) as ProCard[]);
-            setSelectedProId(null);
-          }
         }
-      } else {
-        setPros([]);
-        setSelectedProId(null);
+      } catch (cause) {
+        if (active) {
+          setPros([]);
+          setError(cause instanceof Error ? cause.message : 'No pudimos buscar profesionales para ese horario.');
+        }
+      } finally {
+        if (active) setLoadingPros(false);
       }
-      if (active) setLoadingPros(false);
     }
     void loadPros();
     return () => { active = false; };
   }, [coordinate, scheduledDate, scheduledTime, selectedDuration, selectedOffer, selectedTier?.id, selectedTier?.service_type_id, mode, timing, getScheduledStart]);
 
   async function showProProfile(pro: ProCard) {
+    const requestId = ++proDetailRequestId.current;
     if (expandedProId === pro.pro_id) {
       setExpandedProId(null);
+      setLoadingProDetails(false);
       return;
     }
     setExpandedProId(pro.pro_id);
@@ -503,46 +527,57 @@ export function NewBookingScreen() {
     setProServices([]);
     setProPortfolio([]);
     setLoadingProDetails(true);
-    const [reviewResult, serviceResult, portfolioResult] = await Promise.all([
-      supabase.from('reviews')
-        .select('id, booking_id, client_id, pro_id, rating, comment, created_at')
-        .eq('pro_id', pro.pro_id)
-        .order('created_at', { ascending: false })
-        .limit(5),
-      supabase.from('pro_services')
-        .select('service_type_id, base_price_dop, est_minutes')
-        .eq('pro_id', pro.pro_id)
-        .eq('active', true)
-        .order('base_price_dop'),
-      supabase.from('pro_portfolio')
-        .select('id, object_path, caption')
-        .eq('pro_id', pro.pro_id)
-        .order('sort_order')
-        .order('created_at', { ascending: false })
-        .limit(6),
-    ]);
-    if (reviewResult.error || serviceResult.error || portfolioResult.error) {
-      setError(reviewResult.error?.message ?? serviceResult.error?.message ?? portfolioResult.error?.message ?? 'No pudimos cargar el perfil profesional.');
-    } else {
+    setError(null);
+    try {
+      const [reviewResult, serviceResult, portfolioResult] = await Promise.all([
+        supabase.from('reviews')
+          .select('id, booking_id, client_id, pro_id, rating, comment, created_at')
+          .eq('pro_id', pro.pro_id)
+          .order('created_at', { ascending: false })
+          .limit(5),
+        supabase.from('pro_services')
+          .select('service_type_id, base_price_dop, est_minutes')
+          .eq('pro_id', pro.pro_id)
+          .eq('active', true)
+          .order('base_price_dop'),
+        supabase.from('pro_portfolio')
+          .select('id, object_path, caption')
+          .eq('pro_id', pro.pro_id)
+          .order('sort_order')
+          .order('created_at', { ascending: false })
+          .limit(6),
+      ]);
+      if (requestId !== proDetailRequestId.current) return;
+      if (reviewResult.error || serviceResult.error || portfolioResult.error) {
+        setError(reviewResult.error?.message ?? serviceResult.error?.message ?? portfolioResult.error?.message ?? 'No pudimos cargar el perfil profesional.');
+        return;
+      }
       const serviceRows = serviceResult.data ?? [];
       const serviceIds = serviceRows.map((item) => item.service_type_id);
       const { data: serviceTypes, error: serviceTypesError } = serviceIds.length
         ? await supabase.from('service_types').select('id, name').in('id', serviceIds)
         : { data: [], error: null };
-      if (serviceTypesError) setError(serviceTypesError.message);
-      else {
-        const names = new Map((serviceTypes ?? []).map((item) => [item.id, item.name]));
-        setProServices(serviceRows.map((item) => ({
-          service_type_id: item.service_type_id,
-          service_name: names.get(item.service_type_id) ?? 'Servicio Klipp',
-          base_price_dop: item.base_price_dop,
-          est_minutes: item.est_minutes,
-        })));
+      if (requestId !== proDetailRequestId.current) return;
+      if (serviceTypesError) {
+        setError(serviceTypesError.message);
+        return;
       }
+      const names = new Map((serviceTypes ?? []).map((item) => [item.id, item.name]));
+      setProServices(serviceRows.map((item) => ({
+        service_type_id: item.service_type_id,
+        service_name: names.get(item.service_type_id) ?? 'Servicio Klipp',
+        base_price_dop: item.base_price_dop,
+        est_minutes: item.est_minutes,
+      })));
       setProReviews((reviewResult.data ?? []) as Review[]);
       setProPortfolio((portfolioResult.data ?? []) as PublicPortfolioPhoto[]);
+    } catch (cause) {
+      if (requestId === proDetailRequestId.current) {
+        setError(cause instanceof Error ? cause.message : 'No pudimos cargar el perfil profesional.');
+      }
+    } finally {
+      if (requestId === proDetailRequestId.current) setLoadingProDetails(false);
     }
-    setLoadingProDetails(false);
   }
 
   async function createBooking() {
@@ -688,9 +723,9 @@ export function NewBookingScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-      <Pressable accessibilityRole="button" onPress={() => router.back()} style={({ pressed }) => [styles.back, pressed && styles.pressed]}><Text style={styles.backText}>‹  Volver</Text></Pressable>
+      <PrimaryButton title="Volver" variant="quiet" onPress={() => router.back()} style={styles.backAction} />
       <BrandScreenHeader eyebrow="RESERVAS" title="Nueva reserva" subtitle="Elige servicio, horario y profesional." />
-      {success && <View style={styles.successBanner}><Text style={styles.successTitle}>{success}</Text><Pressable onPress={() => router.replace('/(client)/bookings')} style={({ pressed }) => pressed && styles.pressed}><Text style={styles.successLink}>Ver mis reservas</Text></Pressable></View>}
+      {success && <SurfaceCard variant="muted" style={styles.successBanner}><Text style={styles.successTitle}>{success}</Text><PrimaryButton title="Ver mis reservas" variant="secondary" onPress={() => router.replace('/(client)/bookings')} /></SurfaceCard>}
       {services.length === 0 && <Text style={styles.empty}>No hay servicios disponibles ahora mismo.</Text>}
 
       <Section title="1. Servicio">
@@ -743,35 +778,28 @@ export function NewBookingScreen() {
         ) : coordinate ? (
           <>
             <LocationPicker coordinate={coordinate} onChange={updateCoordinate} />
-            <Text style={styles.label}>Dirección aproximada</Text>
-            <TextInput
+            <KlippTextField
+              label="Dirección aproximada"
               accessibilityLabel="Dirección aproximada"
               onChangeText={setAddressText}
               placeholder="Calle, barrio y ciudad"
-              placeholderTextColor={KlippColors.muted}
-              style={styles.addressInput}
               value={addressText}
             />
-            <Pressable accessibilityRole="button" onPress={() => void requestCurrentLocation()} style={({ pressed }) => [styles.adjustLocation, pressed && styles.pressed]}>
-              <Text style={styles.adjustLocationText}>Actualizar a mi ubicación actual</Text>
-            </Pressable>
-            <Text style={styles.label}>Indicaciones / Punto de referencia</Text>
-            <TextInput
+            <PrimaryButton title="Actualizar a mi ubicación actual" variant="secondary" onPress={() => void requestCurrentLocation()} />
+            <KlippTextField
+              label="Indicaciones / Punto de referencia"
               accessibilityLabel="Indicaciones / Punto de referencia"
               multiline
               onChangeText={setLandmarkNotes}
               placeholder="Apto 4B, frente al colmado, portón blanco"
-              placeholderTextColor={KlippColors.muted}
-              style={styles.notesInput}
               value={landmarkNotes}
+              inputStyle={{ minHeight: 84, textAlignVertical: 'top' }}
             />
           </>
         ) : (
           <View style={styles.locationPermissionPrompt}>
             <Text style={styles.body}>Para calcular distancias y mostrar profesionales disponibles, Klipp necesita conocer el punto del servicio. Solo solicitaremos tu ubicación cuando tú lo decidas.</Text>
-            <Pressable accessibilityRole="button" onPress={() => void requestCurrentLocation()} style={({ pressed }) => [styles.retryLocation, pressed && styles.pressed]}>
-              <Text style={styles.adjustLocationText}>Usar mi ubicación actual</Text>
-            </Pressable>
+            <PrimaryButton title="Usar mi ubicación actual" variant="secondary" onPress={() => void requestCurrentLocation()} />
           </View>
         )}
         {locationError && <Text accessibilityRole="alert" style={styles.error}>{locationError}</Text>}
@@ -782,16 +810,14 @@ export function NewBookingScreen() {
           {dateOptions.map((option) => {
             const selected = scheduledDate === option.key;
             return (
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
+              <KlippChoiceCard
                 key={option.key}
+                title={option.day}
+                subtitle={`${option.weekday} · ${option.month}`}
+                selected={selected}
                 onPress={() => { resetAppointmentSelection(); setScheduledDate(option.key); }}
-                style={({ pressed }) => [styles.dateOption, selected && styles.dateOptionSelected, pressed && styles.choicePressed]}>
-                <Text style={[styles.dateWeekday, selected && styles.dateTextSelected]}>{option.weekday}</Text>
-                <Text style={[styles.dateDay, selected && styles.dateTextSelected]}>{option.day}</Text>
-                <Text style={[styles.dateMonth, selected && styles.dateTextSelected]}>{option.month}</Text>
-              </Pressable>
+                style={styles.dateOption}
+              />
             );
           })}
         </ScrollView>
@@ -807,19 +833,15 @@ export function NewBookingScreen() {
           <View style={styles.noSlots}><Text style={styles.noSlotsTitle}>No hay horarios disponibles</Text><Text style={styles.body}>Prueba otro día o ajusta el punto del mapa.</Text></View>
         ) : (
           <View style={styles.slotGrid}>
-            {slotOptions.map((slot) => {
-              const available = availableSlots.includes(slot);
+            {availableSlots.map((slot) => {
               const selected = scheduledTime === slot;
               return (
-                <Pressable
-                  accessibilityRole="radio"
-                  accessibilityState={{ disabled: !available, selected }}
-                  disabled={!available}
+                <KlippChip
                   key={slot}
+                  label={formatSlotTime(slot)}
+                  selected={selected}
                   onPress={() => setScheduledTime(slot)}
-                  style={({ pressed }) => [styles.slotOption, selected && styles.slotOptionSelected, !available && styles.slotUnavailable, pressed && available && styles.choicePressed]}>
-                  <Text style={[styles.slotText, selected && styles.slotTextSelected, !available && styles.slotTextUnavailable]}>{formatSlotTime(slot)}</Text>
-                </Pressable>
+                />
               );
             })}
           </View>
@@ -836,8 +858,8 @@ export function NewBookingScreen() {
         {!selectedOffer && mode === 'manual' && coordinate && loadingPros && <ActivityIndicator color={KlippColors.blueDark} />}
         {!selectedOffer && timing === 'scheduled' && mode === 'manual' && coordinate && scheduledTime && !loadingPros && pros.length === 0 && <Text style={styles.body}>No hay profesionales verificados disponibles en esta zona y horario.</Text>}
         {!selectedOffer && timing === 'scheduled' && mode === 'manual' && pros.map((pro) => (
-          <View key={pro.pro_id} style={[styles.proCard, selectedProId === pro.pro_id && styles.proCardSelected]}>
-            <Pressable onPress={() => void showProProfile(pro)} style={({ pressed }) => [styles.proSummary, pressed && styles.choicePressed]}>
+          <SurfaceCard key={pro.pro_id} style={[styles.proCard, selectedProId === pro.pro_id && styles.proCardSelected]}>
+            <MotionPressable accessibilityRole="button" accessibilityLabel={`Ver perfil de ${pro.full_name ?? 'profesional Klipp'}`} onPress={() => void showProProfile(pro)} style={styles.proSummary}>
               {pro.avatar_url ? <Image source={{ uri: pro.avatar_url }} style={styles.avatar} /> : <View style={styles.avatarFallback}><Text style={styles.avatarInitial}>{pro.full_name?.[0] ?? 'K'}</Text></View>}
               <View style={styles.proMain}>
                 <Text style={styles.proName}>{pro.full_name ?? 'Profesional Klipp'}</Text>
@@ -846,7 +868,7 @@ export function NewBookingScreen() {
                 <Text style={styles.rating}>★ {Number(pro.rating_avg).toFixed(1)} · {pro.rating_count} reseñas</Text>
               </View>
               <Text style={styles.profileLink}>{expandedProId === pro.pro_id ? 'Cerrar' : 'Ver perfil'}</Text>
-            </Pressable>
+            </MotionPressable>
             {expandedProId === pro.pro_id && (
               <View style={styles.profileDetails}>
                 {loadingProDetails ? <ActivityIndicator color={KlippColors.blueDark} /> : <>
@@ -873,18 +895,18 @@ export function NewBookingScreen() {
                   </>}
                   <Text style={styles.reviewHeading}>Reseñas recientes</Text>
                   {proReviews.length === 0 ? <Text style={styles.body}>Todavía no hay reseñas.</Text> : proReviews.map((review) => <Text key={review.id} style={styles.reviewText}>★ {review.rating} {review.comment || ''}</Text>)}
-                  <Pressable accessibilityRole="button" onPress={() => setSelectedProId(pro.pro_id)} style={({ pressed }) => [styles.selectPro, pressed && styles.choicePressed]}><Text style={styles.selectProText}>{selectedProId === pro.pro_id ? 'Profesional seleccionado' : 'Elegir este profesional'}</Text></Pressable>
+                  <PrimaryButton title={selectedProId === pro.pro_id ? 'Profesional seleccionado' : 'Elegir este profesional'} variant={selectedProId === pro.pro_id ? 'secondary' : 'primary'} onPress={() => setSelectedProId(pro.pro_id)} />
                 </>}
               </View>
             )}
-          </View>
+          </SurfaceCard>
         ))}
         {!selectedOffer && mode === 'auto' && timing === 'now' && <Text style={styles.body}>Klipp enviará la solicitud a profesionales conectados y disponibles. Si uno acepta, podrás seguir su llegada desde la app.</Text>}
         {!selectedOffer && mode === 'auto' && timing === 'scheduled' && <Text style={styles.body}>Tu reserva quedará en espera. Cerca de la hora acordada, Klipp buscará profesionales conectados, disponibles y con el equipamiento necesario para llegar a tiempo.</Text>}
       </Section>
 
       {(selectedTier || selectedOffer || (mode === 'auto' && selectedServiceId)) && coordinate && (timing === 'now' || (scheduledDate && scheduledTime)) && (
-        <View style={styles.summaryCard}>
+        <SurfaceCard style={styles.summaryCard}>
           <View style={styles.summaryHeading}>
             <View>
               <Text style={styles.totalLabel}>RESUMEN DE TU RESERVA</Text>
@@ -917,40 +939,38 @@ export function NewBookingScreen() {
               <Text style={styles.priceLine}>{mode === 'manual' && !selectedOffer && !selectedProId ? 'Elige profesional' : manualPriceLoading ? 'Consultando…' : selectedPrice ? formatDop(selectedPrice) : mode === 'manual' && !selectedOffer ? 'Tarifa no disponible' : formatDop(0)}</Text>
             </View>
           )}
-        </View>
+        </SurfaceCard>
       )}
       {error && <Text accessibilityRole="alert" style={[styles.error, styles.horizontalMargin]}>{error}</Text>}
       {submissionUncertain ? (
-        <Pressable accessibilityRole="button" onPress={() => router.replace('/(client)/bookings')} style={({ pressed }) => [styles.submit, pressed && styles.buttonPressed]}>
-          <Text style={styles.submitText}>Revisar Mis reservas</Text>
-        </Pressable>
+        <PrimaryButton title="Revisar mis reservas" onPress={() => router.replace('/(client)/bookings')} style={styles.submitAction} />
       ) : !success && (
-        <Pressable accessibilityRole="button" disabled={saving || !coordinate || locationLoading} onPress={() => void createBooking()} style={({ pressed }) => [styles.submit, (saving || !coordinate || locationLoading) && styles.disabled, pressed && !saving && styles.buttonPressed]}>
-          {saving ? <ActivityIndicator color={KlippColors.white} /> : <Text style={styles.submitText}>{timing === 'now' ? 'Solicitar ahora' : 'Solicitar servicio'}</Text>}
-        </Pressable>
+        <PrimaryButton
+          title={timing === 'now' ? 'Solicitar ahora' : 'Solicitar servicio'}
+          loading={saving}
+          disabled={saving || !coordinate || locationLoading}
+          onPress={() => void createBooking()}
+          style={styles.submitAction}
+        />
       )}
     </ScrollView>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <View style={styles.section}><Text style={styles.sectionTitle}>{title}</Text>{children}</View>;
-}
-
-function Choice({ selected, label, secondary, onPress }: { selected: boolean; label: string; secondary?: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [styles.choice, selected && styles.choiceSelected, pressed && styles.choicePressed]}>
-      <View style={styles.choiceCopy}>
-        <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text>
-        {secondary && <Text style={styles.choiceSecondary}>{secondary}</Text>}
-      </View>
-      <View style={[styles.radio, selected && styles.radioSelected]}>{selected && <View style={styles.radioDot} />}</View>
-    </Pressable>
+    <KlippAccordion title={title} defaultExpanded>
+      {children}
+    </KlippAccordion>
   );
 }
 
+function Choice({ selected, label, secondary, onPress }: { selected: boolean; label: string; secondary?: string; onPress: () => void }) {
+  return <KlippChoiceCard title={label} subtitle={secondary} selected={selected} onPress={onPress} />;
+}
+
 function ModeOption({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="radio" accessibilityState={{ selected }} onPress={onPress} style={({ pressed }) => [styles.modeOption, selected && styles.choiceSelected, pressed && styles.choicePressed]}><Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{label}</Text></Pressable>;
+  return <KlippChoiceCard title={label} selected={selected} onPress={onPress} style={{ flex: 1 }} />;
 }
 
 const styles = StyleSheet.create({
@@ -963,6 +983,8 @@ const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 1000, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 52, gap: 24, backgroundColor: KlippColors.canvas },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: KlippColors.canvas },
   back: { alignSelf: 'flex-start', paddingVertical: 8, marginHorizontal: 20, marginTop: 8 },
+  backAction: { alignSelf: 'flex-start', minWidth: 120 },
+  submitAction: { width: '100%', marginHorizontal: 20 },
   pressed: { opacity: 0.88 },
   backText: { color: KlippColors.blueDark, fontSize: 15, fontWeight: '700' },
   title: { color: KlippColors.navy, fontSize: 28, fontWeight: '700' },
@@ -977,7 +999,7 @@ const styles = StyleSheet.create({
   adjustLocationText: { color: KlippColors.blueDark, fontSize: 13, fontWeight: '700' },
   label: { color: KlippColors.slate, fontSize: 13, fontWeight: '700', marginTop: 5 },
   dateList: { gap: 8, paddingVertical: 2 },
-  dateOption: { width: 62, minHeight: 82, alignItems: 'center', justifyContent: 'center', gap: 3, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 15, backgroundColor: KlippColors.white },
+  dateOption: { minWidth: 76, minHeight: 74, paddingHorizontal: 11, alignItems: 'center', justifyContent: 'center' },
   dateOptionSelected: { borderColor: KlippColors.navy, backgroundColor: KlippColors.navy },
   dateWeekday: { color: KlippColors.muted, fontSize: 11, fontWeight: '600', textTransform: 'capitalize' },
   dateDay: { color: KlippColors.navy, fontSize: 19, fontWeight: '700' },
