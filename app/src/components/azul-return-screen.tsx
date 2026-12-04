@@ -77,7 +77,7 @@ export function AzulReturnScreen() {
         : payment?.status === 'failed'
           ? 'AZUL no aprobó el pago. Puedes volver a intentarlo desde la reserva.'
           : returnStatus === 'cancelled'
-            ? 'Saliste de la página de AZUL antes de completar el pago. La reserva sigue pendiente.'
+            ? 'Saliste de la página de AZUL antes de completar el pago. No repitas el intento: esperamos la confirmación del proveedor y, si no llega, se abrirá una conciliación.'
             : 'Todavía no tenemos una confirmación definitiva. No repitas el pago hasta actualizar el estado.';
 
   return (

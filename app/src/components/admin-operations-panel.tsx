@@ -38,6 +38,7 @@ type BookingCandidate = { pro_id: string; professional_name: string | null; rati
 type ReassignmentCandidate = BookingCandidate;
 
 const statusNames: Record<string, string> = {
+  payment_pending: 'Pago pendiente',
   requested: 'Buscando profesional',
   awaiting_payment: 'Pendiente de pago',
   scheduled: 'Programada',
