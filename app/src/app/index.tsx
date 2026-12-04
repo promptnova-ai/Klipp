@@ -19,7 +19,10 @@ export default function HomeScreen() {
     }
     if (profileError || !profile) return;
     if (profile.role === 'client') {
-      const isGoogleAccount = session.user.app_metadata?.provider === 'google';
+      const linkedProviders = session.user.app_metadata?.providers;
+      const isGoogleAccount =
+        session.user.app_metadata?.provider === 'google' ||
+        (Array.isArray(linkedProviders) && linkedProviders.includes('google'));
       const needsContactDetails = !profile.full_name?.trim() || !profile.phone?.trim();
       if (isGoogleAccount && needsContactDetails) {
         router.replace('/(auth)/complete-profile');
