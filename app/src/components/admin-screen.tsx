@@ -8,8 +8,9 @@ import { KlippColors, RoleThemes } from '@/lib/brand';
 import { KlippChoiceCard, KlippChip, KlippConfirmDialog, KlippSegmentedControl, KlippTextField, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import type { VerificationStatus } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
+import { formatDop } from '@/lib/format';
 
-type AdminSection = 'operations' | 'verification' | 'accounts' | 'issues' | 'configuration' | 'staff';
+type AdminSection = 'operations' | 'finance' | 'verification' | 'accounts' | 'issues' | 'configuration' | 'staff';
 type StaffPermission = { code: string; description: string; sensitive: boolean; allowed: boolean; overridden: boolean };
 type StaffRow = { user_id: string; email: string | null; full_name: string | null; template_key: string; is_owner: boolean; permissions: StaffPermission[] };
 type StaffTemplate = { template_key: string; name: string; description: string; permissions: string[] };
@@ -38,12 +39,15 @@ type ServiceRow = {
 };
 type PricingTier = { id: number; service_type_id: number; label: string; price_dop: number; est_minutes: number };
 type ServiceCategory = { id: number; name: string; description: string; active: boolean };
+type AzulReconciliationRow = { payment_id: string; booking_id: string; client_name: string | null; booking_status: string; provider_order_number: string; expected_amount_dop: number; provider_amount_dop: number | null; payment_status: string; reconciliation_required_at: string | null; refund_required_at: string | null; refund_reason: string | null; response_message: string | null; created_at: string };
+type AzulResolutionDraft = { providerReference: string; reason: string; providerAmountDop: string };
 type CategoryDraft = Pick<ServiceCategory, 'name' | 'description' | 'active'>;
 type ServiceDraft = Pick<ServiceRow, 'name' | 'description' | 'active' | 'category_id'>;
 type TierDraft = Pick<PricingTier, 'label' | 'price_dop' | 'est_minutes'>;
 
 const sections: { key: AdminSection; title: string }[] = [
   { key: 'operations', title: 'Operaciones' },
+  { key: 'finance', title: 'Pagos y conciliación' },
   { key: 'verification', title: 'Verificaciones' },
   { key: 'accounts', title: 'Cuentas y roles' },
   { key: 'issues', title: 'Incidencias' },
@@ -89,6 +93,8 @@ export function AdminScreen() {
   const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
   const [accounts, setAccounts] = useState<AdminAccount[]>([]);
   const [issues, setIssues] = useState<IssueRow[]>([]);
+  const [azulReconciliations, setAzulReconciliations] = useState<AzulReconciliationRow[]>([]);
+  const [azulDrafts, setAzulDrafts] = useState<Record<string, AzulResolutionDraft>>({});
   const [issueNotes, setIssueNotes] = useState<Record<string, string>>({});
   const [services, setServices] = useState<ServiceRow[]>([]);
   const [tiers, setTiers] = useState<PricingTier[]>([]);
@@ -119,6 +125,7 @@ export function AdminScreen() {
       const permissionCodes = [
         'accounts.read', 'accounts.manage_clients', 'verification.review',
         'catalog.manage', 'bookings.read', 'bookings.manage', 'support.manage',
+        'finance.read', 'finance.reconcile',
       ];
       const permissionResults = owner
         ? permissionCodes.map(() => ({ data: true, error: null }))
@@ -132,16 +139,18 @@ export function AdminScreen() {
       const canCatalog = owner || granted.includes('catalog.manage');
       const canReadSettings = owner;
       const canManageSupport = owner || granted.includes('support.manage');
+      const canReadFinance = owner || granted.includes('finance.read');
 
-      const [accountResult, settingsResult, serviceResult, categoryResult, tierResult, issueResult] = await Promise.all([
+      const [accountResult, settingsResult, serviceResult, categoryResult, tierResult, issueResult, azulResult] = await Promise.all([
         canReadAccounts ? supabase.rpc('admin_list_accounts') : Promise.resolve({ data: [], error: null }),
         canReadSettings ? supabase.rpc('admin_get_platform_settings') : Promise.resolve({ data: {}, error: null }),
         canCatalog ? supabase.from('service_types').select('id, code, name, description, active, category_id').order('name') : Promise.resolve({ data: [], error: null }),
         canCatalog ? supabase.rpc('admin_list_service_categories') : Promise.resolve({ data: [], error: null }),
         canCatalog ? supabase.from('pricing_tiers').select('id, service_type_id, label, price_dop, est_minutes').order('service_type_id').order('price_dop') : Promise.resolve({ data: [], error: null }),
         canManageSupport ? supabase.rpc('admin_list_issues') : Promise.resolve({ data: [], error: null }),
+        canReadFinance ? supabase.rpc('admin_list_azul_reconciliation') : Promise.resolve({ data: [], error: null }),
       ]);
-      const loadError = accountResult.error ?? settingsResult.error ?? serviceResult.error ?? categoryResult.error ?? tierResult.error ?? issueResult.error;
+      const loadError = accountResult.error ?? settingsResult.error ?? serviceResult.error ?? categoryResult.error ?? tierResult.error ?? issueResult.error ?? azulResult.error;
       if (loadError) throw loadError;
 
       const accountRows = (accountResult.data ?? []) as AdminAccount[];
@@ -151,6 +160,7 @@ export function AdminScreen() {
       const settings = (settingsResult.data ?? {}) as Record<string, unknown>;
       setAccounts(accountRows);
       setIssues((issueResult.data ?? []) as IssueRow[]);
+      setAzulReconciliations((azulResult.data ?? []) as AzulReconciliationRow[]);
       setServices(serviceRows);
       setCategories(categoryRows);
       setTiers(tierRows);
@@ -203,6 +213,7 @@ export function AdminScreen() {
   const canReviewProfessionals = isSuperAdmin || permissions.includes('verification.review');
   const visibleSections = sections.filter((item) => {
     if (item.key === 'operations') return isSuperAdmin || permissions.includes('bookings.read');
+    if (item.key === 'finance') return isSuperAdmin || permissions.includes('finance.read');
     if (item.key === 'staff') return isSuperAdmin;
     if (item.key === 'verification') return isSuperAdmin || permissions.includes('verification.review');
     if (item.key === 'accounts') return isSuperAdmin || permissions.includes('accounts.read');
@@ -248,6 +259,43 @@ export function AdminScreen() {
     } finally {
       setBusyKey(null);
     }
+  }
+
+  function updateAzulDraft(paymentId: string, patch: Partial<AzulResolutionDraft>) {
+    setAzulDrafts((current) => ({
+      ...current,
+      [paymentId]: {
+        providerReference: '',
+        reason: '',
+        providerAmountDop: '',
+        ...current[paymentId],
+        ...patch,
+      },
+    }));
+  }
+
+  async function resolveAzulReconciliation(payment: AzulReconciliationRow, action: 'no_charge' | 'charge_found_refund_required' | 'refund_confirmed') {
+    const draft = azulDrafts[payment.payment_id] ?? { providerReference: '', reason: '', providerAmountDop: '' };
+    const amount = action === 'charge_found_refund_required' ? Number(draft.providerAmountDop) : null;
+    await runAction('azul:' + payment.payment_id, async () => {
+      const { error: resolveError } = await supabase.rpc('admin_resolve_azul_reconciliation', {
+        p_payment_id: payment.payment_id,
+        p_action: action,
+        p_provider_reference: draft.providerReference.trim(),
+        p_reason: draft.reason.trim(),
+        p_provider_amount_dop: amount,
+      });
+      if (resolveError) throw resolveError;
+      setAzulDrafts((current) => {
+        const next = { ...current };
+        delete next[payment.payment_id];
+        return next;
+      });
+    }, action === 'refund_confirmed'
+      ? 'Devolución AZUL registrada y auditada.'
+      : action === 'no_charge'
+        ? 'Conciliación completada: AZUL confirmó que no hubo cargo.'
+        : 'Cargo localizado. El pago queda marcado para devolución.');
   }
 
   async function openVerificationDocument(path: string) {
@@ -441,6 +489,93 @@ export function AdminScreen() {
         </View>
       )}
 
+      {activeSection === 'finance' && (isSuperAdmin || permissions.includes('finance.read')) && (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Conciliación de pagos AZUL</Text>
+          <Text style={styles.body}>Revisa cargos sin respuesta firmada y devoluciones pendientes. Klipp no marca una devolución como completada hasta que hayas realizado la operación en el portal de AZUL y tengas su referencia.</Text>
+          {azulReconciliations.length === 0 ? (
+            <Text style={styles.empty}>No hay pagos AZUL pendientes de conciliación o devolución.</Text>
+          ) : azulReconciliations.map((payment) => {
+            const draft = azulDrafts[payment.payment_id] ?? { providerReference: '', reason: '', providerAmountDop: '' };
+            const canReconcile = isSuperAdmin || permissions.includes('finance.reconcile');
+            const refundPending = Boolean(payment.refund_required_at);
+            const expiredUnconfirmed = Boolean(payment.reconciliation_required_at) && !refundPending;
+            const busy = busyKey === 'azul:' + payment.payment_id;
+            const validBase = draft.providerReference.trim().length >= 4 && draft.reason.trim().length >= 5;
+            return (
+              <SurfaceCard key={payment.payment_id} style={styles.card}>
+                <View style={styles.employeeHeader}>
+                  <Text style={styles.cardTitle}>{refundPending ? 'Devolución pendiente' : 'Cargo por conciliar'}</Text>
+                  <StatusPill label={refundPending ? 'REEMBOLSO PENDIENTE' : 'REVISAR AZUL'} tone="warning" />
+                </View>
+                <Text style={styles.body}>Cliente: {payment.client_name || 'No disponible'} · Reserva: {payment.booking_id.slice(0, 8)}</Text>
+                <Text style={styles.body}>Orden AZUL: {payment.provider_order_number}</Text>
+                <Text style={styles.body}>Importe esperado: {formatDop(payment.expected_amount_dop)}{payment.provider_amount_dop !== null ? ' · Importe del proveedor: ' + formatDop(payment.provider_amount_dop) : ''}</Text>
+                <Text style={styles.body}>Estado de reserva: {payment.booking_status} · Pago: {payment.payment_status}</Text>
+                {payment.refund_reason ? <Text style={styles.warning}>{payment.refund_reason}</Text> : null}
+                {payment.response_message ? <Text style={styles.caption}>{payment.response_message}</Text> : null}
+                <Text style={styles.permissionCode}>Creado: {new Date(payment.created_at).toLocaleString()}</Text>
+                {canReconcile ? (
+                  <>
+                    <KlippTextField
+                      label="Referencia de AZUL / comprobante"
+                      accessibilityLabel="Referencia del proveedor AZUL"
+                      onChangeText={(value) => updateAzulDraft(payment.payment_id, { providerReference: value })}
+                      placeholder="Número de reporte, transacción o devolución"
+                      value={draft.providerReference}
+                    />
+                    <KlippTextField
+                      label="Motivo y notas de conciliación"
+                      accessibilityLabel="Motivo de conciliación AZUL"
+                      multiline
+                      onChangeText={(value) => updateAzulDraft(payment.payment_id, { reason: value })}
+                      placeholder="Describe qué has comprobado y qué operación has realizado"
+                      value={draft.reason}
+                      inputStyle={{ minHeight: 76, textAlignVertical: 'top' }}
+                    />
+                    {expiredUnconfirmed && (
+                      <KlippTextField
+                        label="Importe realmente cobrado · RD$ (si AZUL confirma un cargo)"
+                        accessibilityLabel="Importe realmente cobrado por AZUL"
+                        keyboardType="decimal-pad"
+                        onChangeText={(value) => updateAzulDraft(payment.payment_id, { providerAmountDop: value })}
+                        placeholder={String(payment.expected_amount_dop)}
+                        value={draft.providerAmountDop}
+                      />
+                    )}
+                    <View style={styles.actions}>
+                      {expiredUnconfirmed && (
+                        <>
+                          <ActionButton
+                            secondary
+                            disabled={busy || !validBase}
+                            label={busy ? 'Guardando…' : 'Confirmar que no hubo cargo'}
+                            onPress={() => void resolveAzulReconciliation(payment, 'no_charge')}
+                          />
+                          <ActionButton
+                            disabled={busy || !validBase || !Number.isFinite(Number(draft.providerAmountDop)) || Number(draft.providerAmountDop) <= 0}
+                            label="Registrar cargo y solicitar devolución"
+                            onPress={() => void resolveAzulReconciliation(payment, 'charge_found_refund_required')}
+                          />
+                        </>
+                      )}
+                      {refundPending && (
+                        <ActionButton
+                          disabled={busy || !validBase}
+                          label={busy ? 'Guardando…' : 'Confirmar devolución realizada en AZUL'}
+                          onPress={() => void resolveAzulReconciliation(payment, 'refund_confirmed')}
+                        />
+                      )}
+                    </View>
+                  </>
+                ) : (
+                  <Text style={styles.body}>Tu perfil puede consultar pagos, pero no tiene permiso para resolver conciliaciones.</Text>
+                )}
+              </SurfaceCard>
+            );
+          })}
+        </View>
+      )}
       {activeSection === 'staff' && isSuperAdmin && (
         <View style={styles.section}>
           <View style={styles.heroCard}>
