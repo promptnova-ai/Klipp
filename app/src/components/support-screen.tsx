@@ -4,7 +4,6 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -13,6 +12,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors, RoleThemes, type KlippRole } from '@/lib/brand';
+import { MotionPressable } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 
 type Conversation = {
@@ -348,9 +348,9 @@ export function SupportScreen() {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
     >
       <View style={styles.header}>
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Volver" style={styles.backButton}>
+        <MotionPressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Volver" style={styles.backButton}>
           <Text style={styles.backText}>‹</Text>
-        </Pressable>
+        </MotionPressable>
         <View style={styles.headerCopy}>
           <Text style={styles.eyebrow}>CENTRO DE AYUDA · KLIPP</Text>
           <Text style={styles.title}>¿En qué te ayudamos?</Text>
@@ -380,7 +380,7 @@ export function SupportScreen() {
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.historyList}
             renderItem={({ item }) => (
-              <Pressable
+              <MotionPressable
                 accessibilityRole="button"
                 accessibilityLabel={`Consultar historial: ${item.subject}`}
                 onPress={() => void openHistoryConversation(item)}
@@ -388,7 +388,7 @@ export function SupportScreen() {
               >
                 <Text numberOfLines={1} style={styles.historyItemTitle}>{item.subject}</Text>
                 <Text style={styles.historyItemMeta}>Resuelta · {new Date(item.last_message_at).toLocaleDateString('es-DO')}</Text>
-              </Pressable>
+              </MotionPressable>
             )}
           />
         </View>
@@ -410,15 +410,15 @@ export function SupportScreen() {
               {bookings.length > 0 && (
                 <View style={styles.bookingPicker}>
                   <Text style={styles.topicHeading}>¿Tu consulta está relacionada con una reserva?</Text>
-                  <Pressable
+                  <MotionPressable
                     accessibilityRole="button"
                     onPress={() => setSelectedBookingId(null)}
                     style={[styles.bookingChoice, !selectedBookingId && styles.bookingChoiceActive]}
                   >
                     <Text style={[styles.bookingChoiceTitle, !selectedBookingId && styles.bookingChoiceTitleActive]}>Sin reserva asociada</Text>
-                  </Pressable>
+                  </MotionPressable>
                   {bookings.map((booking) => (
-                    <Pressable
+                    <MotionPressable
                       key={booking.id}
                       accessibilityRole="button"
                       onPress={() => setSelectedBookingId(booking.id)}
@@ -428,14 +428,14 @@ export function SupportScreen() {
                       <Text style={[styles.bookingChoiceMeta, selectedBookingId === booking.id && styles.bookingChoiceMetaActive]}>
                         {new Date(booking.scheduled_start).toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short' })} · {Number(booking.price_dop).toLocaleString('es-DO')} DOP
                       </Text>
-                    </Pressable>
+                    </MotionPressable>
                   ))}
                 </View>
               )}
               <Text style={styles.topicHeading}>Accede directamente a la aplicación</Text>
               <View style={styles.quickLinkGrid}>
                 {quickLinks.map((link) => (
-                  <Pressable
+                  <MotionPressable
                     key={link.route}
                     accessibilityRole="button"
                     style={styles.quickLinkCard}
@@ -443,13 +443,13 @@ export function SupportScreen() {
                   >
                     <Text style={[styles.quickLinkTitle, { color: theme.accentStrong }]}>{link.title}</Text>
                     <Text style={styles.quickLinkCaption}>{link.caption}</Text>
-                  </Pressable>
+                  </MotionPressable>
                 ))}
               </View>
               <Text style={styles.topicHeading}>Accesos rápidos al asistente</Text>
               <View style={styles.topicGrid}>
                 {topics.map((topic) => (
-                  <Pressable
+                  <MotionPressable
                     key={topic.category}
                     accessibilityRole="button"
                     style={styles.topicCard}
@@ -459,7 +459,7 @@ export function SupportScreen() {
                     <Text style={[styles.topicIcon, { color: theme.accentStrong }]}>{topic.icon}</Text>
                     <Text style={styles.topicTitle}>{topic.title}</Text>
                     <Text style={styles.topicArrow}>›</Text>
-                  </Pressable>
+                  </MotionPressable>
                 ))}
               </View>
             </View>
@@ -494,27 +494,27 @@ export function SupportScreen() {
       {viewingHistory && (
         <View style={styles.readOnlyNotice}>
           <Text style={styles.readOnlyText}>Esta consulta está cerrada y se muestra solo como historial.</Text>
-          <Pressable accessibilityRole="button" onPress={() => void returnToHelpCenter()} style={styles.newConversationButton}>
+          <MotionPressable accessibilityRole="button" onPress={() => void returnToHelpCenter()} style={styles.newConversationButton}>
             <Text style={[styles.newConversationText, { color: theme.accentStrong }]}>Volver al Centro de ayuda</Text>
-          </Pressable>
+          </MotionPressable>
         </View>
       )}
       {conversation && !viewingHistory && !conversation.handoff_requested && conversation.status !== 'resolved' && (
-        <Pressable style={styles.humanLink} onPress={() => void requestHuman()} disabled={escalating || resolving || sending}>
+        <MotionPressable style={styles.humanLink} onPress={() => void requestHuman()} disabled={escalating || resolving || sending}>
           <Text style={[styles.humanLinkText, { color: theme.accentStrong }]}>{escalating ? 'Solicitando…' : 'Prefiero hablar con una persona'}</Text>
-        </Pressable>
+        </MotionPressable>
       )}
       {!viewingHistory && canConfirmResolved && (
         <View style={styles.resolutionActions}>
           <Text style={styles.resolutionPrompt}>¿La respuesta ha solucionado tu consulta?</Text>
-          <Pressable
+          <MotionPressable
             accessibilityRole="button"
             style={[styles.resolveButton, { backgroundColor: theme.accentStrong }, resolving && styles.sendDisabled]}
             onPress={() => void confirmResolved()}
             disabled={resolving || escalating || sending}
           >
             <Text style={styles.resolveButtonText}>{resolving ? 'Cerrando consulta…' : 'Sí, marcar como resuelto'}</Text>
-          </Pressable>
+          </MotionPressable>
         </View>
       )}
 
@@ -532,7 +532,7 @@ export function SupportScreen() {
           returnKeyType="send"
           onSubmitEditing={() => void sendMessage(draft)}
         />
-        <Pressable
+        <MotionPressable
           accessibilityRole="button"
           accessibilityLabel="Enviar mensaje"
           style={[styles.sendButton, { backgroundColor: theme.accentStrong }, (!draft.trim() || sending || loading) && styles.sendDisabled]}
@@ -540,7 +540,7 @@ export function SupportScreen() {
           disabled={!draft.trim() || sending || loading}
         >
           {sending ? <ActivityIndicator color={KlippColors.white} size="small" /> : <Text style={styles.sendText}>↑</Text>}
-        </Pressable>
+        </MotionPressable>
       </View>}
       <Text style={styles.privacy}>Nunca compartas contraseñas, códigos de verificación, CVV ni números completos de tarjeta.</Text>
     </KeyboardAvoidingView>
@@ -550,15 +550,15 @@ export function SupportScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, paddingTop: Platform.OS === 'ios' ? 54 : 26 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 16, gap: 12 },
-  backButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: KlippColors.white },
+  backButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: KlippColors.white },
   backText: { color: KlippColors.navy, fontSize: 30, lineHeight: 34, marginTop: -4 },
   headerCopy: { flex: 1, gap: 4 },
   eyebrow: { color: KlippColors.muted, fontSize: 9, fontWeight: '900', letterSpacing: 1.2 },
   title: { color: KlippColors.navy, fontSize: 23, lineHeight: 29, fontWeight: '900' },
   subtitle: { color: KlippColors.muted, fontSize: 11, lineHeight: 16 },
-  botBadge: { width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  botBadge: { width: 42, height: 42, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   botBadgeText: { fontSize: 19, fontWeight: '900' },
-  statusRow: { minHeight: 38, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white },
+  statusRow: { minHeight: 48, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white },
   liveDot: { width: 7, height: 7, borderRadius: 5 },
   statusText: { color: KlippColors.navy, fontSize: 11, fontWeight: '800' },
   subjectText: { color: KlippColors.muted, fontSize: 10, flex: 1, textAlign: 'right' },
@@ -567,7 +567,7 @@ const styles = StyleSheet.create({
   historyTitle: { color: KlippColors.navy, fontSize: 11, fontWeight: '900' },
   historyCount: { color: KlippColors.muted, fontSize: 10, fontWeight: '800' },
   historyList: { paddingHorizontal: 16, gap: 8 },
-  historyItem: { width: 190, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.surfaceMuted, gap: 5 },
+  historyItem: { width: 190, padding: 10, borderRadius: 18, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.surfaceMuted, gap: 5 },
   historyItemActive: { borderColor: KlippColors.blue, backgroundColor: KlippColors.surfaceBlue },
   historyItemTitle: { color: KlippColors.navy, fontSize: 10, fontWeight: '800' },
   historyItemMeta: { color: KlippColors.muted, fontSize: 9 },
@@ -582,19 +582,19 @@ const styles = StyleSheet.create({
   welcomeBody: { color: KlippColors.muted, fontSize: 12, lineHeight: 19 },
   topicHeading: { color: KlippColors.navy, fontSize: 12, fontWeight: '900', paddingTop: 6 },
   bookingPicker: { gap: 7, paddingTop: 6 },
-  bookingChoice: { borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12, padding: 10, backgroundColor: KlippColors.surfaceMuted, gap: 3 },
+  bookingChoice: { borderWidth: 1, borderColor: KlippColors.border, borderRadius: 16, padding: 10, backgroundColor: KlippColors.surfaceMuted, gap: 3 },
   bookingChoiceActive: { backgroundColor: KlippColors.surfaceBlue, borderColor: KlippColors.blue },
   bookingChoiceTitle: { color: KlippColors.navy, fontSize: 10, fontWeight: '800' },
   bookingChoiceTitleActive: { color: KlippColors.blueDark },
   bookingChoiceMeta: { color: KlippColors.muted, fontSize: 9 },
   bookingChoiceMetaActive: { color: KlippColors.blueDark },
   quickLinkGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  quickLinkCard: { width: '31.5%', minHeight: 76, padding: 10, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, backgroundColor: KlippColors.white, justifyContent: 'center', gap: 4 },
+  quickLinkCard: { width: '31.5%', minHeight: 76, padding: 10, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 16, backgroundColor: KlippColors.white, justifyContent: 'center', gap: 4 },
   quickLinkTitle: { fontSize: 11, fontWeight: '900' },
   quickLinkCaption: { color: KlippColors.muted, fontSize: 9, lineHeight: 13 },
   resolutionActions: { alignItems: 'center', paddingHorizontal: 18, paddingVertical: 9, gap: 8, backgroundColor: KlippColors.white },
   resolutionPrompt: { color: KlippColors.navy, fontSize: 11, fontWeight: '700' },
-  resolveButton: { width: '100%', minHeight: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
+  resolveButton: { width: '100%', minHeight: 42, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   resolveButtonText: { color: KlippColors.white, fontSize: 12, fontWeight: '900' },
   topicGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   topicCard: { width: '48%', minHeight: 70, padding: 12, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 16, backgroundColor: KlippColors.surfaceMuted, gap: 4 },
@@ -622,7 +622,7 @@ const styles = StyleSheet.create({
   humanLinkText: { fontSize: 11, fontWeight: '900' },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 9, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, borderTopWidth: 1, borderTopColor: KlippColors.border, backgroundColor: KlippColors.white },
   input: { flex: 1, maxHeight: 110, minHeight: 44, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 16, backgroundColor: KlippColors.canvas, color: KlippColors.navy, fontSize: 13, borderWidth: 1, borderColor: KlippColors.border },
-  sendButton: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  sendButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   sendDisabled: { opacity: 0.45 },
   sendText: { color: KlippColors.white, fontSize: 22, lineHeight: 26, fontWeight: '900' },
   privacy: { backgroundColor: KlippColors.white, color: KlippColors.muted, textAlign: 'center', fontSize: 9, lineHeight: 14, paddingHorizontal: 18, paddingBottom: 7 },
