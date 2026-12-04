@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { SymbolView } from 'expo-symbols';
 import {
   BottomSheet as RootBottomSheet,
@@ -90,7 +90,7 @@ type MotionPressableProps = {
   disabled?: boolean;
   accessibilityLabel?: string;
   accessibilityRole?: 'button' | 'link' | 'tab' | 'radio' | 'checkbox';
-  accessibilityState?: { selected?: boolean; checked?: boolean; expanded?: boolean; busy?: boolean };
+  accessibilityState?: { disabled?: boolean; selected?: boolean; checked?: boolean; expanded?: boolean; busy?: boolean };
 };
 
 /** Shared tactile feedback with a no-animation path for reduced-motion users. */
@@ -206,7 +206,7 @@ export function PrimaryButton({
 }
 
 type KlippTextFieldProps = Omit<TextInputProps, 'style'> & {
-  label: string; helperText?: string; error?: string; leading?: ReactNode; trailing?: ReactNode;
+  label: string; helperText?: string; error?: string; leading?: ReactElement | string; trailing?: ReactElement | string;
   containerStyle?: StyleProp<ViewStyle>; inputStyle?: StyleProp<TextStyle>;
 };
 
@@ -245,9 +245,11 @@ type KlippSearchFieldProps = Omit<TextInputProps, 'style'> & {
 export function KlippSearchField({
   accessibilityLabel, onClear, containerStyle, inputStyle, accentColor = KlippColors.blueDark, ...inputProps
 }: KlippSearchFieldProps) {
+  const { onPress: _inputOnPress, ...searchInputProps } = inputProps;
+  void _inputOnPress;
   return (
     <RootSearchBar
-      {...inputProps}
+      {...searchInputProps}
       accessibilityLabel={accessibilityLabel}
       leadingIcon={<SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} tintColor={accentColor} size={19} />}
       density={-1}

@@ -60,10 +60,6 @@ function CompleteProfileForm({ session, profile, refreshProfile }: CompleteProfi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!loading && !session) router.replace('/(auth)/login');
-  }, [loading, router, session]);
-
   async function handleSubmit() {
     setError(null);
     const normalizedName = fullName.trim().replace(/\\s+/g, ' ');
@@ -106,10 +102,6 @@ function CompleteProfileForm({ session, profile, refreshProfile }: CompleteProfi
     } finally {
       setBusy(false);
     }
-  }
-
-  if (loading || !session) {
-    return <View style={styles.loading}><KlippMark size={48} /></View>;
   }
 
   return (
