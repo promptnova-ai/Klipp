@@ -92,7 +92,7 @@ CREATE OR REPLACE FUNCTION public.stripe_request_refund(
   p_reason text,
   p_actor_id uuid
 )
-RETURNS TABLE(refund_request_id uuid, payment_intent_id text, amount_minor bigint, currency text)
+RETURNS TABLE(refund_request_id uuid, payment_intent_id text, amount_minor bigint, currency text, request_status text, stripe_refund_id text)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
@@ -119,6 +119,26 @@ BEGIN
   WHERE id = p_payment_id AND provider = 'stripe'
   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Stripe payment not found'; END IF;
+  -- Reuse a recent request by the same actor before checking the current payment
+  -- status. This makes client retries safe even if the webhook already finalized it.
+  SELECT * INTO v_request
+  FROM public.stripe_refund_requests
+  WHERE payment_id = p_payment_id
+    AND amount_minor = p_amount_minor
+    AND reason = trim(p_reason)
+    AND requested_by = p_actor_id
+    AND status IN ('processing', 'submitted', 'succeeded')
+    AND created_at >= now() - interval '23 hours'
+  ORDER BY created_at DESC
+  LIMIT 1
+  FOR UPDATE;
+
+  IF FOUND THEN
+    RETURN QUERY SELECT v_request.id, v_payment.stripe_payment_intent_id, v_request.amount_minor,
+                        v_request.currency, v_request.status, v_request.stripe_refund_id;
+    RETURN;
+  END IF;
+
   IF v_payment.status NOT IN ('held', 'released') THEN
     RAISE EXCEPTION 'payment is not refundable in its current state';
   END IF;
@@ -129,23 +149,6 @@ BEGIN
   SELECT * INTO v_payout FROM public.payouts WHERE booking_id = v_payment.booking_id FOR UPDATE;
   IF NOT FOUND OR v_payout.status <> 'pending' THEN
     RAISE EXCEPTION 'refunds require a pending professional payout; manual finance review is required';
-  END IF;
-
-  -- Reuse an unresolved request before calculating remaining balance. This is
-  -- essential for retries after the Stripe API succeeded but the caller timed out.
-  SELECT * INTO v_request
-  FROM public.stripe_refund_requests
-  WHERE payment_id = p_payment_id
-    AND amount_minor = p_amount_minor
-    AND reason = trim(p_reason)
-    AND status IN ('processing', 'submitted')
-  ORDER BY created_at DESC
-  LIMIT 1
-  FOR UPDATE;
-
-  IF FOUND THEN
-    RETURN QUERY SELECT v_request.id, v_payment.stripe_payment_intent_id, v_request.amount_minor, v_request.currency;
-    RETURN;
   END IF;
 
   SELECT
@@ -169,7 +172,7 @@ BEGIN
     jsonb_build_object('refund_request_id', v_request.id, 'amount_minor', p_amount_minor, 'currency', 'DOP', 'reason', trim(p_reason))
   );
 
-  RETURN QUERY SELECT v_request.id, v_payment.stripe_payment_intent_id, v_request.amount_minor, v_request.currency;
+  RETURN QUERY SELECT v_request.id, v_payment.stripe_payment_intent_id, v_request.amount_minor, v_request.currency, v_request.status, v_request.stripe_refund_id;
 END;
 $$;
 
