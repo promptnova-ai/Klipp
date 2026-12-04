@@ -17,7 +17,7 @@ Do not merge the old Caribbean branch wholesale: it is a historical snapshot wit
 - Mint: `#BCEBD8`.
 - Ivory canvas: `#F7F5F0`.
 - Ink: `#171B2D`; white surface: `#FFFFFF`.
-- Muted: `#72778A`; border: `#E8E5DE`.
+- Muted: `#666B7C`; border: `#E8E5DE`.
 
 Role accents: Client = cobalt, Klipp PRO = coral, Admin = cobalt. This matches `RoleThemes` in `app/src/lib/brand.ts`; role changes accent and semantic emphasis, never the underlying page template. Success, warning and danger remain semantic status colors and must not be repurposed as brand accents.
 
