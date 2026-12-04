@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SymbolView } from 'expo-symbols';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useAuth } from '@/components/auth-provider';
@@ -23,7 +25,8 @@ type PaymentSummary = { id: string; booking_id: string; provider: string; amount
 
 const statusLabels: Record<BookingStatus, string> = {
   requested: 'Solicitud enviada',
-  awaiting_payment: 'Pago pendiente',
+  payment_pending: 'Pago pendiente',
+  awaiting_payment: 'Pago pendiente (reserva anterior)',
   scheduled: 'Programada',
   en_route: 'En camino',
   arrived: 'Profesional en el lugar',
@@ -56,6 +59,7 @@ export function ClientBookingsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyPaymentId, setBusyPaymentId] = useState<string | null>(null);
   const [sendingMessageId, setSendingMessageId] = useState<string | null>(null);
   const sendingMessageLock = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
@@ -244,6 +248,42 @@ export function ClientBookingsScreen() {
     }
   }
 
+  async function startAzulPayment(bookingId: string) {
+    if (busyPaymentId) return;
+    setBusyPaymentId(bookingId);
+    setError(null);
+    setNotice(null);
+    try {
+      const { data, error: paymentError } = await supabase.functions.invoke('azul-create-checkout', {
+        body: { bookingId, platform: Platform.OS === 'web' ? 'web' : 'native' },
+      });
+      if (paymentError) throw paymentError;
+      if (typeof data?.checkoutUrl !== 'string' || !data.checkoutUrl.startsWith('https://')) {
+        throw new Error('La pasarela AZUL todavía no está disponible. Tu reserva sigue pendiente y no se ha enviado a profesionales.');
+      }
+
+      if (Platform.OS === 'web') {
+        window.location.assign(data.checkoutUrl);
+        return;
+      }
+
+      const redirectUrl = Linking.createURL('payments/azul-return');
+      const result = await WebBrowser.openAuthSessionAsync(data.checkoutUrl, redirectUrl);
+      if (result.type === 'cancel' || result.type === 'dismiss') {
+        setNotice('No completaste el pago. Puedes retomarlo desde esta reserva.');
+      } else {
+        setNotice('Hemos recibido la respuesta de AZUL. Actualizando el estado de tu reserva.');
+      }
+      await loadBookings();
+    } catch (cause) {
+      setError(cause instanceof Error
+        ? cause.message
+        : 'No pudimos iniciar el pago. La reserva sigue pendiente; inténtalo de nuevo más tarde.');
+    } finally {
+      setBusyPaymentId(null);
+    }
+  }
+
   async function confirmService(bookingId: string) {
     if (busyId) return;
     setBusyId(bookingId);
@@ -428,21 +468,37 @@ export function ClientBookingsScreen() {
               <Text style={styles.priceLabel}>Total</Text>
               <Text style={styles.price}>{formatDop(booking.price_dop)}</Text>
             </View>
-            {booking.status === 'awaiting_payment' && (() => {
+            {(booking.status === 'payment_pending' || booking.status === 'awaiting_payment') && (() => {
               const payment = payments[booking.id];
-              const paymentTitle = payment?.status === 'held' || payment?.status === 'released'
+              const legacyAwaitingPayment = booking.status === 'awaiting_payment';
+              const paymentConfirmed = payment?.status === 'held' || payment?.status === 'released';
+              const paymentTitle = paymentConfirmed
                 ? 'Pago recibido'
                 : payment?.status === 'failed'
                   ? 'Pago no completado'
                   : 'Pago pendiente';
-              const paymentMessage = payment?.status === 'held' || payment?.status === 'released'
-                ? 'Hemos recibido la confirmación del proveedor de pago. Estamos actualizando tu reserva.'
-                : payment?.status === 'failed'
-                  ? 'El pago no fue aprobado y la reserva todavía no está confirmada.'
-                  : payment
-                    ? 'Todavía no se ha confirmado el pago. La reserva no está confirmada.'
-                    : 'El pago con tarjeta aún no está habilitado. No realices transferencias ni pagos fuera de Klipp.';
-              return <View style={styles.payment}><Text style={styles.paymentTitle}>{paymentTitle}</Text><Text style={styles.body}>{paymentMessage}</Text></View>;
+              const paymentMessage = legacyAwaitingPayment
+                ? 'Esta reserva pertenece al flujo anterior de pagos. No realices transferencias ni pagos fuera de Klipp; contacta con soporte para regularizarla.'
+                : paymentConfirmed
+                  ? 'AZUL ha confirmado el pago. Klipp está preparando el envío de tu solicitud al profesional.'
+                  : payment?.status === 'failed'
+                    ? 'El pago no fue aprobado. Puedes volver a intentarlo de forma segura desde aquí.'
+                    : 'Completa el pago seguro con AZUL. La solicitud solo se enviará a profesionales cuando el proveedor confirme el pago.';
+              return (
+                <View style={styles.payment}>
+                  <Text style={styles.paymentTitle}>{paymentTitle}</Text>
+                  <Text style={styles.body}>{paymentMessage}</Text>
+                  {!legacyAwaitingPayment && !paymentConfirmed && (
+                    <PrimaryButton
+                      title={busyPaymentId === booking.id ? 'Conectando con AZUL…' : payment?.status === 'failed' ? 'Reintentar pago con AZUL' : 'Pagar de forma segura con AZUL'}
+                      loading={busyPaymentId === booking.id}
+                      disabled={busyPaymentId !== null}
+                      onPress={() => void startAzulPayment(booking.id)}
+                    />
+                  )}
+                  <Text style={styles.body}>Klipp no recibe ni almacena los datos de tu tarjeta.</Text>
+                </View>
+              );
             })()}
             {booking.status === 'completed' && <PrimaryButton title={busyId === booking.id ? 'Confirmando…' : 'Confirmar servicio'} loading={busyId === booking.id} disabled={busyId === booking.id} onPress={() => void confirmService(booking.id)} />}
             {canReview && (
@@ -598,7 +654,7 @@ const styles = StyleSheet.create({
   priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 13, backgroundColor: KlippColors.surfaceBlue },
   priceLabel: { color: KlippColors.muted, fontSize: 13, fontWeight: '600' },
   price: { color: KlippColors.blueDark, fontSize: 15, fontWeight: '800' },
-  payment: { padding: 14, borderRadius: 14, backgroundColor: KlippColors.goldLight, gap: 4 },
+  payment: { padding: 14, borderRadius: 14, backgroundColor: KlippColors.surfaceBlue, borderWidth: 1, borderColor: KlippColors.border, gap: 8 },
   paymentTitle: { color: KlippColors.warning, fontSize: 14, fontWeight: '700' },
   button: { minHeight: 48, marginTop: 2, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: KlippColors.blueDark },
   buttonText: { color: KlippColors.white, fontWeight: '700', fontSize: 14 },
