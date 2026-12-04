@@ -623,7 +623,6 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
               </MotionPressable>
             ))}
           </ScrollView>
-          <Text style={styles.fieldLabel}>Título del artículo</Text>
           <KlippTextField label="Título del artículo" value={articleTitle} onChangeText={setArticleTitle} containerStyle={styles.field} inputStyle={styles.refundInput} placeholder="Ej. Cómo cancelar una reserva" maxLength={150} />
           <Text style={styles.fieldLabel}>Categoría</Text>
           <View style={styles.refundReasons}>
@@ -640,10 +639,8 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
               </MotionPressable>
             ))}
           </View>
-          <Text style={styles.fieldLabel}>Palabras clave (separadas por comas)</Text>
           <KlippTextField label="Palabras clave" value={articleKeywords} onChangeText={setArticleKeywords} containerStyle={styles.field} inputStyle={styles.refundInput} placeholder="reserva, cancelar, cambio de fecha" />
-          <Text style={styles.fieldLabel}>Respuesta y pasos dentro de la app</Text>
-          <KlippTextField label="Contenido del artículo" value={articleContent} onChangeText={setArticleContent} containerStyle={styles.field} inputStyle={[styles.refundInput, styles.articleContent]} placeholder="Describe los pasos exactos y las condiciones verificadas…" multiline maxLength={8000} />
+          <KlippTextField label="Respuesta y pasos dentro de la app" value={articleContent} onChangeText={setArticleContent} containerStyle={styles.field} inputStyle={[styles.refundInput, styles.articleContent]} placeholder="Describe los pasos exactos y las condiciones verificadas…" multiline maxLength={8000} />
           <MotionPressable onPress={() => setArticlePublished((value) => !value)} style={styles.publishToggle}>
             <View style={[styles.publishIndicator, articlePublished && styles.publishIndicatorOn]} />
             <Text style={styles.publishLabel}>{articlePublished ? 'Publicado: disponible para el asistente' : 'Borrador: no visible para el asistente'}</Text>
@@ -945,10 +942,8 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
               </MotionPressable>
             ))}
           </View>
-          <Text style={styles.fieldLabel}>Importe a devolver (DOP)</Text>
           <KlippTextField label="Importe a devolver (DOP)" value={refundAmount} onChangeText={setRefundAmount} keyboardType="decimal-pad" inputStyle={styles.refundInput} containerStyle={styles.field} placeholder="0.00" />
-          <Text style={styles.fieldLabel}>Nota para auditoría</Text>
-          <KlippTextField label="Motivo de la devolución" value={refundNote} onChangeText={setRefundNote} inputStyle={[styles.refundInput, styles.refundReason]} containerStyle={styles.field} multiline maxLength={1000} placeholder="Describe por qué se aprueba la devolución" />
+          <KlippTextField label="Nota para auditoría" value={refundNote} onChangeText={setRefundNote} inputStyle={[styles.refundInput, styles.refundReason]} containerStyle={styles.field} multiline maxLength={1000} placeholder="Describe por qué se aprueba la devolución" />
           <View style={styles.actionRow}>
             <PrimaryButton title="Cancelar" variant="quiet" disabled={Boolean(busy)} onPress={() => setRefundTarget(null)} style={styles.actionButton} />
             <PrimaryButton title={busy?.startsWith('refund:') ? 'Procesando…' : 'Confirmar devolución'} disabled={Boolean(busy) || !refundAmount.trim() || !refundNote.trim()} onPress={() => void confirmRefund()} style={styles.actionButton} />
@@ -960,6 +955,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
 }
 
 const styles = StyleSheet.create({
+  field: { width: "100%" },
   root: { gap: 14 },
   intro: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18, borderRadius: 22, backgroundColor: KlippColors.ink },
   introCopy: { flex: 1, gap: 4 },
