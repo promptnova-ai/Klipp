@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { SymbolView } from 'expo-symbols';
-import {\n  BottomSheet as RootNativeBottomSheet,\n  Button as RootNativeButton,\n  Card as RootNativeCard,\n  Checkbox as RootNativeCheckbox,\n  Chip as RootNativeChip,\n  Dialog as RootNativeDialog,\n  Radio as RootNativeRadio,\n  Switch as RootNativeSwitch,\n} from '@rootnative/components';
+import {\n  BottomSheet as RootNativeBottomSheet,\n  Button as RootNativeButton,\n  Card as RootNativeCard,\n  Checkbox as RootNativeCheckbox,\n  Chip as RootNativeChip,\n  Dialog as RootNativeDialog,\n  Radio as RootNativeRadio,\n  Switch as RootNativeSwitch,\n  TextField as RootNativeTextField,\n} from '@rootnative/components';
 import {
   AccessibilityInfo, Animated, Easing, Modal, Platform,
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
@@ -208,21 +208,25 @@ type KlippTextFieldProps = Omit<TextInputProps, 'style'> & {
 export function KlippTextField({
   label, helperText, error, leading, trailing, containerStyle, inputStyle, ...inputProps
 }: KlippTextFieldProps) {
+  const { editable, placeholderTextColor: _placeholderTextColor, ...nativeProps } = inputProps;
   return (
     <View style={[styles.field, containerStyle]}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <View style={[styles.fieldControl, !!error && styles.fieldControlError]}>
-        {leading ? <View style={styles.fieldAffix}>{leading}</View> : null}
-        <TextInput
-          accessibilityLabel={inputProps.accessibilityLabel ?? label}
-          placeholderTextColor={KlippColors.hint}
-          {...inputProps}
-          style={[styles.fieldInput, inputStyle]}
+      <View style={styles.fieldRoot}>
+        <RootNativeTextField
+          {...nativeProps}
+          label={label}
+          variant="outlined"
+          supportingText={helperText}
+          errorText={error}
+          disabled={editable === false}
+          leadingIcon={leading as never}
+          containerColor={KlippColors.surface}
+          contentColor={KlippColors.navy}
+          inputStyle={[styles.fieldInput, trailing && styles.fieldInputWithTrailing, inputStyle]}
+          style={styles.rootNativeField}
         />
-        {trailing ? <View style={styles.fieldAffix}>{trailing}</View> : null}
+        {trailing ? <View style={styles.fieldTrailing}>{trailing}</View> : null}
       </View>
-      {error ? <Text accessibilityRole="alert" style={styles.fieldError}>{error}</Text> : null}
-      {!error && helperText ? <Text style={styles.fieldHelper}>{helperText}</Text> : null}
     </View>
   );
 }
@@ -595,7 +599,7 @@ const styles = StyleSheet.create({
   buttonText: { color: KlippColors.navy, fontSize: 14, fontWeight: '800' },
   buttonTextOnColor: { color: KlippColors.white },
   buttonTextQuiet: { color: KlippColors.blueDark },
-  field: { gap: 7 },
+  field: { gap: 7 },\n  fieldRoot: { position: 'relative' },\n  rootNativeField: { width: '100%' },\n  fieldInputWithTrailing: { paddingRight: 54 },\n  fieldTrailing: { position: 'absolute', right: 8, top: 24, height: 48, justifyContent: 'center' },
   selectTrigger: { minHeight: KlippLayout.controlHeight, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 15, borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.input, backgroundColor: KlippColors.surface },
   selectValue: { color: KlippColors.navy, fontSize: 14, fontWeight: '700' },
   selectPlaceholder: { color: KlippColors.hint, fontWeight: '500' },

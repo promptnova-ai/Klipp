@@ -26,6 +26,6 @@ export function LocationPicker({ coordinate, onChange }: { coordinate: MapCoordi
 
 const styles = StyleSheet.create({
   container: { height: 190, overflow: 'hidden', borderRadius: 16, backgroundColor: '#E8EEF7' },
-  hint: { position: 'absolute', right: 8, bottom: 8, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 10, backgroundColor: '#FFFFFFE8' },
-  hintText: { color: '#334155', fontSize: 11, fontWeight: '600' },
+  hint: { position: 'absolute', right: 8, bottom: 8, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 10, backgroundColor: '#0A0A0BD9' },
+  hintText: { color: '#F4F4F5', fontSize: 11, fontWeight: '600' },
 });

@@ -102,9 +102,9 @@ const styles = StyleSheet.create({
   container: { gap: 8 },
   heading: { gap: 3 },
   title: { color: KlippColors.navy, fontSize: 15, fontWeight: '800' },
-  caption: { color: KlippColors.muted, fontSize: 11 },
+  caption: { color: KlippColors.navy, fontSize: 11 },
   map: { height: 310, overflow: 'hidden', borderRadius: 13, backgroundColor: '#E8EEF7' },
-  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#FFFFFFD9' },
-  error: { color: KlippColors.danger, fontSize: 12, textAlign: 'center' },
+  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: '#0A0A0BD9' },
+  error: { color: '#FECACA', fontSize: 12, textAlign: 'center' },
   legend: { color: KlippColors.muted, fontSize: 10 },
 });
