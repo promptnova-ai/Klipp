@@ -131,6 +131,23 @@ BEGIN
     RAISE EXCEPTION 'refunds require a pending professional payout; manual finance review is required';
   END IF;
 
+  -- Reuse an unresolved request before calculating remaining balance. This is
+  -- essential for retries after the Stripe API succeeded but the caller timed out.
+  SELECT * INTO v_request
+  FROM public.stripe_refund_requests
+  WHERE payment_id = p_payment_id
+    AND amount_minor = p_amount_minor
+    AND reason = trim(p_reason)
+    AND status IN ('processing', 'submitted')
+  ORDER BY created_at DESC
+  LIMIT 1
+  FOR UPDATE;
+
+  IF FOUND THEN
+    RETURN QUERY SELECT v_request.id, v_payment.stripe_payment_intent_id, v_request.amount_minor, v_request.currency;
+    RETURN;
+  END IF;
+
   SELECT
     COALESCE(sum(amount_minor) FILTER (WHERE status = 'succeeded'), 0),
     COALESCE(sum(amount_minor) FILTER (WHERE status IN ('processing', 'submitted')), 0)
@@ -142,22 +159,9 @@ BEGIN
     RAISE EXCEPTION 'refund exceeds the remaining refundable balance';
   END IF;
 
-  -- Reuse an unresolved request on retries so Stripe's idempotency key remains stable.
-  SELECT * INTO v_request
-  FROM public.stripe_refund_requests
-  WHERE payment_id = p_payment_id
-    AND amount_minor = p_amount_minor
-    AND reason = trim(p_reason)
-    AND status IN ('processing', 'submitted')
-  ORDER BY created_at DESC
-  LIMIT 1
-  FOR UPDATE;
-
-  IF NOT FOUND THEN
-    INSERT INTO public.stripe_refund_requests(payment_id, amount_minor, currency, reason, requested_by)
-    VALUES (p_payment_id, p_amount_minor, 'DOP', trim(p_reason), p_actor_id)
-    RETURNING * INTO v_request;
-  END IF;
+  INSERT INTO public.stripe_refund_requests(payment_id, amount_minor, currency, reason, requested_by)
+  VALUES (p_payment_id, p_amount_minor, 'DOP', trim(p_reason), p_actor_id)
+  RETURNING * INTO v_request;
 
   INSERT INTO public.admin_audit_log(actor_id, action, target_id, details)
   VALUES (
@@ -203,7 +207,15 @@ BEGIN
   SET status = 'failed',
       failure_message = left(COALESCE(p_failure_message, 'Stripe refund request failed'), 1000),
       updated_at = now()
-  WHERE id = p_refund_request_id AND status IN ('processing', 'submitted');
+  WHERE id = p_refund_request_id AND status IN ('processing', 'submitted')
+  RETURNING requested_by, payment_id, amount_minor, currency
+  INTO STRICT v_request_actor, v_payment_id, v_amount_minor, v_currency;
+
+  INSERT INTO public.admin_audit_log(actor_id, action, target_id, details)
+  VALUES (
+    v_request_actor, 'finance.stripe_refund_failed', v_payment_id,
+    jsonb_build_object('refund_request_id', p_refund_request_id, 'amount_minor', v_amount_minor, 'currency', v_currency, 'failure', left(COALESCE(p_failure_message, 'Stripe refund request failed'), 500))
+  );
 END;
 $$;
 
