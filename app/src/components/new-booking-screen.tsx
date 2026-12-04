@@ -294,6 +294,7 @@ export function NewBookingScreen() {
       p_pricing_tier_id: selectedTier?.id ?? null,
       p_lat: coordinate.latitude,
       p_lng: coordinate.longitude,
+      p_scheduled_start: getScheduledStart(),
     })).then(({ data, error: estimateError }) => {
       if (!active) return;
       if (estimateError) {
@@ -316,7 +317,7 @@ export function NewBookingScreen() {
       setError(cause instanceof Error ? cause.message : 'No pudimos calcular el precio estimado.');
     });
     return () => { active = false; };
-  }, [mode, selectedOffer, coordinate, selectedServiceId, selectedTier?.id]);
+  }, [mode, selectedOffer, coordinate, selectedServiceId, selectedTier?.id, getScheduledStart]);
 
   useEffect(() => {
     let active = true;
@@ -606,11 +607,11 @@ export function NewBookingScreen() {
       setError('Todavía no hay tarifas publicadas suficientes para estimar este servicio en la zona seleccionada.');
       return;
     }
-    if (timing === 'scheduled' && !selectedOffer && mode === 'manual' && !selectedProId) {
+    if (mode === 'manual' && !selectedOffer && !selectedProId) {
       setError('Selecciona un profesional disponible para continuar.');
       return;
     }
-    if (timing === 'scheduled' && mode === 'manual' && !selectedOffer && (!manualProPrice || manualPriceLoading)) {
+    if (mode === 'manual' && (!selectedPrice || manualPriceLoading)) {
       setError('El profesional seleccionado no tiene un precio publicado para esta variante. Elige otro profesional.');
       return;
     }
@@ -626,10 +627,10 @@ export function NewBookingScreen() {
       const serviceTypeId = selectedOffer?.service_type_id ?? selectedTier?.service_type_id ?? selectedServiceId;
       const proId = mode === 'manual' ? selectedOffer?.pro_id ?? selectedProId : null;
       const expectedPrice = mode === 'auto'
-        ? autoPriceRange?.min_price_dop
+        ? autoPriceRange?.recommended_price_dop
         : manualProPrice ?? selectedOffer?.base_price_dop;
       const expectedMinutes = mode === 'auto'
-        ? autoPriceRange?.max_est_minutes
+        ? autoPriceRange?.recommended_est_minutes
         : manualProDuration ?? selectedOffer?.est_minutes ?? selectedTier?.est_minutes;
 
       if (!serviceTypeId || !expectedPrice || !expectedMinutes) {
