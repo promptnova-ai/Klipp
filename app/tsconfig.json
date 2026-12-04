@@ -2,7 +2,11 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
-    "moduleSuffixes": [".native", ".web", ""],
+    "moduleSuffixes": [
+      ".native",
+      ".web",
+      ""
+    ],
     "paths": {
       "@/*": [
         "./src/*"
@@ -17,5 +21,9 @@
     "**/*.tsx",
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "tests/**"
   ]
 }
