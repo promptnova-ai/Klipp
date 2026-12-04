@@ -74,7 +74,7 @@ export function KlippLoginScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <View pointerEvents="none" style={styles.background}>
         <View style={styles.blueGlow} />
         <View style={styles.lilacGlow} />
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     paddingTop: 26,
     paddingBottom: 25,
     borderRadius: 20,
-    backgroundColor: KlippColors.white,
+    backgroundColor: KlippColors.surface,
     borderWidth: 1,
     borderColor: KlippColors.border,
     shadowColor: KlippColors.navy,
