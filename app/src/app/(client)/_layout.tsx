@@ -19,7 +19,7 @@ export default function ClientLayout() {
             height: Platform.OS === 'ios' ? 88 : 76,
             paddingTop: 8,
             paddingBottom: Platform.OS === 'ios' ? 20 : 10,
-            backgroundColor: KlippColors.white,
+            backgroundColor: KlippColors.surface,
             borderTopWidth: 1,
             borderTopColor: KlippColors.border,
             elevation: 0,
