@@ -12,7 +12,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
+        "backgroundColor": "#F7F5F0",
         "foregroundImage": "./assets/images/klipp-icon.png"
       },
       "predictiveBackGestureEnabled": false
@@ -36,7 +36,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#F7F5F0",
           "image": "./assets/images/klipp-icon.png",
           "imageWidth": 112
         }
