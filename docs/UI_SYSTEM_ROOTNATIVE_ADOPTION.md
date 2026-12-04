@@ -4,7 +4,7 @@
 
 Klipp uses RootNative UI as the architectural and interaction reference, not as a replacement for Klipp's brand. The app keeps the Caribbean Energy palette, role accents (Client blue, PRO teal, Admin violet), DOP pricing and its existing Expo Router / React Native architecture.
 
-The current implementation adapts the design-system contract locally in app/src/lib/brand.ts and app/src/components/ui-primitives.tsx. It does not import RootNative components at runtime yet. The current lockfile does not include RootNative packages or their full peer dependency graph; adding a package without a regenerated lockfile and native/web build verification would be an unsafe partial integration. Once dependency installation and native builds can be run, we can evaluate replacing compatible local primitives with the upstream package.
+The implementation installs `@rootnative/core`, `@rootnative/components` and `@rootnative/inertia` in `app/package.json` and the lockfile. The root app layout uses RootNative `ThemeProvider` and `PortalHost`; the shared primitives in `app/src/components/ui-primitives.tsx` adapt RootNative buttons, cards, chips, dialogs, menus, search, switches, text fields and bottom sheets to Klipp's role-aware visual contract. The navigation shell uses the RootNative `NavigationBar`. Klipp-owned tokens and wrappers remain the compatibility layer so screens keep their existing Expo Router, Supabase and business logic. This is a real runtime integration, not only a visual reference. It still requires CI and device validation before production release.
 
 ## Reference repositories
 
