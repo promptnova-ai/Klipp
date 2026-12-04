@@ -70,3 +70,20 @@ This is source-level coverage, not a claim that every device viewport or native 
 ## Web document and native bundle QA — 2026-12-03
 
 The preview HTML initially exposed an English root document for a Spanish Dominican market. Added `src/app/+html.tsx` with `lang="es-DO"`, Spanish page metadata and explicit theme colour, retaining the SDK 58 server document nodes required for hydration. CI now lints this root document and exports JS bundles for iOS and Android as well as web. Native bundle export is not a substitute for installing/running on physical devices; device screenshot QA remains outstanding.
+
+
+## Legacy visual cleanup — 2026-12-04
+
+- Removed the unused Expo starter visual layer: ThemedText, ThemedView, HintRow, WebBadge, the starter Collapsible, AnimatedIcon/SplashOverlay assets and the old useTheme/useColorScheme wrappers. The legacy NativeTabs starter implementations were also removed; active role layouts use RootNativeTabBar.
+- Removed the orphaned pre-Expo ProfessionalDashboard screen from the repository root. The supported application entry point is `app/` with Expo Router.
+- The root app now imports the canonical web tokens directly. Browser theme metadata, native splash canvas and Android adaptive icon canvas match the Caribbean ivory surface.
+- Native and web location, coverage, tracking and admin operations maps now use Klipp semantic brand tokens instead of the former generic blue-grey palette. Notification accent colors also use canonical cobalt/coral tokens.
+- Admin support article, search, reply, resolution and refund forms now use shared RootNative text/search fields. The user support composer and web coordinate picker use the same shared field/button primitives.
+- Authentication dark showcase colours now reference the dark semantic palette tokens; official Google sign-in brand colours remain intentionally provider-specific.
+
+## Remaining intentional custom UI
+
+- Layout-only `StyleSheet` definitions remain in route screens to express composition and responsive geometry; these are not legacy theme layers. Their colours and component surfaces must use Klipp tokens/shared primitives.
+- The PRO swipe-to-accept and press-and-hold-to-reject controls remain custom because their gesture semantics are core product behavior; they are not generic legacy buttons.
+- Native map SDK marker/status colours retain semantic warning/danger states where appropriate. Map canvas, active-route accents and overlays use Klipp tokens.
+- This audit is source-level. The CI run and browser/device screenshot review remain required before declaring the transformation complete.
