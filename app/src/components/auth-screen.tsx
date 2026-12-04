@@ -17,6 +17,7 @@ import { KlippTextField, MotionPressable, PrimaryButton, ScreenEntrance } from '
 import { KlippMark } from '@/components/klipp-mark';
 import { KlippColors } from '@/lib/brand';
 import type { ExtractRole } from '@/lib/types';
+import { supabase } from '../../lib/supabase';
 
 type AuthScreenProps = { mode: 'login' | 'register' };
 
@@ -118,12 +119,33 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<ExtractRole>('client');
   const [busy, setBusy] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (session) router.replace('/');
   }, [router, session]);
+
+  async function handlePasswordReset() {
+    setError(null);
+    setNotice(null);
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+      setError('Escribe un correo electrónico válido para recuperar tu contraseña.');
+      return;
+    }
+    setResetBusy(true);
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail);
+      if (resetError) throw resetError;
+      setNotice('Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos enviar el enlace. Inténtalo de nuevo.');
+    } finally {
+      setResetBusy(false);
+    }
+  }
 
   async function handleSubmit() {
     setError(null);
@@ -264,6 +286,14 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   )}
                 />
 
+                {!isRegister && (
+                  <View style={styles.forgotRow}>
+                    <MotionPressable accessibilityRole="button" disabled={resetBusy || busy} onPress={() => void handlePasswordReset()}>
+                      <Text style={styles.forgotText}>{resetBusy ? 'Enviando enlace…' : '¿Olvidaste tu contraseña?'}</Text>
+                    </MotionPressable>
+                  </View>
+                )}
+
                 {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
                 {authError && <Text accessibilityRole="alert" style={styles.error}>{authError}</Text>}
                 {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
@@ -271,7 +301,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                 <PrimaryButton
                   title={isRegister ? 'Crear cuenta' : 'Entrar'}
                   loading={busy}
-                  disabled={busy || !email.trim() || !password || (isRegister && !fullName.trim())}
+                  disabled={busy || resetBusy || !email.trim() || !password || (isRegister && !fullName.trim())}
                   onPress={() => void handleSubmit()}
                   style={{ width: '100%', marginTop: 5 }}
                 />
@@ -346,6 +376,8 @@ const styles = StyleSheet.create({
   title: { color: KlippColors.navy, fontSize: 30, lineHeight: 36, fontWeight: '900', letterSpacing: -0.6 },
   subtitle: { color: KlippColors.muted, fontSize: 14, lineHeight: 21, marginBottom: 5 },
   field: { gap: 7 },
+  forgotRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: -4 },
+  forgotText: { color: KlippColors.cobaltDark, fontSize: 12, fontWeight: '800' },
   label: { color: KlippColors.slate, fontSize: 12, fontWeight: '800' },
   input: { minHeight: 54, paddingHorizontal: 16, borderWidth: 0, borderColor: KlippColors.border, borderRadius: 10, backgroundColor: KlippColors.input, color: KlippColors.navy, fontSize: 15 },
   roleOptions: { gap: 9 },
