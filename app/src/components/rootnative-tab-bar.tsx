@@ -16,22 +16,29 @@ type RootTabOptions = {
   tabBarIcon?: (props: { focused: boolean; color: string; size: number }) => ReactNode;
 };
 
-type RootTabNavigation = {
-  emit: (event: { type: 'tabPress'; target: string; canPreventDefault: true }) => { defaultPrevented: boolean };
-  navigate: (name: string, params?: object) => void;
+type RootTabEmitter = {
+  emit: (event: { type: 'tabPress'; target: string }) => { defaultPrevented: boolean };
 };
 
 type RootNativeTabBarProps = {
   state: { index: number; routes: RootTabRoute[] };
   descriptors: Record<string, { options: RootTabOptions }>;
-  navigation: unknown;
+  emitter: RootTabEmitter;
+  navigateToTab: (routeKey: string) => void;
   visibleRouteNames: readonly string[];
   accentColor: string;
   accentSoftColor: string;
 };
 
-export function RootNativeTabBar({ state, descriptors, navigation, visibleRouteNames, accentColor, accentSoftColor }: RootNativeTabBarProps) {
-  const navigationApi = navigation as RootTabNavigation;
+export function RootNativeTabBar({
+  state,
+  descriptors,
+  emitter,
+  navigateToTab,
+  visibleRouteNames,
+  accentColor,
+  accentSoftColor,
+}: RootNativeTabBarProps) {
   const routes = state.routes.filter((route) => visibleRouteNames.includes(route.name));
   const focusedRoute = routes.find((route) => route.key === state.routes[state.index]?.key) ?? routes[0];
 
@@ -69,9 +76,9 @@ export function RootNativeTabBar({ state, descriptors, navigation, visibleRouteN
       onValueChange={(key) => {
         const route = routes.find((candidate) => candidate.key === key);
         if (!route) return;
-        const event = navigationApi.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+        const event = emitter.emit({ type: 'tabPress', target: route.key });
         if (state.routes[state.index]?.key !== route.key && !event.defaultPrevented) {
-          navigationApi.navigate(route.name, route.params);
+          navigateToTab(route.key);
         }
       }}
       labelVisibility="always"
