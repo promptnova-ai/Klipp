@@ -387,7 +387,7 @@ export function KlippSelect({
             accessibilityState={{ disabled, expanded: visible }} disabled={disabled}
             onPress={() => setVisible(true)} variant="outlined" size="large" shape="square"
             containerColor={KlippColors.white} contentColor={accentColor ?? KlippColors.ink}
-            trailingIcon={<SymbolView name={{ ios: 'chevron.down', android: 'arrow-drop-down', web: 'arrow_drop_down' }}
+            trailingIcon={<SymbolView name={{ ios: 'chevron.down', android: 'arrow_drop_down', web: 'arrow_drop_down' }}
               tintColor={accentColor ?? KlippColors.cobaltDark} size={19} />}
             style={{ minHeight: KlippLayout.controlHeight, width: '100%', paddingHorizontal: 15,
               justifyContent: 'space-between', borderRadius: KlippShape.input }}>
