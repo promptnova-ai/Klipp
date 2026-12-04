@@ -6,7 +6,7 @@
  * cobalt for Client/Admin and coral for Klipp PRO.
  */
 export const KlippColors = {
-  // Canonical Caribbean palette
+  // Canonical Caribbean palette — single source of truth for web and native.
   cobalt: '#3D5AFE',
   cobaltDark: '#3048D8',
   coral: '#FF7058',
