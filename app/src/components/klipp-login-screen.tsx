@@ -74,7 +74,7 @@ export function KlippLoginScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <View pointerEvents="none" style={styles.background}>
         <View style={styles.blueGlow} />
         <View style={styles.lilacGlow} />
@@ -178,13 +178,13 @@ export function KlippLoginScreen() {
                   pressed && !busy && styles.submitPressed,
                 ]}>
                 {busy
-                  ? <ActivityIndicator color={KlippColors.white} />
+                  ? <ActivityIndicator color={KlippColors.navyDeep} />
                   : (
                     <>
                       <Text style={styles.submitText}>Iniciar sesión</Text>
                       <SymbolView
                         name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }}
-                        tintColor={KlippColors.white}
+                        tintColor={KlippColors.navyDeep}
                         size={18}
                       />
                     </>
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     paddingTop: 26,
     paddingBottom: 25,
     borderRadius: 20,
-    backgroundColor: KlippColors.white,
+    backgroundColor: KlippColors.surface,
     borderWidth: 1,
     borderColor: KlippColors.border,
     shadowColor: KlippColors.navy,
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   },
   submitDisabled: { opacity: 0.65 },
   submitPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
-  submitText: { color: KlippColors.white, fontSize: 14, fontWeight: '800' },
+  submitText: { color: KlippColors.navyDeep, fontSize: 14, fontWeight: '800' },
   signupRow: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 6 },
   signupText: { color: KlippColors.muted, fontSize: 11 },
   signupLink: { color: KlippColors.blueDark, fontSize: 11, fontWeight: '800' },
