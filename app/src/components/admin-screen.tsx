@@ -432,7 +432,7 @@ export function AdminScreen() {
         options={visibleSections.map((item) => ({ label: item.title, value: item.key }))}
         value={activeSection}
         accentColor={RoleThemes.admin.accentStrong}
-        accentSoftColor={KlippColors.surfaceViolet}
+        accentSoftColor={KlippColors.surfaceBlue}
         onChange={(value) => setSection(value as AdminSection)}
       />
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -488,7 +488,7 @@ export function AdminScreen() {
                     selected={staff.template_key === template.template_key}
                     disabled={busyKey === `staff-template:${staff.user_id}`}
                     accentColor={RoleThemes.admin.accentStrong}
-                    accentSoftColor={KlippColors.surfaceViolet}
+                    accentSoftColor={KlippColors.surfaceBlue}
                     onPress={() => void assignStaffTemplate(staff.user_id, template.template_key)}
                   />
                 ))}
@@ -507,7 +507,7 @@ export function AdminScreen() {
                       options={[{ label: 'Habilitar', value: 'yes' }, { label: 'Denegar', value: 'no' }]}
                       value={permission.allowed ? 'yes' : 'no'}
                       accentColor={RoleThemes.admin.accentStrong}
-                      accentSoftColor={KlippColors.surfaceViolet}
+                      accentSoftColor={KlippColors.surfaceBlue}
                       onChange={(value) => void setStaffPermission(staff.user_id, permission.code, value === 'yes')}
                     />
                     <PrimaryButton
@@ -631,7 +631,7 @@ export function AdminScreen() {
                     selected={account.role === role}
                     disabled={account.user_id === profile?.id || (!canManageAccounts && role !== 'admin') || busyKey === `role:${account.user_id}`}
                     accentColor={RoleThemes.admin.accentStrong}
-                    accentSoftColor={KlippColors.surfaceViolet}
+                    accentSoftColor={KlippColors.surfaceBlue}
                     onPress={() => void changeRole(account, role)}
                   />
                 ))}
@@ -660,7 +660,7 @@ export function AdminScreen() {
                 <View key={category.id} style={styles.card}>
                   <KlippTextField label="Nombre de categoría" accessibilityLabel={`Nombre de categoría ${category.name}`} onChangeText={(name) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, name } }))} value={draft.name} />
                   <KlippTextField label="Descripción" accessibilityLabel={`Descripción de categoría ${category.name}`} onChangeText={(description) => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, description } }))} value={draft.description} />
-                  <KlippChoiceCard title={draft.active ? 'Categoría activa' : 'Categoría desactivada'} selected={draft.active} mode="checkbox" accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceViolet} onPress={() => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, active: !draft.active } }))} />
+                  <KlippChoiceCard title={draft.active ? 'Categoría activa' : 'Categoría desactivada'} selected={draft.active} mode="checkbox" accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceBlue} onPress={() => setCategoryDrafts((current) => ({ ...current, [category.id]: { ...draft, active: !draft.active } }))} />
                   <ActionButton disabled={busyKey === `category:${category.id}`} label="Guardar categoría" onPress={() => void saveCategory(category)} secondary />
                 </View>
               );
@@ -673,12 +673,12 @@ export function AdminScreen() {
                   <Text style={styles.cardTitle}>{service.code}</Text>
                   <KlippTextField label="Nombre del servicio" accessibilityLabel={`Nombre de ${service.name}`} onChangeText={(name) => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, name } }))} value={draft.name} />
                   <KlippTextField label="Descripción del servicio" accessibilityLabel={`Descripción de ${service.name}`} multiline onChangeText={(description) => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, description } }))} value={draft.description} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
-                  <KlippChoiceCard title={draft.active ? 'Servicio publicado' : 'Servicio desactivado'} selected={draft.active} mode="checkbox" accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceViolet} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, active: !draft.active } }))} />
+                  <KlippChoiceCard title={draft.active ? 'Servicio publicado' : 'Servicio desactivado'} selected={draft.active} mode="checkbox" accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceBlue} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, active: !draft.active } }))} />
                   <Text style={styles.label}>Categoría</Text>
                   <View style={styles.actions}>
-                    <KlippChip label="Sin categoría" selected={draft.category_id === null} accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceViolet} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, category_id: null } }))} />
+                    <KlippChip label="Sin categoría" selected={draft.category_id === null} accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceBlue} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, category_id: null } }))} />
                     {categories.filter((category) => category.active || category.id === draft.category_id).map((category) => (
-                      <KlippChip key={category.id} label={category.name} selected={draft.category_id === category.id} accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceViolet} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, category_id: category.id } }))} />
+                      <KlippChip key={category.id} label={category.name} selected={draft.category_id === category.id} accentColor={RoleThemes.admin.accentStrong} accentSoftColor={KlippColors.surfaceBlue} onPress={() => setServiceDrafts((current) => ({ ...current, [service.id]: { ...draft, category_id: category.id } }))} />
                     ))}
                   </View>
                   <ActionButton disabled={busyKey === `service:${service.id}`} label="Guardar servicio" onPress={() => void saveService(service)} />
@@ -721,7 +721,7 @@ const styles = StyleSheet.create({
   issueCount: { flex: 1, padding: 12, borderRadius: 10, backgroundColor: KlippColors.input, gap: 3 },
   issueCountValue: { color: KlippColors.navy, fontSize: 22, fontWeight: '800' },
   issueCountLabel: { color: KlippColors.muted, fontSize: 11, fontWeight: '600' },
-  issueStatus: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, backgroundColor: KlippColors.surfaceAmber },
+  issueStatus: { paddingHorizontal: 9, paddingVertical: 5, borderRadius: 20, backgroundColor: KlippColors.surfaceWarning },
   issueStatusReview: { backgroundColor: KlippColors.surfaceBlue },
   issueStatusDone: { backgroundColor: KlippColors.surfaceSuccess },
   issueStatusText: { color: KlippColors.slate, fontSize: 10, fontWeight: '800' },
@@ -730,7 +730,7 @@ const styles = StyleSheet.create({
   eyebrow: { color: KlippColors.surfaceBlue, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
   heroTitle: { color: KlippColors.white, fontSize: 23, fontWeight: '800' },
   summaryGrid: { flexDirection: 'row', gap: 8, marginTop: 5 },
-  summaryItem: { flex: 1, padding: 10, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.09)', gap: 3 },
+  summaryItem: { flex: 1, padding: 10, borderRadius: 11, backgroundColor: KlippColors.overlaySubtle, gap: 3 },
   summaryValue: { color: KlippColors.white, fontSize: 22, fontWeight: '800' },
   summaryLabel: { color: KlippColors.border, fontSize: 10, fontWeight: '600' },
   sectionHeading: { gap: 4, marginTop: 5 },
@@ -760,7 +760,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   flex: { flex: 1, minWidth: 100 },
   roleOption: { minHeight: 38, flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 9, backgroundColor: KlippColors.white },
-  roleOptionSelected: { borderColor: RoleThemes.admin.accent, backgroundColor: KlippColors.surfaceViolet },
+  roleOptionSelected: { borderColor: RoleThemes.admin.accent, backgroundColor: KlippColors.surfaceBlue },
   roleText: { color: KlippColors.slate, fontSize: 12, fontWeight: '700' },
   roleTextSelected: { color: RoleThemes.admin.accentStrong },
   auditRow: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: KlippColors.border, gap: 4 },
@@ -770,14 +770,14 @@ const styles = StyleSheet.create({
   permissionActions: { flexDirection: 'row', gap: 6 },
   permissionToggle: { minWidth: 48, minHeight: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: KlippColors.border, borderRadius: 8 },
   permissionToggleActive: { backgroundColor: KlippColors.surfaceSuccess, borderColor: KlippColors.success },
-  permissionToggleDenied: { backgroundColor: KlippColors.surfaceRose, borderColor: KlippColors.danger },
+  permissionToggleDenied: { backgroundColor: KlippColors.surfaceDanger, borderColor: KlippColors.danger },
   permissionToggleText: { color: KlippColors.slate, fontSize: 12, fontWeight: '700' },
   permissionToggleTextActive: { color: KlippColors.success },
   permissionToggleTextDenied: { color: KlippColors.danger },
   permissionReset: { minWidth: 54, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
   actionButton: { minHeight: 42, flex: 1, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: RoleThemes.admin.accent },
   actionText: { color: KlippColors.white, fontWeight: '700', fontSize: 13, textAlign: 'center' },
-  secondaryButton: { backgroundColor: KlippColors.surfaceRose },
+  secondaryButton: { backgroundColor: KlippColors.surfaceDanger },
   secondaryActionText: { color: KlippColors.danger },
   disabled: { opacity: 0.5 },
   warning: { color: KlippColors.warning, fontSize: 13, fontWeight: '600' },
