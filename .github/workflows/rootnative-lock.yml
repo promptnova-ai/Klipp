@@ -35,6 +35,9 @@ jobs:
       - name: Verify clean installation
         working-directory: app
         run: npm ci
+      - name: Verify TypeScript types
+        working-directory: app
+        run: npx tsc --noEmit
       - name: Run application lint
         working-directory: app
         run: npm run lint
