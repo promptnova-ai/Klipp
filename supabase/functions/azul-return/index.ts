@@ -20,8 +20,12 @@ function response(status: number, message: string): Response {
   });
 }
 
-function redirectResult(paymentId: string, status: string): Response {
+function redirectResult(paymentId: string, status: string, platform: 'web' | 'native'): Response {
   const configured = Deno.env.get('KLIPP_PAYMENT_RETURN_URL')?.trim();
+  if (platform === 'native') {
+    const deepLink = 'klipp://payments/azul-return?paymentId=' + encodeURIComponent(paymentId) + '&status=' + encodeURIComponent(status);
+    return Response.redirect(deepLink, 303);
+  }
   if (configured) {
     try {
       const target = new URL(configured);
@@ -88,12 +92,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   const params = await readParameters(request);
   const paymentId = params.get('paymentId') ?? '';
+  const platformValue = params.get('platform') ?? 'native';
   if (!/^[0-9a-f-]{36}$/i.test(paymentId)) return response(400, 'Invalid payment reference.');
+  if (platformValue !== 'web' && platformValue !== 'native') return response(400, 'Invalid return platform.');
+  const platform = platformValue as 'web' | 'native';
 
   const receivedHash = params.get('AuthHash') ?? params.get('AUTHHASH') ?? '';
   // AZUL CancelUrl does not return a signed transaction payload. A cancellation
   // is only a UI outcome; it never changes the payment or booking state.
-  if (!receivedHash) return redirectResult(paymentId, 'cancelled');
+  if (!receivedHash) return redirectResult(paymentId, 'cancelled', platform);
 
   const fields: AzulResponseFields = {
     orderNumber: params.get('OrderNumber') ?? '',
@@ -186,5 +193,5 @@ Deno.serve(async (request: Request): Promise<Response> => {
   else if (finalPayment.status === 'held') resultStatus = 'paid';
   else if (finalPayment.reconciliation_required_at) resultStatus = 'review_required';
 
-  return redirectResult(payment.id, resultStatus);
+  return redirectResult(payment.id, resultStatus, platform);
 });

@@ -149,10 +149,11 @@ export function requireHttpsUrl(value: string, fieldName: string): string {
   return parsed.toString();
 }
 
-export function appendPaymentId(url: string, paymentId: string, flow: string): string {
+export function appendPaymentId(url: string, paymentId: string, flow: string, platform: 'web' | 'native'): string {
   const parsed = new URL(requireHttpsUrl(url, 'AZUL return URL'));
   parsed.searchParams.set('paymentId', paymentId);
   parsed.searchParams.set('flow', flow);
+  parsed.searchParams.set('platform', platform);
   return parsed.toString();
 }
 

@@ -35,6 +35,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const url = new URL(request.url);
   const paymentId = url.searchParams.get('paymentId') ?? '';
   const token = url.searchParams.get('token') ?? '';
+  const platformValue = url.searchParams.get('platform') ?? 'native';
+  if (platformValue !== 'web' && platformValue !== 'native') return html(400, 'Enlace no válido', 'Solicita un nuevo enlace de pago desde Klipp.');
+  const platform = platformValue as 'web' | 'native';
   if (!/^[0-9a-f-]{36}$/i.test(paymentId) || !/^[0-9a-f]{64}$/i.test(token)) {
     return html(400, 'Enlace no válido', 'Solicita un nuevo enlace de pago desde Klipp.');
   }
@@ -76,9 +79,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return html(409, 'Importe no válido', 'No se pudo validar el importe de la reserva.');
   }
 
-  const approvedUrl = appendPaymentId(config.approvedUrl, paymentId, 'approved');
-  const declinedUrl = appendPaymentId(config.declinedUrl, paymentId, 'declined');
-  const cancelUrl = appendPaymentId(config.cancelUrl, paymentId, 'cancelled');
+  const approvedUrl = appendPaymentId(config.approvedUrl, paymentId, 'approved', platform);
+  const declinedUrl = appendPaymentId(config.declinedUrl, paymentId, 'declined', platform);
+  const cancelUrl = appendPaymentId(config.cancelUrl, paymentId, 'cancelled', platform);
 
   const fields = {
     merchantId: config.merchantId,

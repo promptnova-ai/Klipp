@@ -46,7 +46,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return json(503, { error: 'azul_payment_configuration_incomplete' });
   }
 
-  let payload: { bookingId?: unknown; idempotencyKey?: unknown };
+  let payload: { bookingId?: unknown; idempotencyKey?: unknown; platform?: unknown };
   try {
     payload = await request.json();
   } catch {
@@ -54,6 +54,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
   }
 
   if (!isUuid(payload.bookingId)) return json(400, { error: 'invalid_booking_id' });
+  const platform = payload.platform === 'web' ? 'web' : payload.platform === 'native' || payload.platform === undefined ? 'native' : null;
+  if (!platform) return json(400, { error: 'invalid_payment_return_platform' });
   if (payload.idempotencyKey !== undefined
     && (typeof payload.idempotencyKey !== 'string'
       || payload.idempotencyKey.length < 16
@@ -130,7 +132,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
     + '/functions/v1/azul-checkout?paymentId='
     + encodeURIComponent(attempt.payment_id)
     + '&token='
-    + encodeURIComponent(sessionToken);
+    + encodeURIComponent(sessionToken)
+    + '&platform='
+    + platform;
 
   return json(200, {
     paymentId: attempt.payment_id,
