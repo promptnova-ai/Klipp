@@ -18,7 +18,7 @@ export default function Root({ children }: PropsWithChildren) {
           name="description"
           content="Klipp conecta clientes con profesionales verificados para reservar servicios a domicilio en República Dominicana."
         />
-        <meta name="theme-color" content="#F6F8FB" />
+        <meta name="theme-color" content="#F7F5F0" />
         <meta name="color-scheme" content="light" />
         <title>Klipp | Servicios a domicilio</title>
         <ScrollViewStyleReset />
