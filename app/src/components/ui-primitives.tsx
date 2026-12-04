@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { isValidElement, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { SymbolView } from 'expo-symbols';
 import {
   AccessibilityInfo, Animated, Easing, Platform,
@@ -13,7 +13,7 @@ import { TextField as RootNativeTextField } from '@rootnative/components/text-fi
 import { Switch as RootNativeSwitch } from '@rootnative/components/switch';
 import { BottomSheet as RootNativeBottomSheet } from '@rootnative/components/bottom-sheet';
 import { Dialog as RootNativeDialog } from '@rootnative/components/dialog';
-import { Menu as RootNativeMenu, MenuItem as RootNativeMenuItem } from '@rootnative/components/menu';
+import { Menu as RootNativeMenu } from '@rootnative/components/menu';
 
 import {
   KlippColors, KlippElevation, KlippLayout, KlippMotion, KlippShape, RoleThemes,
@@ -212,7 +212,8 @@ export function KlippTextField({
         accessibilityLabel={inputProps.accessibilityLabel ?? label}
         label={label} variant="outlined" disabled={!editable}
         supportingText={error ? undefined : helperText} errorText={error}
-        leadingIcon={leading} trailingIcon={trailing}
+        leadingIcon={isValidElement(leading) ? leading : undefined}
+        trailingIcon={isValidElement(trailing) ? trailing : undefined}
         containerColor={KlippColors.white} contentColor={KlippColors.ink}
         inputStyle={[{ color: KlippColors.ink }, inputStyle]} />
     </View>
@@ -379,8 +380,8 @@ export function KlippSelect({
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <RootNativeMenu visible={visible} onDismiss={() => setVisible(false)}
-        variant="vertical" colorStyle="standard" maxHeight={460}
-        containerColor={KlippColors.white} anchorStyle={{ width: '100%' }}
+        maxHeight={460} containerColor={KlippColors.white}
+        anchorStyle={{ width: '100%' }}
         anchor={
           <RootNativeButton accessibilityLabel={label}
             accessibilityState={{ disabled, expanded: visible }} disabled={disabled}
@@ -395,10 +396,16 @@ export function KlippSelect({
         }>
         {options.map((option) => {
           const active = option.value === value;
-          return <RootNativeMenuItem key={option.value} label={option.label} selected={active}
-            onPress={() => { onChange(option.value); setVisible(false); }}
-            containerColor={active ? accentSoftColor ?? KlippColors.surfaceBlue : undefined}
-            contentColor={active ? accentColor ?? KlippColors.cobaltDark : undefined} />;
+          return (
+            <RootNativeMenu.Item
+              key={option.value}
+              label={option.label}
+              trailingText={active ? '✓' : undefined}
+              onPress={() => { onChange(option.value); setVisible(false); }}
+              containerColor={active ? accentSoftColor ?? KlippColors.surfaceBlue : undefined}
+              contentColor={active ? accentColor ?? KlippColors.cobaltDark : undefined}
+            />
+          );
         })}
       </RootNativeMenu>
       {helperText ? <Text style={styles.fieldHelper}>{helperText}</Text> : null}
