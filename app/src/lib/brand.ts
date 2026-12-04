@@ -55,6 +55,7 @@ export const KlippColors = {
   divider: '#E8E5DE',
   focus: 'rgba(61, 90, 254, 0.24)',
   overlay: 'rgba(23, 27, 45, 0.58)',
+  overlaySubtle: 'rgba(255, 255, 255, 0.09)',
 } as const;
 
 export const RoleThemes = {
