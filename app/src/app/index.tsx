@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { PrimaryButton } from '@/components/ui-primitives';
 
 import { useAuth } from '@/components/auth-provider';
 import { KlippMark } from '@/components/klipp-mark';
@@ -38,16 +39,14 @@ export default function HomeScreen() {
         <KlippMark size={48} />
         <Text style={styles.title}>No pudimos cargar tu perfil</Text>
         <Text style={styles.message}>{profileError ?? 'Intenta de nuevo en unos segundos.'}</Text>
-        <Text accessibilityRole="button" onPress={() => void refreshProfile()} style={styles.retry}>
-          Reintentar
-        </Text>
+        <PrimaryButton title="Reintentar" onPress={() => void refreshProfile()} style={styles.retry} />
       </View>
     );
   }
 
   return (
     <View style={styles.centered}>
-      <ActivityIndicator color="#16766c" />
+      <ActivityIndicator color={KlippColors.tealDark} />
       <Text style={styles.message}>Abriendo tu espacio...</Text>
     </View>
   );
@@ -64,5 +63,5 @@ const styles = StyleSheet.create({
   },
   message: { color: KlippColors.muted, fontSize: 15, textAlign: 'center' },
   title: { color: KlippColors.navy, fontSize: 22, fontWeight: '700', textAlign: 'center' },
-  retry: { color: KlippColors.blueDark, fontSize: 16, fontWeight: '700', padding: 12 },
+  retry: { minWidth: 180, marginTop: 4 },
 });

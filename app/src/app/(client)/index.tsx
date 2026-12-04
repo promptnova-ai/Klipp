@@ -5,12 +5,9 @@ import type { ComponentProps } from 'react';
 import * as Location from 'expo-location';
 import {
   Animated,
-  Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -18,7 +15,7 @@ import {
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors } from '@/lib/brand';
 import { KlippMark } from '@/components/klipp-mark';
-import { MotionPressable, ScreenEntrance } from '@/components/ui-primitives';
+import { EmptyState, KlippBottomSheet, KlippChoiceCard, KlippChip, KlippSearchField, MotionPressable, PrimaryButton, ScreenEntrance, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { formatDop } from '@/lib/format';
 import type { PricingTier, ProCard, ServiceType } from '@/lib/types';
 import { supabase } from '../../../lib/supabase';
@@ -119,36 +116,40 @@ export default function ClientHomeScreen() {
   async function loadCatalog() {
     setLoading(true);
     setLoadError(null);
-    const [serviceResult, tierResult, categoryResult, equipmentResult] = await Promise.all([
-      supabase.from('service_types').select('id, code, name, description, active, category_id, service_categories(name)').eq('active', true).order('name'),
-      supabase.from('pricing_tiers').select('id, service_type_id, label, bedrooms, bathrooms, price_dop, est_minutes').order('price_dop'),
-      supabase.from('service_categories').select('id, name').eq('active', true).order('id'),
-      supabase.from('service_equipment_requirements').select('id, service_type_id, item_name, details, required, sort_order').eq('active', true).order('sort_order'),
-    ]);
-    const error = serviceResult.error ?? tierResult.error ?? categoryResult.error ?? equipmentResult.error;
-    if (error) {
-      setLoadError(error.message);
+    try {
+      const [serviceResult, tierResult, categoryResult, equipmentResult] = await Promise.all([
+        supabase.from('service_types').select('id, code, name, description, active, category_id, service_categories(name)').eq('active', true).order('name'),
+        supabase.from('pricing_tiers').select('id, service_type_id, label, bedrooms, bathrooms, price_dop, est_minutes').order('price_dop'),
+        supabase.from('service_categories').select('id, name').eq('active', true).order('id'),
+        supabase.from('service_equipment_requirements').select('id, service_type_id, item_name, details, required, sort_order').eq('active', true).order('sort_order'),
+      ]);
+      const error = serviceResult.error ?? tierResult.error ?? categoryResult.error ?? equipmentResult.error;
+      if (error) {
+        setLoadError(error.message);
+        return;
+      }
+      const tiers = (tierResult.data ?? []) as PricingTier[];
+      const equipment = (equipmentResult.data ?? []) as EquipmentRequirement[];
+      const serviceRows = (serviceResult.data ?? []) as (ServiceType & {
+        service_categories: { name: string } | { name: string }[] | null;
+      })[];
+      setServices(
+        serviceRows.map((service) => ({
+          ...service,
+          category_name: (Array.isArray(service.service_categories) ? service.service_categories[0]?.name : service.service_categories?.name) ?? null,
+          tiers: tiers.filter((tier) => tier.service_type_id === service.id),
+          offers: [],
+          equipmentRequirements: equipment.filter((item) => item.service_type_id === service.id),
+        })),
+      );
+      setServiceIds(serviceRows.map((service) => service.id));
+      setPros([]);
+      setCategoriesData((categoryResult.data ?? []) as CatalogCategory[]);
+    } catch (cause) {
+      setLoadError(cause instanceof Error ? cause.message : 'No pudimos cargar el catálogo de servicios. Comprueba tu conexión.');
+    } finally {
       setLoading(false);
-      return;
     }
-    const tiers = (tierResult.data ?? []) as PricingTier[];
-    const equipment = (equipmentResult.data ?? []) as EquipmentRequirement[];
-    const serviceRows = (serviceResult.data ?? []) as (ServiceType & {
-      service_categories: { name: string } | { name: string }[] | null;
-    })[];
-    setServices(
-      serviceRows.map((service) => ({
-        ...service,
-        category_name: (Array.isArray(service.service_categories) ? service.service_categories[0]?.name : service.service_categories?.name) ?? null,
-        tiers: tiers.filter((tier) => tier.service_type_id === service.id),
-        offers: [],
-        equipmentRequirements: equipment.filter((item) => item.service_type_id === service.id),
-      })),
-    );
-    setServiceIds(serviceRows.map((service) => service.id));
-    setPros([]);
-    setCategoriesData((categoryResult.data ?? []) as CatalogCategory[]);
-    setLoading(false);
   }
 
   useEffect(() => {
@@ -277,11 +278,11 @@ export default function ClientHomeScreen() {
           <KlippMark size={40} />
           <Text style={styles.brand}>Klipp</Text>
         </View>
-        <Pressable
+        <MotionPressable
           accessibilityRole="button"
-          accessibilityLabel="Ver mis direcciones"
+          accessibilityLabel={coordinate ? "Ver mis direcciones" : "Usar mi ubicación"}
           onPress={() => coordinate ? router.push('/(client)/addresses') : void requestLocation()}
-          style={({ pressed }) => [styles.locationButton, pressed && styles.pressed]}>
+          style={styles.locationButton}>
           <SymbolView name={{ ios: 'mappin.and.ellipse', android: 'location_on', web: 'place' }} tintColor={KlippColors.blueDark} size={17} />
           <View>
             <Text style={styles.locationLabel}>TU UBICACIÓN</Text>
@@ -289,7 +290,7 @@ export default function ClientHomeScreen() {
           </View>
           {locationError && <Text accessibilityRole="alert" style={styles.locationError}>{locationError}</Text>}
           <SymbolView name={{ ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' }} tintColor={KlippColors.muted} size={14} />
-        </Pressable>
+        </MotionPressable>
       </View>
 
       <View style={styles.greetingBlock}>
@@ -297,24 +298,17 @@ export default function ClientHomeScreen() {
         <Text style={styles.greetingSubtitle}>Servicios confiables, justo donde los necesitas.</Text>
       </View>
 
-      <View style={styles.searchBar}>
-        <SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} tintColor={KlippColors.muted} size={20} />
-        <TextInput
-          accessibilityLabel="Buscar servicios o profesionales"
-          autoCapitalize="none"
-          onChangeText={setSearch}
-          placeholder="Buscar servicios, modalidades o profesionales..."
-          placeholderTextColor={KlippColors.muted}
-          returnKeyType="search"
-          style={styles.searchInput}
-          value={search}
-        />
-        {!!search && (
-          <Pressable accessibilityRole="button" accessibilityLabel="Borrar búsqueda" onPress={() => setSearch('')} style={styles.clearSearch}>
-            <SymbolView name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }} tintColor={KlippColors.muted} size={18} />
-          </Pressable>
-        )}
-      </View>
+      <KlippSearchField
+        accessibilityLabel="Buscar servicios o profesionales"
+        accessibilityHint="Escribe el nombre de un servicio o profesional."
+        autoCapitalize="none"
+        onChangeText={setSearch}
+        onClear={() => setSearch('')}
+        placeholder="Buscar servicios, modalidades o profesionales..."
+        value={search}
+        containerStyle={styles.searchBar}
+        inputStyle={styles.searchInput}
+      />
 
       {!search && (
         <View style={styles.hero}>
@@ -348,46 +342,31 @@ export default function ClientHomeScreen() {
       </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categories}>
-        {categories.map((category) => {
-          const selected = selectedCategory === category;
-          return (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              key={category}
-              onPress={() => setSelectedCategory(category)}
-              style={({ pressed }) => [styles.categoryPill, selected && styles.categorySelected, pressed && styles.pressed]}>
-              <Text style={[styles.categoryText, selected && styles.categoryTextSelected]}>{category}</Text>
-            </Pressable>
-          );
-        })}
+        {categories.map((category) => (
+          <KlippChip
+            key={category}
+            label={category}
+            selected={selectedCategory === category}
+            accentColor={KlippColors.blueDark}
+            accentSoftColor={KlippColors.surfaceBlue}
+            onPress={() => setSelectedCategory(category)}
+          />
+        ))}
       </ScrollView>
 
       {loading ? (
         <View style={[styles.serviceList, wideLayout && styles.serviceListWide]}><ServiceSkeleton /><ServiceSkeleton /></View>
       ) : loadError ? (
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyTitle}>No pudimos cargar el catálogo</Text>
-          <Text style={styles.emptyText}>{loadError}</Text>
-          <Pressable accessibilityRole="button" onPress={() => void loadCatalog()} style={styles.clearButton}>
-            <Text style={styles.clearButtonText}>Intentar de nuevo</Text>
-          </Pressable>
-        </View>
+        <EmptyState title="No pudimos cargar el catálogo" description={loadError} action={<PrimaryButton title="Intentar de nuevo" variant="secondary" onPress={() => void loadCatalog()} />} />
       ) : visibleServices.length === 0 && visiblePros.length === 0 ? (
-        <View style={styles.emptyState}>
-          <View style={styles.emptyIcon}>
-            <SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} tintColor={KlippColors.blueDark} size={25} />
-          </View>
-          <Text style={styles.emptyTitle}>No encontramos resultados</Text>
-          <Text style={styles.emptyText}>
-            {selectedCategory !== 'Todos'
-              ? 'No encontramos servicios en esta categoría. Prueba otra búsqueda o limpia los filtros.'
-              : 'Prueba otra búsqueda para descubrir servicios y profesionales.'}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={clearFilters} style={styles.clearButton}>
-            <Text style={styles.clearButtonText}>Limpiar filtros</Text>
-          </Pressable>
-        </View>
+        <EmptyState
+          title="No encontramos resultados"
+          description={selectedCategory !== 'Todos'
+            ? 'No encontramos servicios en esta categoría. Prueba otra búsqueda o limpia los filtros.'
+            : 'Prueba otra búsqueda para descubrir servicios y profesionales.'}
+          icon={<View style={styles.emptyIcon}><SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} tintColor={KlippColors.blueDark} size={25} /></View>}
+          action={<PrimaryButton title="Limpiar filtros" variant="secondary" onPress={clearFilters} />}
+        />
       ) : (
         <View style={[styles.serviceList, wideLayout && styles.serviceListWide]}>
           {visibleServices.map((service) => {
@@ -425,13 +404,14 @@ export default function ClientHomeScreen() {
             <View style={styles.proResults}>
               <Text style={styles.proResultsTitle}>Profesionales</Text>
               {visiblePros.map((pro) => (
-                <View key={pro.pro_id} style={styles.proResult}>
+                <SurfaceCard key={pro.pro_id} variant="outlined" style={styles.proResult}>
                   <View style={styles.proAvatar}><Text style={styles.proAvatarText}>{pro.full_name?.[0] ?? 'K'}</Text></View>
                   <View style={styles.proResultCopy}>
                     <Text style={styles.proResultName}>{pro.full_name ?? 'Profesional Klipp'}</Text>
+                    <StatusPill label="PROFESIONAL KLIPP" tone="pro" />
                     <Text numberOfLines={2} style={styles.proResultBio}>{pro.bio || 'Profesional verificado de Klipp'}</Text>
                   </View>
-                </View>
+                </SurfaceCard>
               ))}
             </View>
           )}
@@ -448,16 +428,11 @@ export default function ClientHomeScreen() {
         </View>
       </View>
 
-      <Modal
-        animationType="slide"
-        onRequestClose={() => setSelectedService(null)}
-        transparent
-        visible={!!selectedService}>
-        <View style={styles.modalRoot}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cerrar detalles" onPress={() => setSelectedService(null)} style={styles.modalBackdrop} />
+      <KlippBottomSheet
+        visible={!!selectedService}
+        onClose={() => setSelectedService(null)}
+        accessibilityLabel="Detalle del servicio">
           {selectedService && (
-            <View style={styles.detailSheet}>
-              <View style={styles.sheetHandle} />
               <ScrollView contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
                 <View style={styles.detailIllustration}>
                   <View style={styles.detailIllustrationIcon}>
@@ -495,50 +470,38 @@ export default function ClientHomeScreen() {
                 </View>
                 {selectedService.offers.length > 0 && <Text style={styles.tierHeading}>Profesionales y precios</Text>}
                 {selectedService.offers.map((offer) => (
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: offer.id === selectedOfferId }}
+                  <KlippChoiceCard
                     key={offer.id}
+                    title={offer.pro?.full_name ?? 'Profesional Klipp'}
+                    subtitle={`${offer.est_minutes} min · precio base · ${formatDop(offer.base_price_dop)}`}
+                    selected={offer.id === selectedOfferId}
                     onPress={() => { setSelectedOfferId(offer.id); setSelectedDetailTierId(null); }}
-                    style={({ pressed }) => [styles.tierCard, offer.id === selectedOfferId && styles.tierCardSelected, pressed && styles.pressed]}>
-                    <View style={styles.tierCopy}>
-                      <Text style={styles.tierTitle}>{offer.pro?.full_name ?? 'Profesional Klipp'}</Text>
-                      <Text style={styles.tierMeta}>{offer.est_minutes} min · precio base</Text>
-                    </View>
-                    <Text style={styles.tierPrice}>{formatDop(offer.base_price_dop)}</Text>
-                  </Pressable>
+                    style={styles.tierChoice}
+                  />
                 ))}
                 {selectedService.tiers.length > 0 && <Text style={styles.tierHeading}>Elige la modalidad del servicio</Text>}
                 {selectedService.tiers.map((tier) => (
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: tier.id === selectedDetailTierId }}
+                  <KlippChoiceCard
                     key={tier.id}
+                    title={tier.label}
+                    subtitle={`${tier.est_minutes} min aprox. · ${tier.price_dop > 0 ? formatDop(tier.price_dop) : 'Precio del profesional'}`}
+                    selected={!selectedDetailOffer && tier.id === selectedDetailTierId}
                     onPress={() => { setSelectedDetailTierId(tier.id); setSelectedOfferId(null); }}
-                    style={({ pressed }) => [styles.tierCard, !selectedDetailOffer && tier.id === selectedDetailTierId && styles.tierCardSelected, pressed && styles.pressed]}>
-                    <View style={styles.tierCopy}>
-                      <Text style={styles.tierTitle}>{tier.label}</Text>
-                      <Text style={styles.tierMeta}>{tier.est_minutes} min aprox.</Text>
-                    </View>
-                    <Text style={styles.tierPrice}>{tier.price_dop > 0 ? formatDop(tier.price_dop) : 'Precio del profesional'}</Text>
-                  </Pressable>
+                    style={styles.tierChoice}
+                  />
                 ))}
-                <Pressable
-                  accessibilityRole="button"
+                <PrimaryButton
+                  title="Reservar cita →"
                   disabled={!selectedDetailOffer && !selectedDetailTier}
                   onPress={() => {
                     if (selectedDetailOffer) openBooking(selectedService, undefined, selectedDetailOffer);
                     else if (selectedDetailTier) openBooking(selectedService, selectedDetailTier);
                   }}
-                  style={({ pressed }) => [styles.bookButton, pressed && styles.buttonPressed, !selectedDetailOffer && !selectedDetailTier && styles.disabled]}>
-                  <Text style={styles.bookButtonText}>Reservar cita</Text>
-                  <SymbolView name={{ ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' }} tintColor={KlippColors.white} size={17} />
-                </Pressable>
+                  style={{ width: '100%' }}
+                />
               </ScrollView>
-            </View>
           )}
-        </View>
-      </Modal>
+      </KlippBottomSheet>
     </ScrollView>
     </ScreenEntrance>
   );
@@ -645,6 +608,7 @@ const styles = StyleSheet.create({
   benefitText: { color: KlippColors.slate, fontSize: 13, fontWeight: '500' },
   tierHeading: { color: KlippColors.navy, fontSize: 16, fontWeight: '700', marginTop: 4 },
   tierCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white },
+  tierChoice: { width: '100%' },
   tierCardSelected: { borderColor: KlippColors.surfaceBlue, backgroundColor: KlippColors.surfaceBlue },
   tierCopy: { gap: 4 },
   tierTitle: { color: KlippColors.navy, fontSize: 14, fontWeight: '700' },

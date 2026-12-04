@@ -1,0 +1,67 @@
+name: RootNative install and validate
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/klipp-visual-only-rootnative
+    paths:
+      - "app/package.json"
+      - ".github/workflows/rootnative-verify.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rootnative-verify-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  install-and-validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Generate the npm lockfile from package.json
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Commit the reproducible lockfile
+        working-directory: .
+        run: |
+          if git diff --quiet -- app/package-lock.json; then
+            echo "package-lock.json is already synchronized."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/package-lock.json
+            git commit -m "chore(app): lock RootNative UI dependencies"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Install exactly from the lockfile
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint RootNative integration and shared UI
+        run: npx eslint src/app/_layout.tsx src/components/ui-primitives.tsx src/lib/rootnative-theme.ts src/lib/brand.ts
+
+      - name: Run TypeScript
+        run: npx tsc --noEmit
+
+      - name: Export web app
+        run: npx expo export --platform web
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder

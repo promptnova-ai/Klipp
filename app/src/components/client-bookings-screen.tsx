@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SymbolView } from 'expo-symbols';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { KlippColors } from '@/lib/brand';
+import { EmptyState, KlippBottomSheet, KlippChip, KlippTextField, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
 import type { Booking, BookingStatus, ProCard, Review } from '@/lib/types';
@@ -55,12 +56,15 @@ export function ClientBookingsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [sendingMessageId, setSendingMessageId] = useState<string | null>(null);
+  const sendingMessageLock = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const loadBookings = useCallback(async () => {
-    if (!userId) return;
+    if (!userId) { setBookings([]); setLoading(false); return; }
     setError(null);
+    try {
     const { data, error: queryError } = await supabase
       .from('bookings')
       .select('id, client_id, pro_id, service_type_id, pricing_tier_id, pro_service_id, address_id, client_lat, client_lng, address_text, landmark_notes, assignment_mode, status, scheduled_start, est_minutes, price_dop, commission_pct, commission_dop, pro_payout_dop, notes, created_at, accepted_at, en_route_at, arrived_at, started_at, completed_at, confirmed_at, cancelled_at, cancelled_by, cancel_reason, service_types(name), pricing_tiers(label), addresses(label, street, references_text)')
@@ -108,7 +112,11 @@ export function ClientBookingsScreen() {
     setQueueInfo(Object.fromEntries(queueResults.flatMap((result) =>
       'info' in result && result.info ? [[result.bookingId, result.info]] : [],
     )));
-    setLoading(false);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar tus reservas. Comprueba tu conexión e inténtalo de nuevo.');
+    } finally {
+      setLoading(false);
+    }
   }, [userId]);
 
   useFocusEffect(useCallback(() => { void loadBookings(); }, [loadBookings]));
@@ -131,6 +139,8 @@ export function ClientBookingsScreen() {
           if (!active) return;
           if (messagesError) setError(messagesError.message);
           else setMessages((current) => ({ ...current, [requestedBookingId]: (data ?? []) as BookingMessage[] }));
+        }, (cause: unknown) => {
+          if (active) setError(cause instanceof Error ? cause.message : 'No pudimos cargar el chat de esta reserva.');
         });
     });
     return () => { active = false; };
@@ -190,6 +200,8 @@ export function ClientBookingsScreen() {
           else if (typeof data?.latitude === 'number' && typeof data.longitude === 'number') {
             setTracking((current) => ({ ...current, [booking.id]: { latitude: data.latitude, longitude: data.longitude } }));
           }
+        }, (cause: unknown) => {
+          setError(cause instanceof Error ? cause.message : 'No pudimos actualizar la ubicación del profesional.');
         });
       return channel;
     });
@@ -225,40 +237,54 @@ export function ClientBookingsScreen() {
 
   async function refresh() {
     setRefreshing(true);
-    await loadBookings();
-    setRefreshing(false);
+    try {
+      await loadBookings();
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   async function confirmService(bookingId: string) {
+    if (busyId) return;
     setBusyId(bookingId);
     setError(null);
-    const { error: rpcError } = await supabase.rpc('advance_booking', { p_booking_id: bookingId, p_new_status: 'confirmed' });
-    if (rpcError) setError(rpcError.message);
-    else {
-      setNotice('Servicio confirmado.');
-      await loadBookings();
+    try {
+      const { error: rpcError } = await supabase.rpc('advance_booking', { p_booking_id: bookingId, p_new_status: 'confirmed' });
+      if (rpcError) setError(rpcError.message);
+      else {
+        setNotice('Servicio confirmado.');
+        await loadBookings();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos confirmar el servicio. Actualiza la reserva antes de volver a intentarlo.');
+    } finally {
+      setBusyId(null);
     }
-    setBusyId(null);
   }
 
   async function submitReview(booking: ClientBooking) {
-    if (!session?.user.id || !booking.pro_id) return;
+    if (!session?.user.id || !booking.pro_id || busyId) return;
     const rating = ratings[booking.id] ?? 5;
     setBusyId(booking.id);
     setError(null);
-    const { error: reviewError } = await supabase.from('reviews').insert({
-      booking_id: booking.id,
-      client_id: session.user.id,
-      pro_id: booking.pro_id,
-      rating,
-      comment: comments[booking.id]?.trim() || null,
-    });
-    if (reviewError) setError(reviewError.message);
-    else {
-      setNotice('Gracias por compartir tu reseña.');
-      await loadBookings();
+    try {
+      const { error: reviewError } = await supabase.from('reviews').insert({
+        booking_id: booking.id,
+        client_id: session.user.id,
+        pro_id: booking.pro_id,
+        rating,
+        comment: comments[booking.id]?.trim() || null,
+      });
+      if (reviewError) setError(reviewError.message);
+      else {
+        setNotice('Gracias por compartir tu reseña.');
+        await loadBookings();
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos enviar tu reseña. Actualiza la reserva antes de volver a intentarlo.');
+    } finally {
+      setBusyId(null);
     }
-    setBusyId(null);
   }
 
   async function toggleChat(bookingId: string) {
@@ -267,33 +293,48 @@ export function ClientBookingsScreen() {
       return;
     }
     setOpenChatId(bookingId);
-    const { data, error: messagesError } = await supabase
-      .from('messages')
-      .select('id, booking_id, sender_id, body, created_at')
-      .eq('booking_id', bookingId)
-      .order('created_at', { ascending: true })
-      .limit(20);
-    if (messagesError) setError(messagesError.message);
-    else setMessages((current) => ({ ...current, [bookingId]: (data ?? []) as BookingMessage[] }));
+    setError(null);
+    try {
+      const { data, error: messagesError } = await supabase
+        .from('messages')
+        .select('id, booking_id, sender_id, body, created_at')
+        .eq('booking_id', bookingId)
+        .order('created_at', { ascending: true })
+        .limit(20);
+      if (messagesError) setError(messagesError.message);
+      else setMessages((current) => ({ ...current, [bookingId]: (data ?? []) as BookingMessage[] }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos cargar la conversación.');
+    }
   }
 
   async function sendMessage(bookingId: string) {
-    if (!session?.user.id) return;
+    if (!session?.user.id || sendingMessageLock.current.has(bookingId)) return;
     const body = messageDrafts[bookingId]?.trim();
     if (!body) return;
-    const { data, error: sendError } = await supabase
-      .from('messages')
-      .insert({ booking_id: bookingId, sender_id: session.user.id, body })
-      .select('id, booking_id, sender_id, body, created_at')
-      .single();
-    if (sendError) setError(sendError.message);
-    else {
-      setMessageDrafts((current) => ({ ...current, [bookingId]: '' }));
-      setMessages((current) => {
-        const currentMessages = current[bookingId] ?? [];
-        if (currentMessages.some((item) => item.id === data.id)) return current;
-        return { ...current, [bookingId]: [...currentMessages, data as BookingMessage].slice(-20) };
-      });
+    sendingMessageLock.current.add(bookingId);
+    setSendingMessageId(bookingId);
+    setError(null);
+    try {
+      const { data, error: sendError } = await supabase
+        .from('messages')
+        .insert({ booking_id: bookingId, sender_id: session.user.id, body })
+        .select('id, booking_id, sender_id, body, created_at')
+        .single();
+      if (sendError) setError(sendError.message);
+      else if (data) {
+        setMessageDrafts((current) => ({ ...current, [bookingId]: '' }));
+        setMessages((current) => {
+          const currentMessages = current[bookingId] ?? [];
+          if (currentMessages.some((item) => item.id === data.id)) return current;
+          return { ...current, [bookingId]: [...currentMessages, data as BookingMessage].slice(-20) };
+        });
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos enviar el mensaje. Comprueba la conversación antes de repetirlo.');
+    } finally {
+      sendingMessageLock.current.delete(bookingId);
+      setSendingMessageId((current) => current === bookingId ? null : current);
     }
   }
 
@@ -304,7 +345,7 @@ export function ClientBookingsScreen() {
       <BrandScreenHeader eyebrow="SERVICIOS" title="Mis reservas" subtitle="Consulta el estado de tus servicios." />
       {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-      {!error && bookings.length === 0 && <View style={styles.empty}><Text style={styles.cardTitle}>Todavía no tienes reservas</Text><Text style={styles.body}>Cuando solicites un servicio, podrás seguirlo aquí.</Text></View>}
+      {!error && bookings.length === 0 && <EmptyState title="Todavía no tienes reservas" description="Cuando solicites un servicio, podrás seguirlo aquí." />}
       {bookings.map((booking) => {
         const pro = booking.pro_id ? pros[booking.pro_id] : undefined;
         const review = reviews[booking.id];
@@ -320,23 +361,8 @@ export function ClientBookingsScreen() {
           : null;
         const startedAt = booking.started_at ? new Date(booking.started_at).getTime() : null;
         const elapsedMinutes = startedAt ? Math.max(0, Math.floor((currentTime - startedAt) / 60_000)) : 0;
-        const statusPillTone = ['completed', 'confirmed'].includes(booking.status)
-          ? styles.statusPillSuccess
-          : ['cancelled', 'disputed', 'expired'].includes(booking.status)
-            ? styles.statusPillNeutral
-            : styles.statusPillActive;
-        const statusTextTone = ['completed', 'confirmed'].includes(booking.status)
-          ? styles.statusTextSuccess
-          : ['cancelled', 'disputed', 'expired'].includes(booking.status)
-            ? styles.statusTextNeutral
-            : styles.statusTextActive;
-        const statusDotTone = ['completed', 'confirmed'].includes(booking.status)
-          ? styles.statusDotSuccess
-          : ['cancelled', 'disputed', 'expired'].includes(booking.status)
-            ? styles.statusDotNeutral
-            : styles.statusDotActive;
         return (
-          <View key={booking.id} style={styles.card}>
+          <SurfaceCard key={booking.id} style={styles.card}>
             <View style={styles.cardHeader}>
               <View style={styles.serviceHeading}>
                 <View style={styles.serviceIcon}>
@@ -347,10 +373,10 @@ export function ClientBookingsScreen() {
                   <Text style={styles.tier}>{booking.pricing_tiers?.label ?? `${booking.est_minutes} min`}</Text>
                 </View>
               </View>
-              <View style={[styles.statusPill, statusPillTone]}>
-                <View style={[styles.statusDot, statusDotTone]} />
-                <Text style={[styles.status, statusTextTone]}>{statusLabel}</Text>
-              </View>
+              <StatusPill
+                label={statusLabel}
+                tone={['completed', 'confirmed'].includes(booking.status) ? 'success' : ['cancelled', 'disputed', 'expired'].includes(booking.status) ? 'neutral' : searching ? 'warning' : 'info'}
+              />
             </View>
             <View style={styles.cardDivider} />
             <View style={styles.detailRow}>
@@ -384,36 +410,12 @@ export function ClientBookingsScreen() {
                     <Text style={styles.tier}>★ {Number(pro.rating_avg).toFixed(1)} · {pro.transport_type || 'En camino'}</Text>
                   </View>
                 </View>}
-                <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/tracking', params: { bookingId: booking.id } })} style={({ pressed }) => [styles.followButton, pressed && styles.buttonPressed]}>
-                  <Text style={styles.followButtonText}>Ver seguimiento en vivo</Text>
-                </Pressable>
+                <PrimaryButton title="Ver seguimiento en vivo" onPress={() => router.push({ pathname: '/(client)/tracking', params: { bookingId: booking.id } })} />
                 <View style={styles.contactActions}>
-                  <Pressable accessibilityRole="button" onPress={() => void toggleChat(booking.id)} style={({ pressed }) => [styles.contactButton, styles.messageButton, pressed && styles.buttonPressed]}>
-                    <Text style={styles.contactButtonText}>{openChatId === booking.id ? 'Cerrar chat' : 'Abrir chat en Klipp'}</Text>
-                  </Pressable>
+                  <PrimaryButton title={openChatId === booking.id ? 'Cerrar chat' : 'Abrir chat en Klipp'} variant="secondary" onPress={() => void toggleChat(booking.id)} />
                 </View>
                 <Text style={styles.body}>Toda la comunicación se realiza dentro de Klipp. No necesitas compartir tu número de teléfono.</Text>
-                {openChatId === booking.id && (
-                  <View style={styles.chatPanel}>
-                    {(messages[booking.id] ?? []).map((message) => (
-                      <View key={message.id} style={[styles.chatMessage, message.sender_id === session?.user.id && styles.chatMessageOwn]}>
-                        <Text style={styles.chatMessageText}>{message.body}</Text>
-                      </View>
-                    ))}
-                    <TextInput
-                      accessibilityLabel="Escribe un mensaje al profesional"
-                      maxLength={2000}
-                      onChangeText={(value) => setMessageDrafts((current) => ({ ...current, [booking.id]: value }))}
-                      placeholder="Escribe un mensaje..."
-                      placeholderTextColor={KlippColors.muted}
-                      style={styles.messageInput}
-                      value={messageDrafts[booking.id] ?? ''}
-                    />
-                    <Pressable accessibilityRole="button" onPress={() => void sendMessage(booking.id)} style={({ pressed }) => [styles.sendMessageButton, pressed && styles.buttonPressed]}>
-                      <Text style={styles.sendMessageText}>Enviar mensaje</Text>
-                    </Pressable>
-                  </View>
-                )}
+
               </View>
             )}
             {booking.status === 'in_progress' && (
@@ -442,21 +444,93 @@ export function ClientBookingsScreen() {
                     : 'El pago con tarjeta aún no está habilitado. No realices transferencias ni pagos fuera de Klipp.';
               return <View style={styles.payment}><Text style={styles.paymentTitle}>{paymentTitle}</Text><Text style={styles.body}>{paymentMessage}</Text></View>;
             })()}
-            {booking.status === 'completed' && <Pressable accessibilityRole="button" disabled={busyId === booking.id} onPress={() => void confirmService(booking.id)} style={[styles.button, busyId === booking.id && styles.disabled]}><Text style={styles.buttonText}>{busyId === booking.id ? 'Confirmando...' : 'Confirmar servicio'}</Text></Pressable>}
+            {booking.status === 'completed' && <PrimaryButton title={busyId === booking.id ? 'Confirmando…' : 'Confirmar servicio'} loading={busyId === booking.id} disabled={busyId === booking.id} onPress={() => void confirmService(booking.id)} />}
             {canReview && (
               <View style={styles.reviewForm}>
                 <Text style={styles.reviewTitle}>¿Cómo fue el servicio?</Text>
                 <View style={styles.ratingRow}>
-                  {[1, 2, 3, 4, 5].map((rating) => <Pressable accessibilityRole="radio" accessibilityState={{ selected: (ratings[booking.id] ?? 5) === rating }} key={rating} onPress={() => setRatings((current) => ({ ...current, [booking.id]: rating }))} style={styles.star}><Text style={styles.starText}>{(ratings[booking.id] ?? 5) >= rating ? '★' : '☆'}</Text></Pressable>)}
+                  {[1, 2, 3, 4, 5].map((rating) => (
+                    <KlippChip
+                      key={rating}
+                      label={`${rating} ★`}
+                      selected={(ratings[booking.id] ?? 5) === rating}
+                      accentColor={KlippColors.blueDark}
+                      accentSoftColor={KlippColors.surfaceBlue}
+                      onPress={() => setRatings((current) => ({ ...current, [booking.id]: rating }))}
+                    />
+                  ))}
                 </View>
-                <TextInput multiline onChangeText={(value) => setComments((current) => ({ ...current, [booking.id]: value }))} placeholder="Comentario (opcional)" placeholderTextColor={KlippColors.hint} style={styles.commentInput} value={comments[booking.id] ?? ''} />
-                <Pressable accessibilityRole="button" disabled={busyId === booking.id} onPress={() => void submitReview(booking)} style={styles.reviewButton}><Text style={styles.buttonText}>Enviar reseña</Text></Pressable>
+                <KlippTextField label="Comentario (opcional)" multiline onChangeText={(value) => setComments((current) => ({ ...current, [booking.id]: value }))} placeholder="Cuéntanos cómo fue tu experiencia" value={comments[booking.id] ?? ''} inputStyle={{ minHeight: 82, textAlignVertical: 'top' }} />
+                <PrimaryButton title="Enviar reseña" disabled={busyId === booking.id} loading={busyId === booking.id} onPress={() => void submitReview(booking)} />
               </View>
             )}
             {review && <Text style={styles.reviewDone}>Tu reseña: {'★'.repeat(review.rating)} {review.comment ?? ''}</Text>}
-          </View>
+          </SurfaceCard>
         );
       })}
+      <KlippBottomSheet
+        visible={openChatId !== null}
+        onClose={() => setOpenChatId(null)}
+        maxHeight={640}
+        accessibilityLabel="Chat con tu profesional">
+        <View style={{ gap: 12 }}>
+          <Text style={{ color: KlippColors.navy, fontSize: 20, fontWeight: '900' }}>
+            {openChatId ? `Chat con ${pros[openChatId]?.full_name ?? 'tu profesional'}` : 'Chat de Klipp'}
+          </Text>
+          <Text style={{ color: KlippColors.muted, fontSize: 12, lineHeight: 18 }}>
+            La conversación queda vinculada a esta reserva. No necesitas compartir tu teléfono.
+          </Text>
+          <ScrollView
+            style={{ maxHeight: 270 }}
+            contentContainerStyle={{ gap: 9, paddingVertical: 4 }}
+            keyboardShouldPersistTaps="handled">
+            {openChatId && (messages[openChatId] ?? []).length === 0 && (
+              <Text style={{ color: KlippColors.muted, fontSize: 13, lineHeight: 19 }}>
+                Todavía no hay mensajes. Puedes iniciar la conversación aquí.
+              </Text>
+            )}
+            {openChatId && (messages[openChatId] ?? []).map((message) => (
+              <View
+                key={message.id}
+                style={{
+                  alignSelf: message.sender_id === session?.user.id ? 'flex-end' : 'flex-start',
+                  maxWidth: '88%',
+                  paddingHorizontal: 13,
+                  paddingVertical: 10,
+                  borderRadius: 16,
+                  borderBottomRightRadius: message.sender_id === session?.user.id ? 5 : 16,
+                  borderBottomLeftRadius: message.sender_id === session?.user.id ? 16 : 5,
+                  backgroundColor: message.sender_id === session?.user.id ? KlippColors.surfaceBlue : KlippColors.surfaceMuted,
+                }}>
+                <Text style={{ color: KlippColors.navy, fontSize: 13, lineHeight: 19 }}>{message.body}</Text>
+                <Text style={{ color: KlippColors.muted, fontSize: 10, marginTop: 4 }}>
+                  {new Date(message.created_at).toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' })}
+                </Text>
+              </View>
+            ))}
+          </ScrollView>
+          {openChatId && (
+            <KlippTextField
+              label="Tu mensaje"
+              accessibilityLabel="Escribe un mensaje al profesional"
+              maxLength={2000}
+              multiline
+              placeholder="Escribe un mensaje..."
+              value={messageDrafts[openChatId] ?? ''}
+              onChangeText={(value) => setMessageDrafts((current) => ({ ...current, [openChatId]: value }))}
+              inputStyle={{ minHeight: 76, textAlignVertical: 'top' }}
+            />
+          )}
+          {openChatId && (
+            <PrimaryButton
+              title={sendingMessageId === openChatId ? 'Enviando…' : 'Enviar mensaje'}
+              loading={sendingMessageId === openChatId}
+              disabled={!messageDrafts[openChatId]?.trim() || sendingMessageId === openChatId}
+              onPress={() => void sendMessage(openChatId)}
+            />
+          )}
+        </View>
+      </KlippBottomSheet>
     </ScrollView>
   );
 }

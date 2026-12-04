@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 
@@ -12,8 +13,21 @@ export default function ProLayout() {
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: RoleThemes.pro.accentStrong,
-          tabBarInactiveTintColor: '#7B8798',
-          tabBarStyle: { height: 84, paddingTop: 9, paddingBottom: 12, backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: KlippColors.border, elevation: 0, shadowColor: KlippColors.navy, shadowOpacity: 0.055, shadowOffset: { width: 0, height: -5 }, shadowRadius: 18 },
+          tabBarInactiveTintColor: KlippColors.muted,
+          tabBarHideOnKeyboard: true,
+          tabBarStyle: {
+            height: Platform.OS === 'ios' ? 88 : 76,
+            paddingTop: 8,
+            paddingBottom: Platform.OS === 'ios' ? 20 : 10,
+            backgroundColor: KlippColors.white,
+            borderTopWidth: 1,
+            borderTopColor: KlippColors.border,
+            elevation: 0,
+            shadowColor: KlippColors.navy,
+            shadowOpacity: 0.055,
+            shadowOffset: { width: 0, height: -5 },
+            shadowRadius: 18,
+          },
           sceneStyle: { backgroundColor: RoleThemes.pro.canvas },
           animation: 'fade',
           tabBarLabelStyle: { fontSize: 10, fontWeight: '700', letterSpacing: 0.1 },
