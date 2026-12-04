@@ -18,8 +18,15 @@ export default function HomeScreen() {
       return;
     }
     if (profileError || !profile) return;
-    if (profile.role === 'client') router.replace('/(client)');
-    else if (profile.role === 'pro') router.replace('/(pro)');
+    if (profile.role === 'client') {
+      const isGoogleAccount = session.user.app_metadata?.provider === 'google';
+      const needsContactDetails = !profile.full_name?.trim() || !profile.phone?.trim();
+      if (isGoogleAccount && needsContactDetails) {
+        router.replace('/(auth)/complete-profile');
+      } else {
+        router.replace('/(client)');
+      }
+    } else if (profile.role === 'pro') router.replace('/(pro)');
     else router.replace('/admin');
   }, [loading, session, profile, profileError, router]);
 
