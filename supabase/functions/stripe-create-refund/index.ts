@@ -68,7 +68,26 @@ Deno.serve(async (req) => {
     return json({ error: requestError?.message ?? "Could not reserve refund" }, 409);
   }
 
-  const request = requests[0] as { refund_request_id: string; payment_intent_id: string; amount_minor: number; currency: string };
+  const request = requests[0] as {
+    refund_request_id: string;
+    payment_intent_id: string;
+    amount_minor: number;
+    currency: string;
+    request_status: string;
+    stripe_refund_id: string | null;
+  };
+
+  if (request.request_status === "succeeded" || request.request_status === "submitted") {
+    return json({
+      refundRequestId: request.refund_request_id,
+      refundId: request.stripe_refund_id,
+      status: request.request_status,
+      amountMinor: request.amount_minor,
+      currency: request.currency,
+      reused: true,
+    });
+  }
+
   const form = new URLSearchParams();
   form.set("payment_intent", request.payment_intent_id);
   form.set("amount", String(request.amount_minor));
