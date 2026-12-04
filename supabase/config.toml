@@ -419,3 +419,8 @@ enabled = true
 # Scheduled notification dispatcher validates its own cron secret header.
 [functions.dispatch-notifications]
 verify_jwt = false
+
+# Stripe sends signed webhooks without a Supabase JWT; signature verification
+# is enforced inside the function using STRIPE_WEBHOOK_SECRET.
+[functions.stripe-webhook]
+verify_jwt = false
