@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
   previewTimelineDetail: { color: KlippColors.darkMuted, fontSize: 9, lineHeight: 13, marginBottom: 7 },
   previewFooter: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, paddingTop: 11, borderTopWidth: 1, borderTopColor: KlippColors.border },
   previewFooterText: { color: KlippColors.darkMuted, fontSize: 9, fontWeight: '700' },
-  formCard: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: 15, padding: 30, borderWidth: 1, borderColor: '#E8E5DE', borderRadius: 28, backgroundColor: KlippColors.white, shadowColor: KlippColors.ink, shadowOpacity: 0.09, shadowOffset: { width: 0, height: 16 }, shadowRadius: 30, elevation: 5 },
+  formCard: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: 15, padding: 30, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 28, backgroundColor: KlippColors.white, shadowColor: KlippColors.ink, shadowOpacity: 0.09, shadowOffset: { width: 0, height: 16 }, shadowRadius: 30, elevation: 5 },
   formCardWide: { width: 430, alignSelf: 'auto', padding: 28 },
   eyebrow: { color: KlippColors.blueDark, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   title: { color: KlippColors.navy, fontSize: 30, lineHeight: 36, fontWeight: '900', letterSpacing: -0.6 },
