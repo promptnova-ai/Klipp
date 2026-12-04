@@ -107,6 +107,29 @@ Deno.serve(async (req) => {
         p_session_id: session.id,
       });
       if (error) throw error;
+    } else if (
+      event.type === "refund.created" ||
+      event.type === "refund.updated" ||
+      event.type === "refund.failed"
+    ) {
+      const refund = event.data.object;
+      const refundRequestId = refund.metadata?.klipp_refund_request_id;
+      // Ignore refunds not initiated by Klipp.
+      if (refundRequestId) {
+        if (!refund.id || !Number.isSafeInteger(refund.amount) || !refund.currency) {
+          return json({ error: "Stripe refund is missing required fields" }, 400);
+        }
+        const { error } = await admin.rpc("stripe_apply_refund_event", {
+          p_event_id: event.id,
+          p_event_type: event.type,
+          p_refund_request_id: refundRequestId,
+          p_stripe_refund_id: refund.id,
+          p_status: event.type === "refund.failed" ? "failed" : String(refund.status ?? "pending"),
+          p_amount_minor: refund.amount,
+          p_currency: String(refund.currency).toUpperCase(),
+        });
+        if (error) throw error;
+      }
     }
 
     return json({ received: true });
