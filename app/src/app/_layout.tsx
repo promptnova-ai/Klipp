@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
-import { ThemeProvider } from '@rootnative/core';
+import { ThemeProvider } from '@rootnative/core';\nimport { PortalHost } from '@rootnative/components';
 
 import { AuthProvider } from '@/components/auth-provider';
 import { NotificationResponseHandler } from '@/components/notification-response-handler';
@@ -29,17 +29,19 @@ function NativeNotificationBootstrap() {
 export default function RootLayout() {
   return (
     <ThemeProvider theme={klippRootNativeTheme}>
-      <AuthProvider>
-        <NativeNotificationBootstrap />
-        <NotificationResponseHandler />
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="admin" />
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="(client)" />
-          <Stack.Screen name="(pro)" />
-        </Stack>
-      </AuthProvider>
+      <PortalHost>
+        <AuthProvider>
+          <NativeNotificationBootstrap />
+          <NotificationResponseHandler />
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="admin" />
+            <Stack.Screen name="(auth)" />
+            <Stack.Screen name="(client)" />
+            <Stack.Screen name="(pro)" />
+          </Stack>
+        </AuthProvider>
+      </PortalHost>
     </ThemeProvider>
   );
 }

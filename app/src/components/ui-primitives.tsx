@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { SymbolView } from 'expo-symbols';
-import { Button as RootNativeButton, Card as RootNativeCard } from '@rootnative/components';
+import {\n  BottomSheet as RootNativeBottomSheet,\n  Button as RootNativeButton,\n  Card as RootNativeCard,\n  Checkbox as RootNativeCheckbox,\n  Chip as RootNativeChip,\n  Dialog as RootNativeDialog,\n  Radio as RootNativeRadio,\n  Switch as RootNativeSwitch,\n} from '@rootnative/components';
 import {
   AccessibilityInfo, Animated, Easing, Modal, Platform,
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
@@ -280,15 +280,20 @@ export function KlippChip({
   label, selected = false, onPress, disabled = false, accessibilityRole = 'button', accentColor, accentSoftColor,
 }: KlippChipProps) {
   return (
-    <MotionPressable
+    <RootNativeChip
+      variant="filter"
+      selected={selected}
+      onSelectedChange={(nextSelected) => {
+        if (nextSelected !== selected) onPress();
+      }}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      onPress={onPress}
       disabled={disabled}
-      style={[styles.chip, selected && styles.chipSelected, selected && accentColor ? { borderColor: accentColor } : null, selected && accentSoftColor ? { backgroundColor: accentSoftColor } : null, disabled && styles.buttonDisabled]}>
-      <Text style={[styles.chipText, selected && styles.chipTextSelected, selected && accentColor ? { color: accentColor } : null]}>{label}</Text>
-    </MotionPressable>
+      containerColor={selected ? accentSoftColor ?? KlippColors.surfaceBlue : KlippColors.surface}
+      contentColor={selected ? accentColor ?? KlippColors.blueDark : KlippColors.slate}
+      style={[styles.chip, disabled && styles.buttonDisabled]}>
+      {label}
+    </RootNativeChip>
   );
 }
 
@@ -321,9 +326,9 @@ export function KlippChoiceCard({
         <Text style={[styles.choiceCardTitle, selected && styles.choiceCardTitleSelected, selected && accentColor ? { color: accentColor } : null]}>{title}</Text>
         {subtitle ? <Text style={styles.choiceCardSubtitle}>{subtitle}</Text> : null}
       </View>
-      <View style={[mode === 'checkbox' ? styles.choiceCheckbox : styles.choiceRadio, selected && styles.choiceIndicatorSelected, selected && accentColor ? { borderColor: accentColor, backgroundColor: accentColor } : null]}>
-        {selected ? <Text style={styles.choiceIndicatorMark}>{mode === 'checkbox' ? '✓' : ''}</Text> : null}
-      </View>
+      {mode === 'checkbox'
+        ? <RootNativeCheckbox value={selected} containerColor={accentColor ?? KlippColors.blueDark} contentColor={KlippColors.navyDeep} />
+        : <RootNativeRadio value={selected} containerColor={accentColor ?? KlippColors.blueDark} contentColor={accentColor ?? KlippColors.blueDark} />}
     </MotionPressable>
   );
 }
@@ -347,13 +352,13 @@ export function KlippSwitchRow({
         <Text style={styles.switchTitle}>{title}</Text>
         {description ? <Text style={styles.switchDescription}>{description}</Text> : null}
       </View>
-      <Switch
+      <RootNativeSwitch
         accessibilityLabel={title}
-        accessibilityState={{ disabled, checked: value }}
         disabled={disabled}
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ true: accentColor, false: KlippColors.border }}
+        containerColor={accentColor}
+        contentColor={KlippColors.navyDeep}
       />
     </View>
   );
@@ -506,17 +511,18 @@ type KlippBottomSheetProps = { visible: boolean; onClose: () => void; children: 
 export function KlippBottomSheet({
   visible, onClose, children, maxHeight, accessibilityLabel = 'Panel de selección',
 }: KlippBottomSheetProps) {
-  const reducedMotion = useReducedMotionPreference();
   return (
-    <Modal animationType={reducedMotion ? 'none' : 'slide'} transparent visible={visible} statusBarTranslucent onRequestClose={onClose}>
-      <View style={styles.sheetOverlay}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar panel" onPress={onClose} style={StyleSheet.absoluteFill} />
-        <View accessibilityViewIsModal accessibilityLabel={accessibilityLabel} style={[styles.sheetPanel, { maxHeight: maxHeight ?? '92%' }]}>
-          <View style={styles.sheetHandle} />
-          {children}
-        </View>
-      </View>
-    </Modal>
+    <RootNativeBottomSheet
+      visible={visible}
+      onDismiss={onClose}
+      variant="modal"
+      snapPoints={[maxHeight ?? '92%']}
+      containerColor={KlippColors.surface}
+      scrimAccessibilityLabel="Cerrar panel"
+      dragHandleAccessibilityLabel={accessibilityLabel}
+      style={styles.sheetPanel}>
+      {children}
+    </RootNativeBottomSheet>
   );
 }
 
@@ -529,21 +535,23 @@ type KlippConfirmDialogProps = {
 export function KlippConfirmDialog({
   visible, title, description, confirmLabel, cancelLabel = 'Cancelar', busy = false, onConfirm, onCancel,
 }: KlippConfirmDialogProps) {
-  const reducedMotion = useReducedMotionPreference();
   return (
-    <Modal visible={visible} transparent animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={onCancel}>
-      <View style={styles.dialogOverlay}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar confirmación" disabled={busy} onPress={onCancel} style={StyleSheet.absoluteFill} />
-        <View accessibilityViewIsModal style={styles.dialogCard}>
-          <Text accessibilityRole="header" style={styles.dialogTitle}>{title}</Text>
-          <Text style={styles.dialogDescription}>{description}</Text>
-          <View style={styles.dialogActions}>
-            <PrimaryButton title={cancelLabel} variant="secondary" disabled={busy} onPress={onCancel} style={styles.dialogButton} />
-            <PrimaryButton title={confirmLabel} variant="primary" loading={busy} disabled={busy} onPress={onConfirm} style={styles.dialogButton} />
-          </View>
-        </View>
-      </View>
-    </Modal>
+    <RootNativeDialog
+      visible={visible}
+      onDismiss={onCancel}
+      variant="basic"
+      role="alertdialog"
+      dismissable={!busy}
+      containerColor={KlippColors.surface}
+      scrimAccessibilityLabel="Cerrar confirmación"
+      style={styles.dialogCard}>
+      <RootNativeDialog.Title>{title}</RootNativeDialog.Title>
+      <RootNativeDialog.Content>{description}</RootNativeDialog.Content>
+      <RootNativeDialog.Actions>
+        <PrimaryButton title={cancelLabel} variant="secondary" disabled={busy} onPress={onCancel} style={styles.dialogButton} />
+        <PrimaryButton title={confirmLabel} variant="primary" loading={busy} disabled={busy} onPress={onConfirm} style={styles.dialogButton} />
+      </RootNativeDialog.Actions>
+    </RootNativeDialog>
   );
 }
 
