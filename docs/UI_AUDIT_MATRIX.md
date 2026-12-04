@@ -23,7 +23,7 @@ The second interaction pass also standardizes the client/professional chat surfa
 | PRO | /(pro)/agenda | Booking cards/status pills standardized; client chat uses shared bottom sheet; equipment confirmation uses shared dialog | Test chat deep link, presence, confirm/cancel and busy states |
 | PRO | /(pro)/profile | Shared fields, cards, verification status pills, coverage radius segmented control, choice cards, accordion sections and sign-out confirmation | Validate one-profession rule, price fields, media picker and coverage map |
 | PRO | /(pro)/notifications | Same role-aware notification center | Test unread badge/preferences |
-| Admin | /admin | Admin section navigation uses shared segmented control; violet is role-token driven | Test permissions and long section labels |
+| Admin | /admin | Admin section navigation uses shared segmented control; cobalt is role-token driven | Test permissions and long section labels |
 | Admin | Operations | Filters use shared segmented control; selected order details are collapsible; intervention actions and safeguards retained | Test permissions, candidate lists, destructive confirmations and map |
 
 ## Navigation and shared shell
