@@ -474,7 +474,7 @@ export function KlippAccordion({
 
   return (
     <View style={styles.accordion}>
-      <Pressable
+      <MotionPressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? title}
         accessibilityState={{ expanded }}
@@ -485,7 +485,7 @@ export function KlippAccordion({
           {subtitle ? <Text style={styles.accordionSubtitle}>{subtitle}</Text> : null}
         </View>
         <Animated.Text style={[styles.accordionChevron, { transform: [{ rotate }] }]}>⌄</Animated.Text>
-      </Pressable>
+      </MotionPressable>
       <Animated.View
         pointerEvents={expanded ? 'auto' : 'none'}
         accessibilityElementsHidden={!expanded}
