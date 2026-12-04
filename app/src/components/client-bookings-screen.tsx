@@ -21,7 +21,7 @@ type ClientBooking = Booking & {
 type LocationPoint = { latitude: number; longitude: number };
 type QueueInfo = { previous_stops: number; previous_service_in_progress: boolean; departure_window: string };
 type BookingMessage = { id: number; booking_id: string; sender_id: string; body: string; created_at: string };
-type PaymentSummary = { id: string; booking_id: string; provider: string; amount_dop: number; status: 'pending' | 'held' | 'released' | 'refunded' | 'failed'; created_at: string; held_at: string | null; released_at: string | null };
+type PaymentSummary = { id: string; booking_id: string; provider: string; amount_dop: number; status: 'pending' | 'held' | 'released' | 'refunded' | 'failed'; created_at: string; held_at: string | null; released_at: string | null; refund_required_at: string | null; reconciliation_required_at: string | null; response_message: string | null };
 
 const statusLabels: Record<BookingStatus, string> = {
   requested: 'Solicitud enviada',
@@ -86,7 +86,7 @@ export function ClientBookingsScreen() {
       const [reviewResult, proResult, paymentResult] = await Promise.all([
         supabase.from('reviews').select('id, booking_id, client_id, pro_id, rating, comment, created_at').in('booking_id', bookingIds),
         supabase.rpc('get_client_booking_pro_cards', { p_booking_ids: bookingIds }),
-        supabase.from('payments').select('id, booking_id, provider, amount_dop, status, created_at, held_at, released_at').in('booking_id', bookingIds).order('created_at', { ascending: false }),
+        supabase.from('payments').select('id, booking_id, provider, amount_dop, status, created_at, held_at, released_at, refund_required_at, reconciliation_required_at, response_message').in('booking_id', bookingIds).order('created_at', { ascending: false }),
       ]);
       if (reviewResult.error || proResult.error || paymentResult.error) setError(reviewResult.error?.message ?? proResult.error?.message ?? paymentResult.error?.message ?? 'No pudimos cargar los detalles.');
       if (!reviewResult.error) setReviews(Object.fromEntries(((reviewResult.data ?? []) as Review[]).map((review) => [review.booking_id, review])));
@@ -468,27 +468,32 @@ export function ClientBookingsScreen() {
               <Text style={styles.priceLabel}>Total</Text>
               <Text style={styles.price}>{formatDop(booking.price_dop)}</Text>
             </View>
-            {(booking.status === 'payment_pending' || booking.status === 'awaiting_payment') && (() => {
+            {(booking.status === 'payment_pending' || booking.status === 'awaiting_payment' || Boolean(payments[booking.id]?.refund_required_at || payments[booking.id]?.reconciliation_required_at)) && (() => {
               const payment = payments[booking.id];
               const legacyAwaitingPayment = booking.status === 'awaiting_payment';
-              const paymentConfirmed = payment?.status === 'held' || payment?.status === 'released';
-              const paymentTitle = paymentConfirmed
-                ? 'Pago recibido'
-                : payment?.status === 'failed'
-                  ? 'Pago no completado'
-                  : 'Pago pendiente';
+              const paymentNeedsReview = Boolean(payment?.refund_required_at || payment?.reconciliation_required_at);
+              const paymentConfirmed = (payment?.status === 'held' || payment?.status === 'released') && !paymentNeedsReview;
+              const paymentTitle = paymentNeedsReview
+                ? 'Pago en revisión'
+                : paymentConfirmed
+                  ? 'Pago recibido'
+                  : payment?.status === 'failed'
+                    ? 'Pago no completado'
+                    : 'Pago pendiente';
               const paymentMessage = legacyAwaitingPayment
                 ? 'Esta reserva pertenece al flujo anterior de pagos. No realices transferencias ni pagos fuera de Klipp; contacta con soporte para regularizarla.'
-                : paymentConfirmed
-                  ? 'AZUL ha confirmado el pago. Klipp está preparando el envío de tu solicitud al profesional.'
-                  : payment?.status === 'failed'
-                    ? 'El pago no fue aprobado. Puedes volver a intentarlo de forma segura desde aquí.'
-                    : 'Completa el pago seguro con AZUL. La solicitud solo se enviará a profesionales cuando el proveedor confirme el pago.';
+                : paymentNeedsReview
+                  ? 'Estamos conciliando el resultado con AZUL o gestionando una devolución. No vuelvas a pagar; el equipo de Klipp revisará la operación.'
+                  : paymentConfirmed
+                    ? 'AZUL ha confirmado el pago. Klipp está preparando el envío de tu solicitud al profesional.'
+                    : payment?.status === 'failed'
+                      ? 'El pago no fue aprobado. Puedes volver a intentarlo de forma segura desde aquí.'
+                      : 'Completa el pago seguro con AZUL. La solicitud solo se enviará a profesionales cuando el proveedor confirme el pago.';
               return (
                 <View style={styles.payment}>
                   <Text style={styles.paymentTitle}>{paymentTitle}</Text>
                   <Text style={styles.body}>{paymentMessage}</Text>
-                  {!legacyAwaitingPayment && !paymentConfirmed && (
+                  {!legacyAwaitingPayment && !paymentConfirmed && !paymentNeedsReview && booking.status === 'payment_pending' && (
                     <PrimaryButton
                       title={busyPaymentId === booking.id ? 'Conectando con AZUL…' : payment?.status === 'failed' ? 'Reintentar pago con AZUL' : 'Pagar de forma segura con AZUL'}
                       loading={busyPaymentId === booking.id}
@@ -496,7 +501,7 @@ export function ClientBookingsScreen() {
                       onPress={() => void startAzulPayment(booking.id)}
                     />
                   )}
-                  <Text style={styles.body}>Klipp no recibe ni almacena los datos de tu tarjeta.</Text>
+                  <Text style={styles.body}>{payment?.response_message || 'Klipp no recibe ni almacena los datos de tu tarjeta.'}</Text>
                 </View>
               );
             })()}

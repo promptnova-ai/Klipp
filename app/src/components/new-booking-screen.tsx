@@ -99,7 +99,7 @@ export function NewBookingScreen() {
   const [selectedServiceId, setSelectedServiceId] = useState<number | null>(null);
   const [selectedTierId, setSelectedTierId] = useState<number | null>(null);
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
-  const [autoPriceRange, setAutoPriceRange] = useState<{ min_price_dop: number; max_price_dop: number; max_est_minutes: number; professional_count: number } | null>(null);
+  const [autoPriceRange, setAutoPriceRange] = useState<{ min_price_dop: number; max_price_dop: number; recommended_price_dop: number; recommended_est_minutes: number; professional_count: number } | null>(null);
   const [autoPriceLoading, setAutoPriceLoading] = useState(false);
   const [manualProPrice, setManualProPrice] = useState<number | null>(null);
   const [manualProDuration, setManualProDuration] = useState<number | null>(null);
@@ -271,10 +271,10 @@ export function NewBookingScreen() {
   const selectedTierIdForQuery = selectedTier?.id ?? null;
   const selectedDuration = mode === 'manual'
     ? manualProDuration ?? selectedOffer?.est_minutes ?? selectedTier?.est_minutes
-    : selectedOffer?.est_minutes ?? autoPriceRange?.max_est_minutes ?? selectedTier?.est_minutes;
+    : selectedOffer?.est_minutes ?? autoPriceRange?.recommended_est_minutes ?? selectedTier?.est_minutes;
   const selectedPrice = mode === 'manual'
     ? manualProPrice ?? selectedOffer?.base_price_dop ?? undefined
-    : selectedOffer?.base_price_dop ?? autoPriceRange?.min_price_dop ?? selectedTier?.price_dop;
+    : selectedOffer?.base_price_dop ?? autoPriceRange?.recommended_price_dop ?? selectedTier?.price_dop;
 
   useEffect(() => {
     let active = true;
@@ -289,7 +289,7 @@ export function NewBookingScreen() {
     void Promise.resolve().then(() => {
       if (active) setAutoPriceLoading(true);
     });
-    void Promise.resolve(supabase.rpc('get_auto_service_price_estimate_v2', {
+    void Promise.resolve(supabase.rpc('get_auto_service_quote_v3', {
       p_service_type_id: selectedServiceId,
       p_pricing_tier_id: selectedTier?.id ?? null,
       p_lat: coordinate.latitude,
@@ -300,11 +300,11 @@ export function NewBookingScreen() {
         setAutoPriceRange(null);
         setError(estimateError.message);
       } else {
-        const row = (data?.[0] ?? null) as { min_price_dop: number; max_price_dop: number; max_est_minutes: number; professional_count: number } | null;
+        const row = (data?.[0] ?? null) as { min_price_dop: number; max_price_dop: number; recommended_price_dop: number; recommended_est_minutes: number; professional_count: number } | null;
         setAutoPriceRange(row && Number(row.professional_count) > 0 ? {
           min_price_dop: Number(row.min_price_dop),
           max_price_dop: Number(row.max_price_dop),
-          max_est_minutes: Number(row.max_est_minutes),
+          recommended_price_dop: Number(row.recommended_price_dop),\n          recommended_est_minutes: Number(row.recommended_est_minutes),
           professional_count: Number(row.professional_count),
         } : null);
       }
@@ -602,7 +602,7 @@ export function NewBookingScreen() {
       setError('Elige una fecha y hora futura válidas.');
       return;
     }
-    if (mode === 'auto' && !selectedOffer && (!autoPriceRange || autoPriceLoading)) {
+    if (mode === 'auto' && (!autoPriceRange || autoPriceLoading)) {
       setError('Todavía no hay tarifas publicadas suficientes para estimar este servicio en la zona seleccionada.');
       return;
     }
@@ -898,9 +898,9 @@ export function NewBookingScreen() {
             <View>
               <View style={styles.priceRow}>
                 <Text style={styles.priceLabel}>Precio estimado</Text>
-                <Text style={styles.priceLine}>{autoPriceLoading ? 'Calculando…' : autoPriceRange ? `${formatDop(autoPriceRange.min_price_dop)} – ${formatDop(autoPriceRange.max_price_dop)}` : 'Sin tarifas disponibles'}</Text>
+                <Text style={styles.priceLine}>{autoPriceLoading ? 'Calculando…' : autoPriceRange ? formatDop(autoPriceRange.recommended_price_dop) : 'Sin profesionales disponibles'}</Text>
               </View>
-              <Text style={styles.body}>Estimación basada en las tarifas publicadas por profesionales de la zona. El precio definitivo será el del profesional que acepte y se mostrará antes del pago.</Text>
+              <Text style={styles.body}>{autoPriceRange ? `Tarifas disponibles en tu zona: ${formatDop(autoPriceRange.min_price_dop)} – ${formatDop(autoPriceRange.max_price_dop)}. Duración estimada: ${autoPriceRange.recommended_est_minutes} min.` : 'Actualizando disponibilidad y tarifas.'} El importe mostrado es el que pagarás. La solicitud solo se enviará a profesionales disponibles con esa misma tarifa y duración, después de que AZUL confirme el pago.</Text>
             </View>
           ) : (
             <View style={styles.priceRow}>

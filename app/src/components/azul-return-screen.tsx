@@ -53,11 +53,7 @@ export function AzulReturnScreen() {
   }, [paymentId, session?.user.id]);
 
   useEffect(() => {
-    let active = true;
-    void refresh().then(() => {
-      if (!active) return;
-    });
-    return () => { active = false; };
+    void Promise.resolve().then(() => refresh());
   }, [refresh]);
 
   const paymentReviewRequired = Boolean(payment?.refund_required_at || payment?.reconciliation_required_at);
