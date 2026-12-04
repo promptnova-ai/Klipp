@@ -262,6 +262,22 @@ BEGIN
       updated_at = now()
   WHERE id = v_request.id;
 
+  IF p_status IN ('succeeded', 'failed', 'canceled') THEN
+    INSERT INTO public.admin_audit_log(actor_id, action, target_id, details)
+    VALUES (
+      v_request.requested_by,
+      CASE WHEN p_status = 'succeeded' THEN 'finance.stripe_refund_succeeded' ELSE 'finance.stripe_refund_failed' END,
+      v_payment.id,
+      jsonb_build_object(
+        'refund_request_id', v_request.id,
+        'stripe_refund_id', p_stripe_refund_id,
+        'amount_minor', p_amount_minor,
+        'currency', upper(p_currency),
+        'status', p_status
+      )
+    );
+  END IF;
+
   SELECT COALESCE(sum(amount_minor), 0)::bigint INTO v_total_refunded
   FROM public.stripe_refund_requests
   WHERE payment_id = v_payment.id AND status = 'succeeded';
@@ -285,10 +301,12 @@ $$;
 CREATE OR REPLACE FUNCTION public.prevent_payout_completion_during_refund()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  IF NEW.status = 'paid' AND OLD.status IS DISTINCT FROM NEW.status
+  IF NEW.status = 'paid'
+     AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM NEW.status)
      AND EXISTS (
        SELECT 1 FROM public.stripe_refund_requests r
        JOIN public.payments p ON p.id = r.payment_id
@@ -303,8 +321,10 @@ $$;
 
 DROP TRIGGER IF EXISTS prevent_payout_completion_during_refund ON public.payouts;
 CREATE TRIGGER prevent_payout_completion_during_refund
-BEFORE UPDATE OF status ON public.payouts
+BEFORE INSERT OR UPDATE OF status ON public.payouts
 FOR EACH ROW EXECUTE FUNCTION public.prevent_payout_completion_during_refund();
+
+REVOKE ALL ON FUNCTION public.prevent_payout_completion_during_refund() FROM PUBLIC, anon, authenticated;
 
 REVOKE ALL ON FUNCTION public.admin_list_stripe_refundable_payments(integer) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.stripe_request_refund(uuid, bigint, text, uuid) FROM PUBLIC, anon, authenticated;
