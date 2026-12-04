@@ -45,3 +45,21 @@ Deno.test("touch target contract is at least 44 logical points", () => {
     throw new Error("Klipp interactive targets must be at least 44 logical points");
   }
 });
+
+Deno.test("web CSS stays aligned with canonical TypeScript brand tokens", async () => {
+  const css = await Deno.readTextFile(new URL("../src/global.css", import.meta.url));
+  const expectedTokens = [
+    `--klipp-cobalt: ${KlippColors.cobalt};`,
+    `--klipp-cobalt-strong: ${KlippColors.cobaltDark};`,
+    `--klipp-coral: ${KlippColors.coral};`,
+    `--klipp-coral-strong: ${KlippColors.coralDark};`,
+    `--app-hint: ${KlippColors.muted};`,
+    `--app-muted: ${KlippColors.muted};`,
+    `--app-danger: ${KlippColors.danger};`,
+  ];
+  for (const token of expectedTokens) {
+    if (!css.includes(token)) {
+      throw new Error(`Web CSS token drift detected: ${token}`);
+    }
+  }
+});
