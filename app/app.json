@@ -6,13 +6,13 @@
     "orientation": "portrait",
     "icon": "./assets/images/klipp-icon.png",
     "scheme": "klipp",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/images/klipp-icon.png"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
+        "backgroundColor": "#0A0A0B",
         "foregroundImage": "./assets/images/klipp-icon.png"
       },
       "predictiveBackGestureEnabled": false
@@ -36,7 +36,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#0A0A0B",
           "image": "./assets/images/klipp-icon.png",
           "imageWidth": 112
         }

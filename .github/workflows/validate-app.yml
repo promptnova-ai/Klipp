@@ -3,26 +3,29 @@ name: Validate Klipp app
 on:
   push:
     branches:
-      - main
+      - "**"
     paths:
       - "app/**"
-      - "supabase/functions/**"
-      - ".github/workflows/validate-app.yml"
+      - "supabase/**"
+      - ".github/workflows/**"
   pull_request:
     branches:
-      - main
-      - security/008-profile-permissions
+      - "**"
     paths:
       - "app/**"
-      - "supabase/functions/**"
-      - ".github/workflows/validate-app.yml"
+      - "supabase/**"
+      - ".github/workflows/**"
 
 permissions:
   contents: read
 
+concurrency:
+  group: validate-klipp-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   app-checks:
-    name: Lint and TypeScript
+    name: App lint, types and web export
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -41,44 +44,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Summarize dependency security advisories
-        run: |
-          npm audit --json > /tmp/npm-audit.json || true
-          node -e "const report = require('/tmp/npm-audit.json'); console.log('Dependency advisories:', JSON.stringify(report.metadata?.vulnerabilities ?? {})); for (const [name, item] of Object.entries(report.vulnerabilities ?? {})) console.log(item.severity.toUpperCase(), name, 'direct=' + item.isDirect, 'fix=' + JSON.stringify(item.fixAvailable));"
+      - name: Verify RootNative packages
+        run: npm ls @rootnative/components @rootnative/core @rootnative/inertia react-native-svg
 
-      - name: Run project-wide Expo lint (baseline visibility)
+      - name: Run project lint
         run: npm run lint
-        continue-on-error: true
-
-      - name: Lint the changed admin screen
-        run: npx eslint src/components/admin-screen.tsx
-
-      - name: Lint the changed client booking screen
-        run: npx eslint src/components/new-booking-screen.tsx
-
-      - name: Lint the changed client home screen
-        run: npx eslint 'src/app/(client)/index.tsx'
-
-      - name: Lint the changed client addresses screen
-        run: npx eslint src/components/client-addresses-screen.tsx
-
-      - name: Lint the changed authentication screen
-        run: npx eslint src/components/auth-screen.tsx
-
-      - name: Lint the professional registration flow
-        run: npx eslint src/components/pro-registration-screen.tsx
-
-      - name: Lint notifications, chat deep links and push registration
-        run: npx eslint src/components/notifications-screen.tsx src/components/client-bookings-screen.tsx src/components/pro-agenda-screen.tsx src/lib/push-notifications.ts src/lib/push-notifications.web.ts
-
-      - name: Lint client tracking and lifecycle screen
-        run: npx eslint src/components/client-tracking-screen.tsx
-
-      - name: Lint shared UI primitives and role-aware header
-        run: npx eslint src/components/ui-primitives.tsx src/components/brand-screen-header.tsx
-
-      - name: Lint shared brand and login components
-        run: npx eslint src/components/klipp-login-screen.tsx src/components/klipp-mark.tsx src/components/app-tabs.web.tsx src/components/role-guard.tsx src/app/index.tsx src/lib/brand.ts
 
       - name: Run TypeScript
         run: npx tsc --noEmit
@@ -90,7 +60,7 @@ jobs:
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
 
   edge-function-checks:
-    name: Edge Function checks
+    name: Edge Function tests and type checks
     runs-on: ubuntu-latest
     steps:
       - name: Check out branch
@@ -106,7 +76,7 @@ jobs:
 
       - name: Type-check notification dispatcher
         run: deno check supabase/functions/dispatch-notifications/index.ts
-      
+
       - name: Type-check automatic booking dispatcher
         run: deno check supabase/functions/auto-assign-booking/index.ts
 
