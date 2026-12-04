@@ -555,7 +555,7 @@ const styles = StyleSheet.create({
   materialsSuccess: { color: KlippColors.tealDark, fontSize: 12, fontWeight: '800' },
   declineButton: { minHeight: 52, borderWidth: 1.5, borderColor: KlippColors.danger, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: KlippColors.surface },
   declineText: { color: KlippColors.danger, fontSize: 14, fontWeight: '900' },
-  slideTrack: { height: 66, borderRadius: 18, backgroundColor: KlippColors.navyDeepDeep, justifyContent: 'center', padding: 4, overflow: 'hidden' },
+  slideTrack: { height: 66, borderRadius: 18, backgroundColor: KlippColors.navyDeep, justifyContent: 'center', padding: 4, overflow: 'hidden' },
   slideFill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 18, backgroundColor: KlippColors.tealDark },
   slideDisabled: { opacity: 0.5 },
   slideLabel: { position: 'absolute', left: 65, right: 12, textAlign: 'center', color: KlippColors.white, fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },

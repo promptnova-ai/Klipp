@@ -233,7 +233,7 @@ export function KlippTextField({
           leadingIcon={leading as never}
           containerColor={KlippColors.surface}
           contentColor={KlippColors.navy}
-          inputStyle={[styles.fieldInput, trailing && styles.fieldInputWithTrailing, inputStyle]}
+          inputStyle={[styles.fieldInput, trailing ? styles.fieldInputWithTrailing : undefined, inputStyle]}
           style={styles.rootNativeField}
         />
         {trailing ? <View style={styles.fieldTrailing}>{trailing}</View> : null}
