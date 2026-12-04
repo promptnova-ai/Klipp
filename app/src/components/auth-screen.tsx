@@ -131,7 +131,7 @@ export function AuthScreen({ mode }: AuthScreenProps) {
     setError(null);
     setNotice(null);
     const normalizedEmail = email.trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setError('Escribe un correo electrónico válido para recuperar tu contraseña.');
       return;
     }
