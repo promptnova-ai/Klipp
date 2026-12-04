@@ -19,7 +19,7 @@ Do not merge the old Caribbean branch wholesale: it is a historical snapshot wit
 - Ink: `#171B2D`; white surface: `#FFFFFF`.
 - Muted: `#72778A`; border: `#E8E5DE`.
 
-Role accents: Client = cobalt, Klipp PRO = coral, Admin = cobalt. Role changes accent and semantic emphasis, never the underlying page template. Success, warning and danger remain semantic status colors and must not be repurposed as brand accents.
+Role accents: Client = cobalt, Klipp PRO = coral, Admin = cobalt. This matches `RoleThemes` in `app/src/lib/brand.ts`; role changes accent and semantic emphasis, never the underlying page template. Success, warning and danger remain semantic status colors and must not be repurposed as brand accents.
 
 ## Shared UI and motion
 
@@ -30,7 +30,7 @@ Use the existing shared primitives in `app/src/components/ui-primitives.tsx` for
 - Use the shared radii, spacing, typography, shadows and semantic colors.
 - Reuse the same screen composition across Client, PRO and Admin; only role accents change.
 - Use distinct profession photography through the service-art mapping rather than generic repeated placeholders.
-- Prefer the installed Expo UI primitives where appropriate; do not add an unverified RootNative runtime dependency to Expo SDK 58.
+- Keep RootNative packages pinned to the versions already validated by the lockfile and CI. Do not upgrade alpha packages or add new native dependencies without checking Expo SDK 58 compatibility and iOS/Android build impact.
 
 ## Release gate
 
