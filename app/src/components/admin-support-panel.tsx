@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,7 +9,7 @@ import {
 } from 'react-native';
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors, RoleThemes } from '@/lib/brand';
-import { PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
+import { MotionPressable, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 
 type ConversationRow = {
@@ -571,7 +570,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
           <View style={styles.prioritySuggestions}>
             <Text style={styles.fieldLabel}>Prioridades sugeridas por reglas</Text>
             {supportMetrics.priorities.map((item) => (
-              <Pressable key={item.conversation_id} onPress={() => {
+              <MotionPressable key={item.conversation_id} onPress={() => {
                 setSelected(item);
                 void loadDetail(item);
               }} style={styles.prioritySuggestion}>
@@ -580,7 +579,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                   <Text style={styles.muted}>{item.priority.toUpperCase()} · {item.category.replaceAll('_', ' ')} · {item.needs_human ? 'Requiere persona' : statusText(item.status)}</Text>
                 </View>
                 <Text style={styles.prioritySuggestionAction}>Abrir ›</Text>
-              </Pressable>
+              </MotionPressable>
             ))}
           </View>
         )}
@@ -589,7 +588,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
             <Text style={styles.fieldLabel}>Posibles tickets duplicados · revisión manual</Text>
             <Text style={styles.metricsDisclaimer}>Coincidencia por mismo usuario, categoría y reserva o asunto. No se fusiona ni se cierra ningún ticket automáticamente.</Text>
             {possibleDuplicates.map(({ primary, candidate }) => (
-              <Pressable key={candidate.conversation_id} onPress={() => {
+              <MotionPressable key={candidate.conversation_id} onPress={() => {
                 setSelected(candidate);
                 void loadDetail(candidate);
               }} style={styles.prioritySuggestion}>
@@ -598,19 +597,19 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                   <Text style={styles.muted}>Coincide con: {primary.subject}</Text>
                 </View>
                 <Text style={styles.prioritySuggestionAction}>Revisar ›</Text>
-              </Pressable>
+              </MotionPressable>
             ))}
           </View>
         )}
       </SurfaceCard>
 
-      <Pressable onPress={() => void toggleKnowledge()} style={styles.knowledgeToggle}>
+      <MotionPressable onPress={() => void toggleKnowledge()} style={styles.knowledgeToggle}>
         <View style={styles.knowledgeToggleCopy}>
           <Text style={styles.sectionTitle}>Base de conocimiento del asistente</Text>
           <Text style={styles.muted}>Edita guías y respuestas que la IA puede utilizar dentro de Klipp.</Text>
         </View>
         <Text style={styles.knowledgeToggleAction}>{knowledgeOpen ? 'Ocultar' : 'Gestionar'}</Text>
-      </Pressable>
+      </MotionPressable>
       {knowledgeOpen && (
         <SurfaceCard style={styles.knowledgeEditor}>
           <View style={styles.knowledgeHeader}>
@@ -619,10 +618,10 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.articlePills}>
             {knowledgeArticles.map((article) => (
-              <Pressable key={article.id} onPress={() => beginArticle(article)} style={[styles.articlePill, editingArticleId === article.id && styles.articlePillActive]}>
+              <MotionPressable key={article.id} onPress={() => beginArticle(article)} style={[styles.articlePill, editingArticleId === article.id && styles.articlePillActive]}>
                 <Text numberOfLines={1} style={[styles.articlePillTitle, editingArticleId === article.id && styles.articlePillTitleActive]}>{article.title}</Text>
                 <Text style={styles.articlePillStatus}>{article.published ? 'Publicado' : 'Borrador'}</Text>
-              </Pressable>
+              </MotionPressable>
             ))}
           </ScrollView>
           <Text style={styles.fieldLabel}>Título del artículo</Text>
@@ -637,19 +636,19 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
               { label: 'Soporte', value: 'soporte' },
               { label: 'Seguridad', value: 'privacidad' },
             ].map((item) => (
-              <Pressable key={item.value} onPress={() => setArticleCategory(item.value)} style={[styles.reasonChip, articleCategory === item.value && styles.reasonChipActive]}>
+              <MotionPressable key={item.value} onPress={() => setArticleCategory(item.value)} style={[styles.reasonChip, articleCategory === item.value && styles.reasonChipActive]}>
                 <Text style={[styles.reasonText, articleCategory === item.value && styles.reasonTextActive]}>{item.label}</Text>
-              </Pressable>
+              </MotionPressable>
             ))}
           </View>
           <Text style={styles.fieldLabel}>Palabras clave (separadas por comas)</Text>
           <TextInput value={articleKeywords} onChangeText={setArticleKeywords} style={styles.refundInput} placeholder="reserva, cancelar, cambio de fecha" placeholderTextColor={KlippColors.muted} />
           <Text style={styles.fieldLabel}>Respuesta y pasos dentro de la app</Text>
           <TextInput value={articleContent} onChangeText={setArticleContent} style={[styles.refundInput, styles.articleContent]} placeholder="Describe los pasos exactos y las condiciones verificadas…" placeholderTextColor={KlippColors.muted} multiline maxLength={8000} />
-          <Pressable onPress={() => setArticlePublished((value) => !value)} style={styles.publishToggle}>
+          <MotionPressable onPress={() => setArticlePublished((value) => !value)} style={styles.publishToggle}>
             <View style={[styles.publishIndicator, articlePublished && styles.publishIndicatorOn]} />
             <Text style={styles.publishLabel}>{articlePublished ? 'Publicado: disponible para el asistente' : 'Borrador: no visible para el asistente'}</Text>
-          </Pressable>
+          </MotionPressable>
           <View style={styles.actionRow}>
             <PrimaryButton title="Limpiar" variant="quiet" disabled={articleBusy} onPress={() => beginArticle()} style={styles.actionButton} />
             <PrimaryButton title={articleBusy ? 'Guardando…' : 'Guardar artículo'} disabled={articleBusy || !articleTitle.trim() || !articleContent.trim()} onPress={() => void saveKnowledgeArticle()} style={styles.actionButton} />
@@ -659,9 +658,9 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterContent}>
         {filters.map((item) => (
-          <Pressable key={item.value} onPress={() => setFilter(item.value)} style={[styles.filterChip, filter === item.value && styles.filterChipActive]}>
+          <MotionPressable key={item.value} onPress={() => setFilter(item.value)} style={[styles.filterChip, filter === item.value && styles.filterChipActive]}>
             <Text style={[styles.filterText, filter === item.value && styles.filterTextActive]}>{item.label}</Text>
-          </Pressable>
+          </MotionPressable>
         ))}
       </ScrollView>
       <TextInput value={search} onChangeText={setSearch} placeholder="Buscar por usuario, correo o asunto" placeholderTextColor={KlippColors.muted} style={styles.searchInput} />
@@ -676,7 +675,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
             <Text style={styles.sectionTitle}>Bandeja de entrada</Text>
             <ScrollView style={styles.conversationList} nestedScrollEnabled>
               {conversations.length === 0 ? <Text style={styles.empty}>No hay consultas con este filtro.</Text> : conversations.map((item) => (
-                <Pressable
+                <MotionPressable
                   key={item.conversation_id}
                   onPress={() => {
                     setSelected(item);
@@ -694,7 +693,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                     <StatusPill label={statusText(item.status)} tone={item.needs_human ? 'warning' : item.status === 'resolved' ? 'success' : item.status === 'in_review' ? 'info' : 'neutral'} />
                     <Text style={styles.ticketTime}>{timeText(item.last_message_at)}</Text>
                   </View>
-                </Pressable>
+                </MotionPressable>
               ))}
             </ScrollView>
           </View>
@@ -720,7 +719,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                 <View style={styles.priorityRow}>
                   <Text style={styles.fieldLabel}>Prioridad</Text>
                   {(['low', 'normal', 'high', 'urgent'] as const).map((priority) => (
-                    <Pressable
+                    <MotionPressable
                       key={priority}
                       accessibilityRole="button"
                       accessibilityState={{ selected: selected.priority === priority }}
@@ -735,7 +734,7 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                       <Text style={[styles.priorityText, selected.priority === priority && styles.priorityTextActive]}>
                         {priority === 'low' ? 'Baja' : priority === 'normal' ? 'Normal' : priority === 'high' ? 'Alta' : 'Urgente'}
                       </Text>
-                    </Pressable>
+                    </MotionPressable>
                   ))}
                 </View>
                 <View style={styles.actionRow}>
@@ -768,8 +767,8 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                 {selected.status !== 'resolved' && (
                   <View style={styles.composer}>
                     <View style={styles.noteToggle}>
-                      <Pressable onPress={() => setInternalNote(false)} style={[styles.toggle, !internalNote && styles.toggleActive]}><Text style={[styles.toggleText, !internalNote && styles.toggleTextActive]}>Respuesta</Text></Pressable>
-                      <Pressable onPress={() => setInternalNote(true)} style={[styles.toggle, internalNote && styles.toggleInternal]}><Text style={[styles.toggleText, internalNote && styles.toggleTextActive]}>Nota interna</Text></Pressable>
+                      <MotionPressable onPress={() => setInternalNote(false)} style={[styles.toggle, !internalNote && styles.toggleActive]}><Text style={[styles.toggleText, !internalNote && styles.toggleTextActive]}>Respuesta</Text></MotionPressable>
+                      <MotionPressable onPress={() => setInternalNote(true)} style={[styles.toggle, internalNote && styles.toggleInternal]}><Text style={[styles.toggleText, internalNote && styles.toggleTextActive]}>Nota interna</Text></MotionPressable>
                     </View>
                     {!internalNote && (
                       <PrimaryButton
@@ -783,9 +782,9 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                       <View style={styles.aiDraftPanel}>
                         <View style={styles.ticketTop}>
                           <Text style={styles.fieldLabel}>Borrador sugerido por IA · no enviado</Text>
-                          <Pressable onPress={() => { setAiDraft(null); setAiDraftSources([]); }}>
+                          <MotionPressable onPress={() => { setAiDraft(null); setAiDraftSources([]); }}>
                             <Text style={styles.knowledgeToggleAction}>Descartar</Text>
-                          </Pressable>
+                          </MotionPressable>
                         </View>
                         <Text style={styles.aiDraftText}>{aiDraft}</Text>
                         {aiDraftSources.length > 0 && (
@@ -806,14 +805,14 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
                     {!internalNote && (
                       <View style={styles.quickReplyRow}>
                         {quickReplies.map((reply) => (
-                          <Pressable
+                          <MotionPressable
                             key={reply.label}
                             accessibilityRole="button"
                             onPress={() => setDraft(reply.text)}
                             style={styles.quickReplyChip}
                           >
                             <Text style={styles.quickReplyText}>{reply.label}</Text>
-                          </Pressable>
+                          </MotionPressable>
                         ))}
                       </View>
                     )}
@@ -940,9 +939,9 @@ export function AdminSupportPanel({ canManage, canRefund }: { canManage: boolean
               { label: 'Fraude', value: 'fraudulent' },
               { label: 'Otro', value: 'other' },
             ].map((reason) => (
-              <Pressable key={reason.value} onPress={() => setRefundReasonCode(reason.value)} style={[styles.reasonChip, refundReasonCode === reason.value && styles.reasonChipActive]}>
+              <MotionPressable key={reason.value} onPress={() => setRefundReasonCode(reason.value)} style={[styles.reasonChip, refundReasonCode === reason.value && styles.reasonChipActive]}>
                 <Text style={[styles.reasonText, refundReasonCode === reason.value && styles.reasonTextActive]}>{reason.label}</Text>
-              </Pressable>
+              </MotionPressable>
             ))}
           </View>
           <Text style={styles.fieldLabel}>Importe a devolver (DOP)</Text>
@@ -972,13 +971,13 @@ const styles = StyleSheet.create({
   metricsPanel: { padding: 14, gap: 11 },
   metricsHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  metricTile: { flexGrow: 1, flexBasis: '22%', minWidth: 75, padding: 10, borderRadius: 12, backgroundColor: KlippColors.surfaceMuted, gap: 3 },
+  metricTile: { flexGrow: 1, flexBasis: '22%', minWidth: 75, padding: 10, borderRadius: 16, backgroundColor: KlippColors.surfaceMuted, gap: 3 },
   metricValue: { color: KlippColors.navy, fontSize: 20, fontWeight: '900' },
   metricLabel: { color: KlippColors.muted, fontSize: 9, fontWeight: '800' },
   metricsFoot: { gap: 3 },
   metricsDisclaimer: { color: KlippColors.muted, fontSize: 8, lineHeight: 12 },
   prioritySuggestions: { gap: 7, borderTopWidth: 1, borderTopColor: KlippColors.border, paddingTop: 10 },
-  prioritySuggestion: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 9, borderRadius: 11, backgroundColor: KlippColors.surfaceBlue },
+  prioritySuggestion: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 9, borderRadius: 16, backgroundColor: KlippColors.surfaceBlue },
   prioritySuggestionCopy: { flex: 1, gap: 3 },
   prioritySuggestionTitle: { color: KlippColors.navy, fontSize: 10, fontWeight: '900' },
   prioritySuggestionAction: { color: RoleThemes.admin.accentStrong, fontSize: 10, fontWeight: '900' },
@@ -987,7 +986,7 @@ const styles = StyleSheet.create({
   filterChipActive: { backgroundColor: KlippColors.cobalt, borderColor: KlippColors.cobalt },
   filterText: { color: KlippColors.muted, fontSize: 10, fontWeight: '800' },
   filterTextActive: { color: KlippColors.white },
-  searchInput: { minHeight: 42, borderRadius: 13, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, paddingHorizontal: 13, color: KlippColors.navy, fontSize: 12 },
+  searchInput: { minHeight: 42, borderRadius: 16, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, paddingHorizontal: 13, color: KlippColors.navy, fontSize: 12 },
   columns: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   listColumn: { width: '34%', minWidth: 175, gap: 8 },
   detailColumn: { flex: 1, minWidth: 0, gap: 10, backgroundColor: KlippColors.white, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: KlippColors.border },
@@ -1012,15 +1011,15 @@ const styles = StyleSheet.create({
   priorityChipDisabled: { opacity: 0.45 },
   priorityText: { color: KlippColors.muted, fontSize: 10, fontWeight: '800' },
   priorityTextActive: { color: RoleThemes.admin.accentStrong },
-  aiDraftPanel: { gap: 8, padding: 11, borderRadius: 13, borderWidth: 1, borderColor: KlippColors.warning, backgroundColor: KlippColors.surfaceWarning },
+  aiDraftPanel: { gap: 8, padding: 11, borderRadius: 16, borderWidth: 1, borderColor: KlippColors.warning, backgroundColor: KlippColors.surfaceWarning },
   aiDraftText: { color: KlippColors.navy, fontSize: 11, lineHeight: 17 },
   aiDraftSources: { color: KlippColors.muted, fontSize: 9, lineHeight: 13 },
   quickReplyRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  quickReplyChip: { paddingHorizontal: 9, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white },
+  quickReplyChip: { paddingHorizontal: 9, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white },
   quickReplyText: { color: RoleThemes.admin.accentStrong, fontSize: 10, fontWeight: '800' },
   actionButton: { flexGrow: 1, minWidth: 70 },
   messageList: { maxHeight: 340, minHeight: 150, paddingVertical: 4 },
-  messageCard: { padding: 10, borderRadius: 12, backgroundColor: KlippColors.surfaceMuted, marginBottom: 7, gap: 5 },
+  messageCard: { padding: 10, borderRadius: 16, backgroundColor: KlippColors.surfaceMuted, marginBottom: 7, gap: 5 },
   messageStaff: { backgroundColor: KlippColors.surfaceSuccess },
   messageAssistant: { backgroundColor: KlippColors.surfaceBlue },
   messageInternal: { backgroundColor: KlippColors.surfaceWarning, borderWidth: 1, borderColor: KlippColors.warning },
@@ -1030,16 +1029,16 @@ const styles = StyleSheet.create({
   messageBody: { color: KlippColors.navy, fontSize: 11, lineHeight: 16 },
   composer: { gap: 8, padding: 10, borderRadius: 14, backgroundColor: KlippColors.surfaceMuted },
   noteToggle: { flexDirection: 'row', gap: 5 },
-  toggle: { borderRadius: 10, paddingVertical: 6, paddingHorizontal: 11, backgroundColor: KlippColors.surfaceMuted },
+  toggle: { borderRadius: 16, paddingVertical: 6, paddingHorizontal: 11, backgroundColor: KlippColors.surfaceMuted },
   toggleActive: { backgroundColor: KlippColors.cobaltDark },
   toggleInternal: { backgroundColor: KlippColors.surfaceWarning },
   toggleText: { color: KlippColors.muted, fontSize: 9, fontWeight: '800' },
   toggleTextActive: { color: KlippColors.white },
-  replyInput: { minHeight: 60, maxHeight: 130, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: KlippColors.border, color: KlippColors.navy, backgroundColor: KlippColors.white, fontSize: 11, textAlignVertical: 'top' },
+  replyInput: { minHeight: 60, maxHeight: 130, padding: 10, borderRadius: 16, borderWidth: 1, borderColor: KlippColors.border, color: KlippColors.navy, backgroundColor: KlippColors.white, fontSize: 11, textAlignVertical: 'top' },
   resolution: { padding: 10, borderRadius: 14, backgroundColor: KlippColors.surfaceMuted, gap: 7 },
   resolutionInput: { minHeight: 56 },
   paymentSection: { borderTopWidth: 1, borderTopColor: KlippColors.border, paddingTop: 10, gap: 8 },
-  paymentCard: { padding: 10, borderRadius: 13, borderWidth: 1, borderColor: KlippColors.border, gap: 6 },
+  paymentCard: { padding: 10, borderRadius: 16, borderWidth: 1, borderColor: KlippColors.border, gap: 6 },
   paymentAmount: { color: KlippColors.navy, fontSize: 17, fontWeight: '900' },
   paymentWarning: { color: KlippColors.warning, fontSize: 10, lineHeight: 14, fontWeight: '700' },
   refundReference: { color: KlippColors.muted, fontSize: 8, fontWeight: '700' },
@@ -1056,7 +1055,7 @@ const styles = StyleSheet.create({
   knowledgeEditor: { gap: 10, padding: 14 },
   knowledgeHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   articlePills: { gap: 7, paddingVertical: 2 },
-  articlePill: { width: 150, padding: 9, borderRadius: 11, backgroundColor: KlippColors.surfaceMuted, borderWidth: 1, borderColor: KlippColors.border, gap: 4 },
+  articlePill: { width: 150, padding: 9, borderRadius: 16, backgroundColor: KlippColors.surfaceMuted, borderWidth: 1, borderColor: KlippColors.border, gap: 4 },
   articlePillActive: { backgroundColor: KlippColors.surfaceBlue, borderColor: KlippColors.cobaltDark },
   articlePillTitle: { color: KlippColors.navy, fontSize: 9, fontWeight: '900' },
   articlePillTitleActive: { color: RoleThemes.admin.accentStrong },
@@ -1068,10 +1067,10 @@ const styles = StyleSheet.create({
   publishLabel: { color: KlippColors.navy, fontSize: 10, fontWeight: '800' },
   fieldLabel: { color: KlippColors.navy, fontSize: 10, fontWeight: '900' },
   refundReasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  reasonChip: { borderRadius: 12, borderWidth: 1, borderColor: KlippColors.border, paddingVertical: 7, paddingHorizontal: 10, backgroundColor: KlippColors.white },
+  reasonChip: { borderRadius: 16, borderWidth: 1, borderColor: KlippColors.border, paddingVertical: 7, paddingHorizontal: 10, backgroundColor: KlippColors.white },
   reasonChipActive: { backgroundColor: KlippColors.cobaltDark, borderColor: KlippColors.cobaltDark },
   reasonText: { color: KlippColors.muted, fontSize: 9, fontWeight: '800' },
   reasonTextActive: { color: KlippColors.white },
-  refundInput: { minHeight: 42, borderRadius: 11, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, paddingHorizontal: 11, paddingVertical: 9, color: KlippColors.navy, fontSize: 12 },
+  refundInput: { minHeight: 42, borderRadius: 16, backgroundColor: KlippColors.white, borderWidth: 1, borderColor: KlippColors.border, paddingHorizontal: 11, paddingVertical: 9, color: KlippColors.navy, fontSize: 12 },
   refundReason: { minHeight: 72, textAlignVertical: 'top' },
 });
