@@ -21,7 +21,7 @@ function createKlippTheme(role: KlippRole, mode: ThemeMode): Theme {
     colors: {
       ...base.colors,
       primary: roleTheme.accent,
-      onPrimary: KlippColors.white,
+      onPrimary: roleTheme.onAccent,
       primaryContainer: accentSurface,
       onPrimaryContainer: dark ? KlippColors.darkInk : roleTheme.accentStrong,
       primaryFixed: roleTheme.accentSoft,
