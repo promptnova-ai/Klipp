@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SymbolView } from 'expo-symbols';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { useAuth } from '@/components/auth-provider';
@@ -55,11 +55,31 @@ export function ClientBookingsScreen() {
   const [currentTime, setCurrentTime] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);\n  const [checkoutBusyId, setCheckoutBusyId] = useState<string | null>(null);
   const [sendingMessageId, setSendingMessageId] = useState<string | null>(null);
   const sendingMessageLock = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const startStripeCheckout = useCallback(async (bookingId: string) => {
+    if (checkoutBusyId) return;
+    setCheckoutBusyId(bookingId);
+    setError(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke('stripe-create-checkout-session', {
+        body: { bookingId },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.checkoutUrl || typeof data.checkoutUrl !== 'string') {
+        throw new Error(data?.error || 'No pudimos iniciar el pago seguro.');
+      }
+      await Linking.openURL(data.checkoutUrl);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos abrir el pago seguro de Stripe.');
+    } finally {
+      setCheckoutBusyId(null);
+    }
+  }, [checkoutBusyId]);
 
   const loadBookings = useCallback(async () => {
     if (!userId) { setBookings([]); setLoading(false); return; }
@@ -442,7 +462,20 @@ export function ClientBookingsScreen() {
                   : payment
                     ? 'Todavía no se ha confirmado el pago. La reserva no está confirmada.'
                     : 'El pago con tarjeta aún no está habilitado. No realices transferencias ni pagos fuera de Klipp.';
-              return <View style={styles.payment}><Text style={styles.paymentTitle}>{paymentTitle}</Text><Text style={styles.body}>{paymentMessage}</Text></View>;
+              return (
+                <View style={styles.payment}>
+                  <Text style={styles.paymentTitle}>{paymentTitle}</Text>
+                  <Text style={styles.body}>{paymentMessage}</Text>
+                  {payment?.status !== 'held' && payment?.status !== 'released' && (
+                    <PrimaryButton
+                      title={checkoutBusyId === booking.id ? 'Conectando con Stripe…' : 'Pagar de forma segura'}
+                      loading={checkoutBusyId === booking.id}
+                      disabled={checkoutBusyId !== null}
+                      onPress={() => void startStripeCheckout(booking.id)}
+                    />
+                  )}
+                </View>
+              );
             })()}
             {booking.status === 'completed' && <PrimaryButton title={busyId === booking.id ? 'Confirmando…' : 'Confirmar servicio'} loading={busyId === booking.id} disabled={busyId === booking.id} onPress={() => void confirmService(booking.id)} />}
             {canReview && (
