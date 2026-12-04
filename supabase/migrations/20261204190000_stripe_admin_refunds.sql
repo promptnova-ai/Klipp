@@ -201,7 +201,7 @@ RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $$
 DECLARE
   v_request_actor uuid;
   v_payment_id uuid;
@@ -224,7 +224,7 @@ BEGIN
     );
   END IF;
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.stripe_apply_refund_event(
   p_event_id text,
