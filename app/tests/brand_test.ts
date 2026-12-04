@@ -30,6 +30,7 @@ Deno.test("role primary actions have accessible foreground contrast", () => {
 Deno.test("semantic status text meets WCAG AA on its tinted surface", () => {
   assertAccessiblePair(KlippColors.blueDark, KlippColors.surfaceBlue, "Info status");
   assertAccessiblePair(RoleThemes.pro.accentStrong, RoleThemes.pro.accentSoft, "PRO status");
+  assertAccessiblePair(KlippColors.tealDark, KlippColors.surfaceCoral, "Legacy PRO status alias");
   assertAccessiblePair(KlippColors.success, KlippColors.surfaceSuccess, "Success status");
   assertAccessiblePair(KlippColors.warning, KlippColors.surfaceWarning, "Warning status");
   assertAccessiblePair(KlippColors.danger, KlippColors.surfaceDanger, "Danger status");
