@@ -63,8 +63,8 @@ Deno.serve(async (req) => {
   const attempt = attemptRows[0] as { payment_id: string; amount_minor: number; currency: string };
   const form = new URLSearchParams();
   form.set("mode", "payment");
-  form.set("success_url", `${appOrigin.replace(/\/$/, "")}/payment/success?session_id={CHECKOUT_SESSION_ID}`);
-  form.set("cancel_url", `${appOrigin.replace(/\/$/, "")}/payment/cancel?booking_id=${encodeURIComponent(bookingId)}`);
+  form.set("success_url", `${appOrigin.replace(/\/$/, "")}/bookings?checkout=success&session_id={CHECKOUT_SESSION_ID}`);
+  form.set("cancel_url", `${appOrigin.replace(/\/$/, "")}/bookings?checkout=cancelled&booking_id=${encodeURIComponent(bookingId)}`);
   form.set("client_reference_id", bookingId);
   form.set("metadata[booking_id]", bookingId);
   form.set("metadata[payment_id]", attempt.payment_id);
