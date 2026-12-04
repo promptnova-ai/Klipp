@@ -5,6 +5,7 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { KlippColors } from '@/lib/brand';
 import { supabase } from '../../lib/supabase';
 
 const REGISTERED_TOKEN_KEY = 'klipp.registered-expo-push-token';
@@ -23,7 +24,7 @@ export async function configureNotificationChannelsAsync() {
         description: 'Alertas urgentes para aceptar o rechazar nuevos servicios.',
         importance: AndroidImportance.MAX,
         vibrationPattern: [0, 400, 180, 400, 180, 700],
-        lightColor: '#E45D42',
+        lightColor: KlippColors.coral,
         sound: 'default',
         lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
       }),
