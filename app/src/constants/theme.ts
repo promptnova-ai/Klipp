@@ -15,9 +15,9 @@ export const Colors = {
   dark: {
     text: '#F8FAFC',
     background: KlippColors.navyDeep,
-    backgroundElement: '#1B2942',
-    backgroundSelected: '#293A5A',
-    textSecondary: '#B5C0D0',
+    backgroundElement: KlippColors.surface,
+    backgroundSelected: KlippColors.surfaceBlue,
+    textSecondary: KlippColors.muted,
   },
 } as const;
 

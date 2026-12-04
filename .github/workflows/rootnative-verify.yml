@@ -1,32 +1,38 @@
-name: RootNative install and validate
+name: App validation
 
 on:
   workflow_dispatch:
   push:
     branches:
+      - "**"
+    paths:
+      - "app/**"
+      - ".github/workflows/**"
+  pull_request:
+    branches:
+      - main
+      - ui/door-hub-inspired-klipp
       - feat/klipp-visual-only-rootnative
     paths:
-      - "app/package.json"
-      - ".github/workflows/rootnative-verify.yml"
+      - "app/**"
+      - ".github/workflows/**"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: rootnative-verify-${{ github.ref }}
-  cancel-in-progress: false
+  group: app-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  install-and-validate:
+  validate:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: app
     steps:
-      - name: Check out feature branch
+      - name: Check out source
         uses: actions/checkout@v4
-        with:
-          persist-credentials: true
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -35,32 +41,16 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      - name: Generate the npm lockfile from package.json
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
-      - name: Commit the reproducible lockfile
-        working-directory: .
-        run: |
-          if git diff --quiet -- app/package-lock.json; then
-            echo "package-lock.json is already synchronized."
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add app/package-lock.json
-            git commit -m "chore(app): lock RootNative UI dependencies"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
-
-      - name: Install exactly from the lockfile
+      - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Lint RootNative integration and shared UI
-        run: npx eslint src/app/_layout.tsx src/components/ui-primitives.tsx src/lib/rootnative-theme.ts src/lib/brand.ts
+      - name: Lint application
+        run: npx eslint src
 
-      - name: Run TypeScript
+      - name: Type-check application
         run: npx tsc --noEmit
 
-      - name: Export web app
+      - name: Export web application
         run: npx expo export --platform web
         env:
           EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
