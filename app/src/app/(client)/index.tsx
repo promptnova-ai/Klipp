@@ -309,7 +309,7 @@ export default function ClientHomeScreen() {
 
       {!search && (
         <View style={styles.greetingBlock}>
-          <Text style={styles.sectionEyebrow}>TU DÍA, MÁS FÁCIL</Text>
+          <Text style={styles.greetingEyebrow}>TU DÍA, MÁS FÁCIL</Text>
           <Text style={styles.greeting}>Hola{firstName ? `, ${firstName}` : ''}. ¿Qué necesitas?</Text>
           <Text style={styles.greetingSubtitle}>Servicios de confianza, directamente donde estés.</Text>
         </View>
@@ -537,6 +537,7 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, height: 52, color: KlippColors.navy, fontSize: 14 },
   clearSearch: { padding: 5 },
   greetingBlock: { gap: 7, marginTop: 4, padding: 24, borderRadius: 26, backgroundColor: KlippColors.ink, borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)', overflow: 'hidden', shadowColor: KlippColors.ink, shadowOpacity: 0.12, shadowOffset: { width: 0, height: 12 }, shadowRadius: 24, elevation: 4, minHeight: 154 },
+  greetingEyebrow: { color: KlippColors.mint, fontSize: 9, fontWeight: '900', letterSpacing: 1.4 },
   greeting: { color: KlippColors.white, fontSize: 29, lineHeight: 36, fontWeight: '900', letterSpacing: -0.85 },
   greetingSubtitle: { color: '#D9DEEF', fontSize: 14, lineHeight: 22, maxWidth: 520 },
   catalogHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
