@@ -2,7 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import {
   appendPaymentId,
   calculateItbisMinorUnits,
-  createAzulRequestHash,
+  createAzulHoldRequestHash,
   escapeHtml,
   loadAzulConfig,
   sha256Hex,
@@ -95,7 +95,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     declinedUrl,
     cancelUrl,
   };
-  const authHash = await createAzulRequestHash(fields, config.authKey);
+  const authHash = await createAzulHoldRequestHash(fields, config.authKey);
 
   const hiddenFields: Record<string, string> = {
     MerchantId: config.merchantId,
@@ -103,6 +103,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     MerchantType: config.merchantType,
     CurrencyCode: config.currencyCode,
     OrderNumber: attempt.provider_order_number,
+    TrxType: 'HOLD',
     Amount: amount,
     ITBIS: itbis,
     ApprovedUrl: approvedUrl,
