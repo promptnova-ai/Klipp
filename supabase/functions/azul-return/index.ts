@@ -20,6 +20,18 @@ function response(status: number, message: string): Response {
   });
 }
 
+function jsonResponse(status: number, body: Record<string, unknown>): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store, private',
+      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
 function redirectResult(paymentId: string, status: string, platform: 'web' | 'native'): Response {
   const configured = Deno.env.get('KLIPP_PAYMENT_RETURN_URL')?.trim();
   if (platform === 'native') {
@@ -47,7 +59,7 @@ function redirectResult(paymentId: string, status: string, platform: 'web' | 'na
     + '<meta name="color-scheme" content="dark"><title>Volver a Klipp</title></head>'
     + '<body style="margin:0;background:#0A0A0B;color:#F4F4F5;font:16px system-ui;display:grid;min-height:100vh;place-items:center">'
     + '<main style="max-width:460px;margin:24px;padding:28px;border:1px solid #3F3F46;border-radius:20px;background:#18181B">'
-    + '<h1>Pago procesado</h1><p style="color:#D4D4D8">Vuelve a Klipp para consultar el estado actualizado de tu reserva.</p>'
+    + '<h1>Operación procesada</h1><p style="color:#D4D4D8">Vuelve a Klipp para consultar el estado actualizado de tu reserva.</p>'
     + '<a style="display:inline-block;padding:13px 18px;border-radius:12px;background:#EAB308;color:#0A0A0B;font-weight:700;text-decoration:none" href="'
     + escapeHtml(deepLink) + '">Volver a Klipp</a></main></body></html>';
   return new Response(page, {
@@ -92,15 +104,22 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   const params = await readParameters(request);
   const paymentId = params.get('paymentId') ?? '';
+  const flow = params.get('flow') ?? 'approved';
   const platformValue = params.get('platform') ?? 'native';
+  const callbackMode = params.get('callbackMode') ?? 'browser';
   if (!/^[0-9a-f-]{36}$/i.test(paymentId)) return response(400, 'Invalid payment reference.');
   if (platformValue !== 'web' && platformValue !== 'native') return response(400, 'Invalid return platform.');
+  if (callbackMode !== 'browser' && callbackMode !== 'server') return response(400, 'Invalid callback mode.');
+  if (!['approved', 'declined', 'cancelled', 'post', 'void'].includes(flow)) return response(400, 'Invalid AZUL transaction flow.');
+  if (callbackMode === 'server' && flow !== 'post' && flow !== 'void') return response(400, 'Invalid server callback flow.');
   const platform = platformValue as 'web' | 'native';
 
   const receivedHash = params.get('AuthHash') ?? params.get('AUTHHASH') ?? '';
-  // AZUL CancelUrl does not return a signed transaction payload. A cancellation
-  // is only a UI outcome; it never changes the payment or booking state.
-  if (!receivedHash) return redirectResult(paymentId, 'cancelled', platform);
+  // CancelUrl is a browser navigation, not a signed financial result.
+  if (!receivedHash) {
+    if (callbackMode === 'server') return jsonResponse(409, { success: false, status: 'unsigned_callback' });
+    return redirectResult(paymentId, 'cancelled', platform);
+  }
 
   const fields: AzulResponseFields = {
     orderNumber: params.get('OrderNumber') ?? '',
@@ -115,19 +134,25 @@ Deno.serve(async (request: Request): Promise<Response> => {
   };
 
   if (!fields.orderNumber || !/^[0-9]+$/.test(fields.amount) || !fields.isoCode) {
-    return response(400, 'AZUL response is incomplete.');
+    return callbackMode === 'server'
+      ? jsonResponse(400, { success: false, error: 'incomplete_azul_response' })
+      : response(400, 'AZUL response is incomplete.');
   }
 
   const expectedHash = await createAzulResponseHash(fields, authKey);
   if (!verifyHexHash(receivedHash, expectedHash)) {
-    return response(400, 'AZUL response signature is invalid.');
+    return callbackMode === 'server'
+      ? jsonResponse(400, { success: false, error: 'invalid_azul_signature' })
+      : response(400, 'AZUL response signature is invalid.');
   }
 
   let amountDop: number;
   try {
     amountDop = fromMinorUnits(fields.amount);
   } catch {
-    return response(400, 'AZUL response amount is invalid.');
+    return callbackMode === 'server'
+      ? jsonResponse(400, { success: false, error: 'invalid_azul_amount' })
+      : response(400, 'AZUL response amount is invalid.');
   }
 
   const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
@@ -135,42 +160,98 @@ Deno.serve(async (request: Request): Promise<Response> => {
   });
   const { data: payment, error: paymentError } = await serviceClient
     .from('payments')
-    .select('id, provider_order_number, status, response_code, provider_amount_dop')
+    .select('id, provider_order_number, azul_order_id, status, response_code, provider_amount_dop')
     .eq('id', paymentId)
     .eq('provider', 'azul')
     .eq('provider_order_number', fields.orderNumber)
     .maybeSingle();
 
-  if (paymentError || !payment) return response(404, 'AZUL payment attempt was not found.');
+  if (paymentError || !payment) {
+    return callbackMode === 'server'
+      ? jsonResponse(404, { success: false, error: 'payment_not_found' })
+      : response(404, 'AZUL payment attempt was not found.');
+  }
 
-  const { error: finalizeError } = await serviceClient.rpc('finalize_azul_payment_attempt', {
-    p_payment_id: payment.id,
-    p_provider_order_number: fields.orderNumber,
-    p_amount_dop: amountDop,
-    p_response_code: fields.isoCode,
-    p_authorization_code: fields.authorizationCode || null,
-    p_rrn: fields.rrn || null,
-    p_auth_hash_verified: true,
-  });
+  let finalizeError: { message: string } | null = null;
+  if (flow === 'post') {
+    const result = await serviceClient.rpc('finalize_azul_post', {
+      p_payment_id: payment.id,
+      p_provider_order_number: fields.orderNumber,
+      p_azul_order_id: payment.azul_order_id,
+      p_amount_dop: amountDop,
+      p_response_code: fields.isoCode,
+      p_authorization_code: fields.authorizationCode || null,
+      p_rrn: fields.rrn || null,
+      p_auth_hash_verified: true,
+    });
+    finalizeError = result.error;
+  } else if (flow === 'void') {
+    const result = await serviceClient.rpc('finalize_azul_void', {
+      p_payment_id: payment.id,
+      p_provider_order_number: fields.orderNumber,
+      p_azul_order_id: payment.azul_order_id,
+      p_amount_dop: amountDop,
+      p_response_code: fields.isoCode,
+      p_authorization_code: fields.authorizationCode || null,
+      p_rrn: fields.rrn || null,
+      p_auth_hash_verified: true,
+    });
+    finalizeError = result.error;
+  } else {
+    const azulOrderId = params.get('AzulOrderId') ?? params.get('AzulOrderID') ?? '';
+    const result = await serviceClient.rpc('finalize_azul_payment_attempt', {
+      p_payment_id: payment.id,
+      p_provider_order_number: fields.orderNumber,
+      p_amount_dop: amountDop,
+      p_response_code: fields.isoCode,
+      p_authorization_code: fields.authorizationCode || null,
+      p_rrn: fields.rrn || null,
+      p_auth_hash_verified: true,
+      p_azul_order_id: azulOrderId || null,
+    });
+    finalizeError = result.error;
+  }
 
   if (finalizeError) {
     const { data: current } = await serviceClient
       .from('payments')
-      .select('status, response_code, provider_amount_dop')
+      .select('status, response_code, provider_amount_dop, azul_order_id, captured_at, voided_at')
       .eq('id', payment.id)
       .eq('provider', 'azul')
       .maybeSingle();
-    const duplicate = current
-      && current.status === (fields.isoCode === '00' ? 'held' : 'failed')
-      && current.response_code === fields.isoCode
-      && Number(current.provider_amount_dop) === amountDop;
-    if (!duplicate) return response(409, 'AZUL payment result could not be finalized; contact Klipp support.');
+
+    const duplicate = flow === 'post'
+      ? current?.status === 'released' && Boolean(current.captured_at)
+      : flow === 'void'
+        ? current?.status === 'voided' && Boolean(current.voided_at)
+        : current?.status === (fields.isoCode === '00' ? 'held' : 'failed')
+          && current?.response_code === fields.isoCode
+          && Number(current?.provider_amount_dop) === amountDop
+          && (flow !== 'approved' || current?.azul_order_id === (params.get('AzulOrderId') ?? params.get('AzulOrderID') ?? null));
+    if (!duplicate) {
+      return callbackMode === 'server'
+        ? jsonResponse(409, { success: false, error: 'azul_result_not_finalized' })
+        : response(409, 'AZUL payment result could not be finalized; contact Klipp support.');
+    }
+  }
+
+  const { data: finalPayment, error: finalPaymentError } = await serviceClient
+    .from('payments')
+    .select('status, void_required_at, refund_required_at, reconciliation_required_at, captured_at, voided_at')
+    .eq('id', payment.id)
+    .eq('provider', 'azul')
+    .maybeSingle();
+
+  if (finalPaymentError || !finalPayment) {
+    return callbackMode === 'server'
+      ? jsonResponse(500, { success: false, error: 'payment_status_unavailable' })
+      : response(500, 'Payment status could not be read after finalization.');
   }
 
   const providerMessage = cleanProviderText(
     [fields.responseMessage, fields.errorDescription, fields.responseCode].filter(Boolean).join(' — '),
   );
-  if (providerMessage) {
+  if (providerMessage && !finalPayment.reconciliation_required_at && !finalPayment.void_required_at && !finalPayment.refund_required_at) {
     await serviceClient
       .from('payments')
       .update({ response_message: providerMessage })
@@ -178,20 +259,22 @@ Deno.serve(async (request: Request): Promise<Response> => {
       .eq('provider', 'azul');
   }
 
-  const { data: finalPayment, error: finalPaymentError } = await serviceClient
-    .from('payments')
-    .select('status, refund_required_at, reconciliation_required_at')
-    .eq('id', payment.id)
-    .eq('provider', 'azul')
-    .maybeSingle();
-
-  if (finalPaymentError || !finalPayment) return response(500, 'Payment status could not be read after finalization.');
-
   let resultStatus = 'pending';
   if (finalPayment.status === 'failed') resultStatus = 'failed';
-  else if (finalPayment.status === 'held' && finalPayment.refund_required_at) resultStatus = 'review_required';
-  else if (finalPayment.status === 'held') resultStatus = 'paid';
+  else if (finalPayment.status === 'voided' || finalPayment.voided_at) resultStatus = 'voided';
+  else if (finalPayment.refund_required_at) resultStatus = 'refund_required';
+  else if (finalPayment.void_required_at) resultStatus = 'void_required';
   else if (finalPayment.reconciliation_required_at) resultStatus = 'review_required';
+  else if (finalPayment.status === 'held') resultStatus = 'authorized';
+  else if (finalPayment.status === 'released' && finalPayment.captured_at) resultStatus = 'paid';
+
+  if (callbackMode === 'server') {
+    return jsonResponse(200, {
+      success: resultStatus === (flow === 'post' ? 'paid' : 'voided'),
+      status: resultStatus,
+      paymentId: payment.id,
+    });
+  }
 
   return redirectResult(payment.id, resultStatus, platform);
 });
