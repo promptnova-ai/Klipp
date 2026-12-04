@@ -3,6 +3,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
+import { KlippColors } from '@/lib/brand';
 import { supabase } from '../../lib/supabase';
 
 export const PRO_LOCATION_TASK = 'KLIPP_PRO_LOCATION_TRACKING';
