@@ -27,6 +27,13 @@ function money(minor: number) {
   return new Intl.NumberFormat('es-DO', { style: 'currency', currency: 'DOP' }).format(minor / 100);
 }
 
+function paymentStatusLabel(status: string) {
+  if (status === 'held') return 'RETENIDO';
+  if (status === 'released') return 'LIBERADO';
+  if (status === 'refunded') return 'DEVUELTO';
+  return status.toUpperCase();
+}
+
 export function AdminFinancePanel({ canReconcile = false }: { canReconcile?: boolean }) {
   const [payments, setPayments] = useState<RefundablePayment[]>([]);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
@@ -126,14 +133,15 @@ export function AdminFinancePanel({ canReconcile = false }: { canReconcile?: boo
         <SurfaceCard key={payment.payment_id} style={styles.card}>
           <View style={styles.row}>
             <Text style={styles.paymentTitle}>{payment.client_name || 'Cliente'}</Text>
-            <StatusPill label={payment.payment_status.toUpperCase()} tone={payment.payment_status === 'refunded' ? 'success' : 'info'} />
+            <StatusPill label={paymentStatusLabel(payment.payment_status)} tone={payment.payment_status === 'refunded' ? 'success' : 'info'} />
           </View>
           <Text style={styles.body}>Reserva {payment.booking_id.slice(0, 8)} · {payment.booking_status}</Text>
           <Text style={styles.body}>Profesional: {payment.professional_name || 'Sin asignar'}</Text>
           <View style={styles.amountRow}>
             <View><Text style={styles.label}>Cobrado</Text><Text style={styles.amount}>{money(payment.amount_minor)}</Text></View>
             <View><Text style={styles.label}>Devuelto</Text><Text style={styles.amount}>{money(payment.refunded_minor)}</Text></View>
-            <View><Text style={styles.label}>Pendiente</Text><Text style={styles.amount}>{money(payment.remaining_minor)}</Text></View>
+            <View><Text style={styles.label}>En curso</Text><Text style={styles.amount}>{money(payment.reserved_minor)}</Text></View>
+            <View><Text style={styles.label}>Disponible</Text><Text style={styles.amount}>{money(payment.remaining_minor)}</Text></View>
           </View>
           <Text style={styles.meta}>Creado: {new Date(payment.created_at).toLocaleString('es-DO')}</Text>
           {canReconcile && payment.remaining_minor > 0 && payment.payment_status !== 'refunded' && (
