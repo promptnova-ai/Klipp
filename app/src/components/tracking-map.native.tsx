@@ -65,8 +65,8 @@ export function TrackingMap({
   return (
     <View style={styles.container}>
       <MapView ref={map} initialRegion={region} style={StyleSheet.absoluteFill}>
-        <Polyline coordinates={routeCoordinates} strokeColor="#208AEF" strokeWidth={4} />
-        <Marker coordinate={clientCoordinate} title="Tu destino" description="Dirección del servicio" pinColor="#208AEF" />
+        <Polyline coordinates={routeCoordinates} strokeColor="KlippColors.cobalt" strokeWidth={4} />
+        <Marker coordinate={clientCoordinate} title="Tu destino" description="Dirección del servicio" pinColor="KlippColors.cobalt" />
         <Marker ref={marker} coordinate={proCoordinate} title="Tu profesional" description="Ubicación actual" pinColor="#F59E0B" />
       </MapView>
     </View>
@@ -74,5 +74,5 @@ export function TrackingMap({
 }
 
 const styles = StyleSheet.create({
-  container: { height: 360, overflow: 'hidden', borderRadius: 20, backgroundColor: '#E8EEF7' },
+  container: { height: 360, overflow: 'hidden', borderRadius: 20, backgroundColor: 'KlippColors.surfaceMuted' },
 });
