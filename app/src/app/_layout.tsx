@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
-import { ThemeProvider } from '@rootnative/core';\nimport { PortalHost } from '@rootnative/components';
+import { ThemeProvider } from '@rootnative/core';
+import { PortalHost } from '@rootnative/components';
 
 import { AuthProvider } from '@/components/auth-provider';
 import { NotificationResponseHandler } from '@/components/notification-response-handler';

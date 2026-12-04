@@ -1,9 +1,19 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { SymbolView } from 'expo-symbols';
-import {\n  BottomSheet as RootNativeBottomSheet,\n  Button as RootNativeButton,\n  Card as RootNativeCard,\n  Checkbox as RootNativeCheckbox,\n  Chip as RootNativeChip,\n  Dialog as RootNativeDialog,\n  Radio as RootNativeRadio,\n  Switch as RootNativeSwitch,\n  TextField as RootNativeTextField,\n} from '@rootnative/components';
 import {
-  AccessibilityInfo, Animated, Easing, Modal, Platform,
-  Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  BottomSheet as RootNativeBottomSheet,
+  Button as RootNativeButton,
+  Card as RootNativeCard,
+  Checkbox as RootNativeCheckbox,
+  Chip as RootNativeChip,
+  Dialog as RootNativeDialog,
+  Radio as RootNativeRadio,
+  Switch as RootNativeSwitch,
+  TextField as RootNativeTextField,
+} from '@rootnative/components';
+import {
+  AccessibilityInfo, Animated, Easing, Platform,
+  Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 
@@ -209,6 +219,7 @@ export function KlippTextField({
   label, helperText, error, leading, trailing, containerStyle, inputStyle, ...inputProps
 }: KlippTextFieldProps) {
   const { editable, placeholderTextColor: _placeholderTextColor, ...nativeProps } = inputProps;
+  void _placeholderTextColor;
   return (
     <View style={[styles.field, containerStyle]}>
       <View style={styles.fieldRoot}>
@@ -599,7 +610,11 @@ const styles = StyleSheet.create({
   buttonText: { color: KlippColors.navy, fontSize: 14, fontWeight: '800' },
   buttonTextOnColor: { color: KlippColors.white },
   buttonTextQuiet: { color: KlippColors.blueDark },
-  field: { gap: 7 },\n  fieldRoot: { position: 'relative' },\n  rootNativeField: { width: '100%' },\n  fieldInputWithTrailing: { paddingRight: 54 },\n  fieldTrailing: { position: 'absolute', right: 8, top: 24, height: 48, justifyContent: 'center' },
+  field: { gap: 7 },
+  fieldRoot: { position: 'relative' },
+  rootNativeField: { width: '100%' },
+  fieldInputWithTrailing: { paddingRight: 54 },
+  fieldTrailing: { position: 'absolute', right: 8, top: 24, height: 48, justifyContent: 'center' },
   selectTrigger: { minHeight: KlippLayout.controlHeight, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 15, borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.input, backgroundColor: KlippColors.surface },
   selectValue: { color: KlippColors.navy, fontSize: 14, fontWeight: '700' },
   selectPlaceholder: { color: KlippColors.hint, fontWeight: '500' },

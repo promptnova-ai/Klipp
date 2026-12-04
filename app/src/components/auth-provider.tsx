@@ -96,7 +96,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!session) return;
 
     let mounted = true;
-    setLoading(true);
     void supabase
       .from('profiles')
       .select('id, role, full_name, phone, avatar_url, created_at')
