@@ -1,10 +1,19 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { isValidElement, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { SymbolView } from 'expo-symbols';
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, Easing, Modal, Platform,
-  Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  AccessibilityInfo, Animated, Easing, Platform,
+  Pressable, ScrollView, StyleSheet, Text, View,
   type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
+
+import { Button as RootNativeButton } from '@rootnative/components/button';
+import { Card as RootNativeCard } from '@rootnative/components/card';
+import { Chip as RootNativeChip } from '@rootnative/components/chip';
+import { TextField as RootNativeTextField } from '@rootnative/components/text-field';
+import { Switch as RootNativeSwitch } from '@rootnative/components/switch';
+import { BottomSheet as RootNativeBottomSheet } from '@rootnative/components/bottom-sheet';
+import { Dialog as RootNativeDialog } from '@rootnative/components/dialog';
+import { Menu as RootNativeMenu } from '@rootnative/components/menu';
 
 import {
   KlippColors, KlippElevation, KlippLayout, KlippMotion, KlippShape, RoleThemes,
@@ -119,16 +128,14 @@ type SurfaceCardProps = {
 };
 
 export function SurfaceCard({ children, style, variant = 'default' }: SurfaceCardProps) {
+  const rootVariant = variant === 'outlined' ? 'outlined' : variant === 'muted' ? 'filled' : 'elevated';
+  const containerColor = variant === 'muted' ? KlippColors.surfaceMuted : KlippColors.white;
   return (
-    <View style={[
-      styles.surface,
-      variant === 'outlined' && styles.surfaceOutlined,
-      variant === 'muted' && styles.surfaceMuted,
-      variant === 'raised' && styles.surfaceRaised,
-      style,
-    ]}>
+    <RootNativeCard variant={rootVariant} containerColor={containerColor}
+      style={[styles.surface, variant === 'outlined' && styles.surfaceOutlined,
+        variant === 'muted' && styles.surfaceMuted, variant === 'raised' && styles.surfaceRaised, style]}>
       {children}
-    </View>
+    </RootNativeCard>
   );
 }
 
@@ -151,12 +158,12 @@ type StatusPillProps = { label: string; tone?: 'info' | 'success' | 'warning' | 
 
 const toneStyles = {
   info: { backgroundColor: KlippColors.surfaceBlue, color: KlippColors.blueDark },
-  success: { backgroundColor: KlippColors.surfaceTeal, color: KlippColors.tealDark },
+  success: { backgroundColor: KlippColors.surfaceSuccess, color: KlippColors.success },
   warning: { backgroundColor: KlippColors.surfaceAmber, color: KlippColors.warning },
   danger: { backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger },
   neutral: { backgroundColor: KlippColors.surfaceMuted, color: KlippColors.slate },
-  pro: { backgroundColor: KlippColors.surfaceTeal, color: KlippColors.tealDark },
-  admin: { backgroundColor: KlippColors.surfaceViolet, color: RoleThemes.admin.accentStrong },
+  pro: { backgroundColor: RoleThemes.pro.accentSoft, color: RoleThemes.pro.accentStrong },
+  admin: { backgroundColor: RoleThemes.admin.accentSoft, color: RoleThemes.admin.accentStrong },
 } as const;
 
 export function StatusPill({ label, tone = 'neutral' }: StatusPillProps) {
@@ -172,32 +179,21 @@ type PrimaryButtonProps = {
 export function PrimaryButton({
   title, onPress, disabled = false, loading = false, variant = 'primary', style, accentColor,
 }: PrimaryButtonProps) {
-  const isPrimary = variant === 'primary';
-  const isDanger = variant === 'danger';
+  const rootVariant = variant === 'secondary' ? 'outlined' : variant === 'quiet' ? 'tonal' : 'filled';
+  const containerColor = variant === 'danger' ? KlippColors.danger
+    : variant === 'primary' ? accentColor ?? RoleThemes.client.accentStrong
+    : variant === 'quiet' ? KlippColors.surfaceMuted : KlippColors.white;
+  const contentColor = variant === 'primary' || variant === 'danger'
+    ? KlippColors.white : accentColor ?? RoleThemes.client.accentStrong;
   return (
-    <MotionPressable
-      accessibilityLabel={title}
-      accessibilityState={{ busy: loading }}
-      onPress={onPress}
-      disabled={disabled || loading}
-      style={[
-        styles.button, isPrimary && styles.buttonPrimary,
-        variant === 'secondary' && styles.buttonSecondary,
-        variant === 'quiet' && styles.buttonQuiet,
-        accentColor && variant === 'secondary' ? { borderColor: accentColor } : null,
-        isDanger && styles.buttonDanger,
-        accentColor && isPrimary && { backgroundColor: accentColor, shadowColor: accentColor },
-        (disabled || loading) && styles.buttonDisabled, style,
-      ]}>
-      {loading
-        ? <ActivityIndicator color={isPrimary || isDanger ? KlippColors.white : KlippColors.navy} />
-        : <Text style={[
-            styles.buttonText,
-            (isPrimary || isDanger) && styles.buttonTextOnColor,
-            variant === 'quiet' && styles.buttonTextQuiet,
-            accentColor && (variant === 'secondary' || variant === 'quiet') ? { color: accentColor } : null,
-          ]}>{title}</Text>}
-    </MotionPressable>
+    <RootNativeButton accessibilityLabel={title} accessibilityState={{ busy: loading }}
+      onPress={onPress} disabled={disabled || loading} loading={loading}
+      variant={rootVariant} size="large" shape="square"
+      containerColor={containerColor} contentColor={contentColor}
+      style={[{ minHeight: KlippLayout.controlHeight, paddingHorizontal: KlippSpacing[5],
+        minWidth: 112, borderRadius: KlippShape.control }, style]}>
+      {title}
+    </RootNativeButton>
   );
 }
 
@@ -209,21 +205,17 @@ type KlippTextFieldProps = Omit<TextInputProps, 'style'> & {
 export function KlippTextField({
   label, helperText, error, leading, trailing, containerStyle, inputStyle, ...inputProps
 }: KlippTextFieldProps) {
+  const { editable = true, placeholderTextColor: _placeholderTextColor, ...rootInputProps } = inputProps;
   return (
     <View style={[styles.field, containerStyle]}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <View style={[styles.fieldControl, !!error && styles.fieldControlError]}>
-        {leading ? <View style={styles.fieldAffix}>{leading}</View> : null}
-        <TextInput
-          accessibilityLabel={inputProps.accessibilityLabel ?? label}
-          placeholderTextColor={KlippColors.hint}
-          {...inputProps}
-          style={[styles.fieldInput, inputStyle]}
-        />
-        {trailing ? <View style={styles.fieldAffix}>{trailing}</View> : null}
-      </View>
-      {error ? <Text accessibilityRole="alert" style={styles.fieldError}>{error}</Text> : null}
-      {!error && helperText ? <Text style={styles.fieldHelper}>{helperText}</Text> : null}
+      <RootNativeTextField {...rootInputProps}
+        accessibilityLabel={inputProps.accessibilityLabel ?? label}
+        label={label} variant="outlined" disabled={!editable}
+        supportingText={error ? undefined : helperText} errorText={error}
+        leadingIcon={isValidElement(leading) ? leading : undefined}
+        trailingIcon={isValidElement(trailing) ? trailing : undefined}
+        containerColor={KlippColors.white} contentColor={KlippColors.ink}
+        inputStyle={[{ color: KlippColors.ink }, inputStyle]} />
     </View>
   );
 }
@@ -239,35 +231,20 @@ type KlippSearchFieldProps = Omit<TextInputProps, 'style'> & {
 
 /** Search input with consistent focus, icon, clear affordance and touch feedback. */
 export function KlippSearchField({
-  accessibilityLabel, onClear, containerStyle, inputStyle, accentColor = KlippColors.blueDark, ...inputProps
+  accessibilityLabel, onClear, containerStyle, inputStyle, accentColor = KlippColors.cobaltDark, ...inputProps
 }: KlippSearchFieldProps) {
+  const { editable = true, placeholderTextColor: _placeholderTextColor, ...rootInputProps } = inputProps;
+  const canClear = Boolean(inputProps.value) && Boolean(onClear);
   return (
-    <View style={[styles.searchField, containerStyle]}>
-      <SymbolView
-        name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
-        tintColor={accentColor}
-        size={19}
-      />
-      <TextInput
-        {...inputProps}
-        accessibilityLabel={accessibilityLabel}
-        placeholderTextColor={KlippColors.muted}
-        returnKeyType={inputProps.returnKeyType ?? 'search'}
-        style={[styles.searchFieldInput, inputStyle]}
-      />
-      {!!inputProps.value && onClear ? (
-        <MotionPressable
-          accessibilityRole="button"
-          accessibilityLabel="Limpiar búsqueda"
-          onPress={onClear}
-          style={styles.searchClear}>
-          <SymbolView
-            name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
-            tintColor={KlippColors.muted}
-            size={18}
-          />
-        </MotionPressable>
-      ) : null}
+    <View style={[{ width: '100%' }, containerStyle]}>
+      <RootNativeTextField {...rootInputProps}
+        accessibilityLabel={accessibilityLabel} variant="outlined" disabled={!editable}
+        leadingIcon={<SymbolView name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }} tintColor={accentColor} size={19} />}
+        trailingIcon={canClear ? <SymbolView name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }} tintColor={KlippColors.muted} size={18} /> : undefined}
+        onTrailingIconPress={canClear ? onClear : undefined}
+        trailingIconAccessibilityLabel="Limpiar búsqueda"
+        containerColor={KlippColors.white} contentColor={KlippColors.ink}
+        inputStyle={[{ minHeight: 48, fontSize: 14, color: KlippColors.ink }, inputStyle]} />
     </View>
   );
 }
@@ -281,15 +258,13 @@ export function KlippChip({
   label, selected = false, onPress, disabled = false, accessibilityRole = 'button', accentColor, accentSoftColor,
 }: KlippChipProps) {
   return (
-    <MotionPressable
-      accessibilityRole={accessibilityRole}
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      disabled={disabled}
-      style={[styles.chip, selected && styles.chipSelected, selected && accentColor ? { borderColor: accentColor } : null, selected && accentSoftColor ? { backgroundColor: accentSoftColor } : null, disabled && styles.buttonDisabled]}>
-      <Text style={[styles.chipText, selected && styles.chipTextSelected, selected && accentColor ? { color: accentColor } : null]}>{label}</Text>
-    </MotionPressable>
+    <RootNativeChip variant="filter" selected={selected} onPress={onPress}
+      disabled={disabled} accessibilityRole={accessibilityRole}
+      containerColor={selected ? accentSoftColor ?? KlippColors.surfaceBlue : KlippColors.white}
+      contentColor={selected ? accentColor ?? KlippColors.cobaltDark : KlippColors.slate}
+      labelStyle={{ fontWeight: '700' }}>
+      {label}
+    </RootNativeChip>
   );
 }
 
@@ -311,21 +286,22 @@ export function KlippChoiceCard({
   title, subtitle, selected, onPress, disabled = false, mode = 'radio', style, accentColor, accentSoftColor,
 }: KlippChoiceCardProps) {
   return (
-    <MotionPressable
-      accessibilityRole={mode}
-      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
-      accessibilityState={mode === 'checkbox' ? { checked: selected } : { selected }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[styles.choiceCard, selected && styles.choiceCardSelected, selected && accentColor ? { borderColor: accentColor } : null, selected && accentSoftColor ? { backgroundColor: accentSoftColor } : null, disabled && styles.buttonDisabled, style]}>
+    <RootNativeCard variant="outlined"
+      containerColor={selected ? accentSoftColor ?? KlippColors.surfaceBlue : KlippColors.white}
+      onPress={onPress} disabled={disabled}
+      style={[{ minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12,
+        paddingHorizontal: 15, paddingVertical: 12, borderWidth: selected ? 1.5 : 1,
+        borderColor: selected ? accentColor ?? KlippColors.cobaltDark : KlippColors.border,
+        borderRadius: KlippShape.panel, opacity: disabled ? KlippState.disabledOpacity : 1 }, style]}>
       <View style={styles.choiceCardCopy}>
-        <Text style={[styles.choiceCardTitle, selected && styles.choiceCardTitleSelected, selected && accentColor ? { color: accentColor } : null]}>{title}</Text>
+        <Text style={[styles.choiceCardTitle, selected && { color: accentColor ?? KlippColors.cobaltDark }]}>{title}</Text>
         {subtitle ? <Text style={styles.choiceCardSubtitle}>{subtitle}</Text> : null}
       </View>
-      <View style={[mode === 'checkbox' ? styles.choiceCheckbox : styles.choiceRadio, selected && styles.choiceIndicatorSelected, selected && accentColor ? { borderColor: accentColor, backgroundColor: accentColor } : null]}>
+      <View style={[mode === 'checkbox' ? styles.choiceCheckbox : styles.choiceRadio,
+        selected && { borderColor: accentColor ?? KlippColors.cobaltDark, backgroundColor: accentColor ?? KlippColors.cobaltDark }]}>
         {selected ? <Text style={styles.choiceIndicatorMark}>{mode === 'checkbox' ? '✓' : ''}</Text> : null}
       </View>
-    </MotionPressable>
+    </RootNativeCard>
   );
 }
 
@@ -340,7 +316,7 @@ type KlippSwitchRowProps = {
 
 /** Consistent accessible switch row for notification and preference settings. */
 export function KlippSwitchRow({
-  title, description, value, onValueChange, disabled = false, accentColor = KlippColors.blueDark,
+  title, description, value, onValueChange, disabled = false, accentColor = KlippColors.cobaltDark,
 }: KlippSwitchRowProps) {
   return (
     <View style={[styles.switchRow, disabled && styles.switchRowDisabled]}>
@@ -348,14 +324,10 @@ export function KlippSwitchRow({
         <Text style={styles.switchTitle}>{title}</Text>
         {description ? <Text style={styles.switchDescription}>{description}</Text> : null}
       </View>
-      <Switch
-        accessibilityLabel={title}
-        accessibilityState={{ disabled, checked: value }}
-        disabled={disabled}
-        value={value}
-        onValueChange={onValueChange}
-        trackColor={{ true: accentColor, false: KlippColors.border }}
-      />
+      <RootNativeSwitch accessibilityLabel={title}
+        accessibilityState={{ disabled, checked: value }} disabled={disabled}
+        value={value} onValueChange={onValueChange}
+        containerColor={value ? accentColor : undefined} />
     </View>
   );
 }
@@ -404,45 +376,39 @@ export function KlippSelect({
 }: KlippSelectProps) {
   const [visible, setVisible] = useState(false);
   const selected = options.find((option) => option.value === value);
-
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ disabled, expanded: visible }}
-        disabled={disabled}
-        onPress={() => setVisible(true)}
-        style={[styles.selectTrigger, accentColor ? { borderColor: accentColor } : null, disabled && styles.buttonDisabled]}>
-        <Text style={[styles.selectValue, !selected && styles.selectPlaceholder]}>
-          {selected?.label ?? placeholder}
-        </Text>
-        <Text style={[styles.selectChevron, accentColor ? { color: accentColor } : null]}>⌄</Text>
-      </Pressable>
+      <RootNativeMenu visible={visible} onDismiss={() => setVisible(false)}
+        maxHeight={460} containerColor={KlippColors.white}
+        anchorStyle={{ width: '100%' }}
+        anchor={
+          <RootNativeButton accessibilityLabel={label}
+            accessibilityState={{ disabled, expanded: visible }} disabled={disabled}
+            onPress={() => setVisible(true)} variant="outlined" size="large" shape="square"
+            containerColor={KlippColors.white} contentColor={accentColor ?? KlippColors.ink}
+            trailingIcon={<SymbolView name={{ ios: 'chevron.down', android: 'arrow_drop_down', web: 'arrow_drop_down' }}
+              tintColor={accentColor ?? KlippColors.cobaltDark} size={19} />}
+            style={{ minHeight: KlippLayout.controlHeight, width: '100%', paddingHorizontal: 15,
+              justifyContent: 'space-between', borderRadius: KlippShape.input }}>
+            {selected?.label ?? placeholder}
+          </RootNativeButton>
+        }>
+        {options.map((option) => {
+          const active = option.value === value;
+          return (
+            <RootNativeMenu.Item
+              key={option.value}
+              label={option.label}
+              trailingText={active ? '✓' : undefined}
+              onPress={() => { onChange(option.value); setVisible(false); }}
+              containerColor={active ? accentSoftColor ?? KlippColors.surfaceBlue : undefined}
+              contentColor={active ? accentColor ?? KlippColors.cobaltDark : undefined}
+            />
+          );
+        })}
+      </RootNativeMenu>
       {helperText ? <Text style={styles.fieldHelper}>{helperText}</Text> : null}
-      <KlippBottomSheet visible={visible} onClose={() => setVisible(false)} maxHeight={460} accessibilityLabel={label}>
-        <Text accessibilityRole="header" style={styles.selectTitle}>{label}</Text>
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.selectOptions}>
-          {options.map((option) => {
-            const active = option.value === value;
-            return (
-              <Pressable
-                key={option.value}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                onPress={() => {
-                  onChange(option.value);
-                  setVisible(false);
-                }}
-                style={[styles.selectOption, active && styles.selectOptionSelected, active && accentColor ? { borderColor: accentColor } : null, active && accentSoftColor ? { backgroundColor: accentSoftColor } : null]}>
-                <Text style={[styles.selectOptionText, active && styles.selectOptionTextSelected, active && accentColor ? { color: accentColor } : null]}>{option.label}</Text>
-                {active ? <Text style={[styles.selectCheck, accentColor ? { color: accentColor } : null]}>✓</Text> : null}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </KlippBottomSheet>
     </View>
   );
 }
@@ -507,17 +473,15 @@ type KlippBottomSheetProps = { visible: boolean; onClose: () => void; children: 
 export function KlippBottomSheet({
   visible, onClose, children, maxHeight, accessibilityLabel = 'Panel de selección',
 }: KlippBottomSheetProps) {
-  const reducedMotion = useReducedMotionPreference();
   return (
-    <Modal animationType={reducedMotion ? 'none' : 'slide'} transparent visible={visible} statusBarTranslucent onRequestClose={onClose}>
-      <View style={styles.sheetOverlay}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar panel" onPress={onClose} style={StyleSheet.absoluteFill} />
-        <View accessibilityViewIsModal accessibilityLabel={accessibilityLabel} style={[styles.sheetPanel, { maxHeight: maxHeight ?? '92%' }]}>
-          <View style={styles.sheetHandle} />
-          {children}
-        </View>
-      </View>
-    </Modal>
+    <RootNativeBottomSheet visible={visible} onDismiss={onClose} variant="modal"
+      containerColor={KlippColors.white} showDragHandle insetBottom
+      scrimAccessibilityLabel={`Cerrar ${accessibilityLabel}`}
+      style={{ width: '100%', maxWidth: 760, maxHeight: maxHeight ?? '92%',
+        alignSelf: 'center', paddingHorizontal: 20, paddingTop: 10,
+        borderTopLeftRadius: KlippShape.sheetTop, borderTopRightRadius: KlippShape.sheetTop }}>
+      {children}
+    </RootNativeBottomSheet>
   );
 }
 
@@ -530,21 +494,24 @@ type KlippConfirmDialogProps = {
 export function KlippConfirmDialog({
   visible, title, description, confirmLabel, cancelLabel = 'Cancelar', busy = false, onConfirm, onCancel,
 }: KlippConfirmDialogProps) {
-  const reducedMotion = useReducedMotionPreference();
   return (
-    <Modal visible={visible} transparent animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={onCancel}>
-      <View style={styles.dialogOverlay}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar confirmación" disabled={busy} onPress={onCancel} style={StyleSheet.absoluteFill} />
-        <View accessibilityViewIsModal style={styles.dialogCard}>
-          <Text accessibilityRole="header" style={styles.dialogTitle}>{title}</Text>
-          <Text style={styles.dialogDescription}>{description}</Text>
-          <View style={styles.dialogActions}>
-            <PrimaryButton title={cancelLabel} variant="secondary" disabled={busy} onPress={onCancel} style={styles.dialogButton} />
-            <PrimaryButton title={confirmLabel} variant="primary" loading={busy} disabled={busy} onPress={onConfirm} style={styles.dialogButton} />
-          </View>
-        </View>
-      </View>
-    </Modal>
+    <RootNativeDialog visible={visible} onDismiss={onCancel} dismissable={!busy}
+      variant="basic" containerColor={KlippColors.white} role="dialog"
+      style={{ width: '100%', maxWidth: 440, padding: 22, borderRadius: KlippShape.dialog }}>
+      <RootNativeDialog.Title style={styles.dialogTitle}>{title}</RootNativeDialog.Title>
+      <RootNativeDialog.Content style={{ paddingTop: 8 }}>
+        <Text style={styles.dialogDescription}>{description}</Text>
+      </RootNativeDialog.Content>
+      <RootNativeDialog.Actions style={styles.dialogActions}>
+        <RootNativeButton variant="outlined" size="medium" shape="square"
+          disabled={busy} onPress={onCancel} containerColor={KlippColors.white}
+          contentColor={KlippColors.cobaltDark} style={styles.dialogButton}>{cancelLabel}</RootNativeButton>
+        <RootNativeButton variant="filled" size="medium" shape="square"
+          loading={busy} disabled={busy} onPress={onConfirm}
+          containerColor={KlippColors.cobaltDark} contentColor={KlippColors.white}
+          style={styles.dialogButton}>{confirmLabel}</RootNativeButton>
+      </RootNativeDialog.Actions>
+    </RootNativeDialog>
   );
 }
 
@@ -568,7 +535,7 @@ export function SkeletonBlock({ width = '100%', height = 16, radius = KlippShape
 }
 
 const styles = StyleSheet.create({
-  surface: { padding: KlippSpacing[5], borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.card, backgroundColor: KlippColors.surface, shadowColor: KlippColors.navy, ...KlippElevation.card },
+  surface: { padding: KlippSpacing[5], borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.card, backgroundColor: KlippColors.surface, ...KlippElevation.card },
   surfaceOutlined: { backgroundColor: KlippColors.white, shadowOpacity: 0 },
   surfaceMuted: { backgroundColor: KlippColors.surfaceMuted, shadowOpacity: 0, borderColor: 'transparent' },
   surfaceRaised: { ...KlippElevation.raised },

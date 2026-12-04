@@ -345,7 +345,7 @@ export function ProRegistrationScreen() {
     <SafeAreaView style={styles.safeArea}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <View style={styles.header}>
-          <PrimaryButton title="Volver" variant="quiet" onPress={() => step === 0 ? router.back() : animateToStep(step - 1)} accentColor={KlippColors.tealDark} style={styles.backButton} />
+          <PrimaryButton title="Volver" variant="quiet" onPress={() => step === 0 ? router.back() : animateToStep(step - 1)} accentColor={RoleThemes.pro.accentStrong} style={styles.backButton} />
           <View style={styles.brandRow}>
             <KlippMark size={38} />
             <View style={styles.brandCopy}>
@@ -383,8 +383,8 @@ export function ProRegistrationScreen() {
                 <KlippTextField label="Una breve presentación" multiline onChangeText={setBio} placeholder="Cuéntales a tus futuros clientes qué te hace especial..." value={bio} inputStyle={{ minHeight: 94, textAlignVertical: 'top' }} />
                 <View style={styles.transportSection}>
                   <KlippSelect
-                    accentColor={KlippColors.tealDark}
-                    accentSoftColor={KlippColors.surfaceTeal}
+                    accentColor={RoleThemes.pro.accentStrong}
+                    accentSoftColor={RoleThemes.pro.accentSoft}
                     label="¿Cómo te trasladas al domicilio?"
                     value={transportType}
                     placeholder="Selecciona tu medio de transporte"
@@ -416,7 +416,7 @@ export function ProRegistrationScreen() {
                     <View style={styles.catalogErrorCard}>
                       <Text style={styles.catalogErrorTitle}>No pudimos cargar las profesiones</Text>
                       <Text style={styles.helper}>{catalogError}</Text>
-                      <PrimaryButton title="Reintentar" variant="secondary" accentColor={KlippColors.tealDark} onPress={retryCatalog} />
+                      <PrimaryButton title="Reintentar" variant="secondary" accentColor={RoleThemes.pro.accentStrong} onPress={retryCatalog} />
                     </View>
                   ) : catalog.map((service) => {
                     const selected = selectedServiceId === service.id;
@@ -427,8 +427,8 @@ export function ProRegistrationScreen() {
                         subtitle={service.description ?? undefined}
                         selected={selected}
                         onPress={() => chooseProfession(service.id)}
-                        accentColor={KlippColors.tealDark}
-                        accentSoftColor={KlippColors.surfaceTeal}
+                        accentColor={RoleThemes.pro.accentStrong}
+                        accentSoftColor={RoleThemes.pro.accentSoft}
                       />
                     );
                   })}
@@ -504,8 +504,8 @@ export function ProRegistrationScreen() {
                   subtitle="Klipp no proporciona herramientas ni materiales. El profesional debe acudir con todo lo necesario para realizar el servicio. No se utilizarán los materiales del cliente."
                   selected={equipmentConfirmed}
                   mode="checkbox"
-                  accentColor={KlippColors.tealDark}
-                  accentSoftColor={KlippColors.surfaceTeal}
+                  accentColor={RoleThemes.pro.accentStrong}
+                  accentSoftColor={RoleThemes.pro.accentSoft}
                   onPress={() => setEquipmentConfirmed((value) => !value)}
                   style={styles.equipmentConsent}
                 />
@@ -521,7 +521,7 @@ export function ProRegistrationScreen() {
                     <Text style={styles.helper}>Clientes dentro del círculo podrán encontrarte.</Text>
                   </View>
                 </View>
-                <PrimaryButton title={center ? 'Actualizar con mi ubicación' : 'Usar mi ubicación actual'} variant="secondary" accentColor={KlippColors.tealDark} loading={locating} disabled={locating} onPress={() => void requestCurrentLocation()} />
+                <PrimaryButton title={center ? 'Actualizar con mi ubicación' : 'Usar mi ubicación actual'} variant="secondary" accentColor={RoleThemes.pro.accentStrong} loading={locating} disabled={locating} onPress={() => void requestCurrentLocation()} />
                 {center ? (
                   <CoverageRadiusPicker center={center} onChange={setCenter} radiusMeters={radiusKm * 1000} />
                 ) : (
@@ -570,16 +570,16 @@ export function ProRegistrationScreen() {
               <View accessibilityRole="status" style={styles.noticeCard}>
                 <Text style={styles.noticeIcon}>✉</Text>
                 <Text style={styles.noticeText}>{notice}</Text>
-                <PrimaryButton title="Ir a iniciar sesión" variant="secondary" onPress={() => router.replace('/(auth)/login')} accentColor={KlippColors.tealDark} />
+                <PrimaryButton title="Ir a iniciar sesión" variant="secondary" onPress={() => router.replace('/(auth)/login')} accentColor={RoleThemes.pro.accentStrong} />
               </View>
             )}
           </Animated.View>
         </ScrollView>
         <View style={styles.footer}>
           {step < steps.length - 1 ? (
-            <PrimaryButton title="Continuar →" onPress={continueRegistration} accentColor={KlippColors.tealDark} style={styles.footerAction} />
+            <PrimaryButton title="Continuar →" onPress={continueRegistration} accentColor={RoleThemes.pro.accentStrong} style={styles.footerAction} />
           ) : (
-            <PrimaryButton title="Crear cuenta profesional →" loading={busy} disabled={busy || Boolean(notice)} onPress={() => void createProfessionalAccount()} accentColor={KlippColors.tealDark} style={styles.footerAction} />
+            <PrimaryButton title="Crear cuenta profesional →" loading={busy} disabled={busy || Boolean(notice)} onPress={() => void createProfessionalAccount()} accentColor={RoleThemes.pro.accentStrong} style={styles.footerAction} />
           )}
           <View style={styles.footerTextRow}>
             <Text style={styles.footerText}>¿Ya tienes una cuenta?</Text>
@@ -594,7 +594,7 @@ export function ProRegistrationScreen() {
 }
 
 function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return <KlippChip label={label} selected={selected} onPress={onPress} accessibilityRole="button" accentColor={KlippColors.tealDark} accentSoftColor={KlippColors.surfaceTeal} />;
+  return <KlippChip label={label} selected={selected} onPress={onPress} accessibilityRole="button" accentColor={RoleThemes.pro.accentStrong} accentSoftColor={RoleThemes.pro.accentSoft} />;
 }
 
 const styles = StyleSheet.create({
@@ -629,17 +629,17 @@ const styles = StyleSheet.create({
   loading: { minHeight: 160, alignItems: 'center', justifyContent: 'center', gap: 10 },
   catalogErrorCard: { padding: 18, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 24, backgroundColor: KlippColors.white, gap: 11 },
   catalogErrorTitle: { color: KlippColors.navy, fontSize: 15, fontWeight: '800' },
-  retryButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: KlippColors.surfaceTeal },
+  retryButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: RoleThemes.pro.accentSoft },
   retryButtonText: { color: RoleThemes.pro.accentStrong, fontSize: 13, fontWeight: '800' },
   serviceCard: { padding: 17, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 22, backgroundColor: KlippColors.white, gap: 14, shadowColor: KlippColors.navy, shadowOpacity: 0.025, shadowOffset: { width: 0, height: 6 }, shadowRadius: 14, elevation: 2 },
-  serviceCardSelected: { borderColor: KlippColors.surfaceTeal, backgroundColor: KlippColors.canvas },
+  serviceCardSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: KlippColors.canvas },
   professionOption: { minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 13, padding: 15, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white },
-  professionOptionSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: KlippColors.surfaceTeal },
+  professionOptionSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: RoleThemes.pro.accentSoft },
   radioOuter: { width: 21, height: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: KlippColors.border, borderRadius: 99 },
   radioOuterSelected: { borderColor: RoleThemes.pro.accent },
   radioInner: { width: 10, height: 10, borderRadius: 99, backgroundColor: RoleThemes.pro.accent },
   tierCard: { gap: 11, paddingTop: 13, borderTopWidth: 1, borderTopColor: KlippColors.border },
-  equipmentConsent: { flexDirection: 'row', alignItems: 'flex-start', gap: 13, padding: 17, borderWidth: 1, borderColor: KlippColors.surfaceTeal, borderRadius: 18, backgroundColor: KlippColors.surfaceTeal },
+  equipmentConsent: { flexDirection: 'row', alignItems: 'flex-start', gap: 13, padding: 17, borderWidth: 1, borderColor: KlippColors.mint, borderRadius: 18, backgroundColor: KlippColors.surfaceMint },
   equipmentItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 11, paddingVertical: 8 },
   emptyState: { color: KlippColors.muted, fontSize: 13, lineHeight: 20, paddingVertical: 10 },
   equipmentBullet: { color: RoleThemes.pro.accentStrong, fontSize: 15, fontWeight: '900' },
@@ -655,24 +655,24 @@ const styles = StyleSheet.create({
   helper: { color: KlippColors.muted, fontSize: 12, lineHeight: 18 },
   selectionNote: { color: RoleThemes.pro.accentStrong, fontSize: 13, fontWeight: '800', textAlign: 'center' },
   locationIntro: { flexDirection: 'row', alignItems: 'center', gap: 13 },
-  locationIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: KlippColors.surfaceTeal },
+  locationIcon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: RoleThemes.pro.accentSoft },
   locationPin: { color: RoleThemes.pro.accent, fontSize: 25, fontWeight: '800' },
   locationCopy: { flex: 1, gap: 3 },
   cardTitle: { color: KlippColors.navy, fontSize: 15, fontWeight: '800' },
-  locationButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: KlippColors.surfaceTeal },
+  locationButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: RoleThemes.pro.accentSoft },
   locationButtonText: { color: RoleThemes.pro.accentStrong, fontSize: 13, fontWeight: '800' },
   testLocationButtonText: { color: KlippColors.slate, fontSize: 12, fontWeight: '700', textAlign: 'center' },
   noLocation: { minHeight: 122, alignItems: 'center', justifyContent: 'center', padding: 16, borderRadius: 16, backgroundColor: KlippColors.surfaceMuted, gap: 6 },
   noLocationTitle: { color: KlippColors.navy, fontSize: 14, fontWeight: '800' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 39, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 999, backgroundColor: KlippColors.white },
-  chipSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: KlippColors.surfaceTeal },
+  chipSelected: { borderColor: RoleThemes.pro.accent, backgroundColor: RoleThemes.pro.accentSoft },
   chipText: { color: KlippColors.slate, fontSize: 12, fontWeight: '700' },
   chipTextSelected: { color: RoleThemes.pro.accentStrong, fontWeight: '800' },
   divider: { height: 1, backgroundColor: KlippColors.divider },
   timeRow: { flexDirection: 'row', gap: 14 },
-  summaryCard: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 17, borderWidth: 1, borderColor: KlippColors.surfaceTeal, borderRadius: 18, backgroundColor: KlippColors.surfaceTeal },
-  summaryIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: KlippColors.surfaceTeal },
+  summaryCard: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 17, borderWidth: 1, borderColor: RoleThemes.pro.accentSoft, borderRadius: 18, backgroundColor: RoleThemes.pro.accentSoft },
+  summaryIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: RoleThemes.pro.accentSoft },
   summaryIconText: { color: RoleThemes.pro.accentStrong, fontSize: 17, fontWeight: '900' },
   summaryCopy: { flex: 1, gap: 4 },
   privacyNote: { color: KlippColors.muted, fontSize: 11, lineHeight: 17 },
@@ -689,9 +689,9 @@ const styles = StyleSheet.create({
   footerLink: { color: RoleThemes.pro.accentStrong, fontWeight: '900' },
   pressed: { opacity: 0.88 },
   error: { padding: 13, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 14, backgroundColor: KlippColors.surfaceRose, color: KlippColors.danger, fontSize: 13, lineHeight: 19 },
-  noticeCard: { alignItems: 'center', padding: 20, borderWidth: 1, borderColor: KlippColors.surfaceTeal, borderRadius: 18, backgroundColor: KlippColors.surfaceTeal, gap: 10 },
-  noticeIcon: { color: KlippColors.tealDark, fontSize: 22 },
-  noticeText: { color: KlippColors.tealDark, fontSize: 13, lineHeight: 20, textAlign: 'center' },
-  loginButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 19, borderRadius: 13, backgroundColor: KlippColors.surfaceTeal },
-  loginButtonText: { color: KlippColors.tealDark, fontSize: 13, fontWeight: '800' },
+  noticeCard: { alignItems: 'center', padding: 20, borderWidth: 1, borderColor: KlippColors.surfaceSuccess, borderRadius: 18, backgroundColor: KlippColors.surfaceSuccess, gap: 10 },
+  noticeIcon: { color: KlippColors.success, fontSize: 22 },
+  noticeText: { color: KlippColors.success, fontSize: 13, lineHeight: 20, textAlign: 'center' },
+  loginButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 19, borderRadius: 13, backgroundColor: RoleThemes.pro.accentSoft },
+  loginButtonText: { color: RoleThemes.pro.accentStrong, fontSize: 13, fontWeight: '800' },
 });

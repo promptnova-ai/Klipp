@@ -1,25 +1,89 @@
 /**
- * Klipp semantic design tokens following RootNative's theme categories:
- * colour, typography, spacing, shape, elevation, motion and state.
- * Klipp's Caribbean brand and role accents remain the source of truth.
+ * Klipp Caribbean Utility design system.
+ * Theme tokens are consumed by RootNative's app-wide provider and shared component layer.
+ * App-specific compositions preserve the approved Caribbean role accents.
+ * Role accents follow the approved Caribbean Utility reference:
+ * cobalt for Client/Admin and coral for Klipp PRO.
  */
 export const KlippColors = {
-  navy: '#10213B', navyDeep: '#0B172A', slate: '#334155',
-  blue: '#087EFA', blueDark: '#0668D5', teal: '#00C9B7', tealDark: '#00796B',
-  coral: '#FF6B57', gold: '#D49700', goldLight: '#FFF5D9',
-  canvas: '#F6F8FB', white: '#FFFFFF', muted: '#64748B', border: '#E7ECF2',
-  input: '#F5F7FA', hint: '#8793A5', danger: '#B42318', success: '#16845B',
-  warning: '#A86B00', ink: '#10213B', surface: '#FFFFFF', surfaceRaised: '#FFFFFF',
-  surfaceMuted: '#F7F9FC', surfaceBlue: '#EAF4FF', surfaceTeal: '#E7FAF7',
-  surfaceViolet: '#F1EDFA', surfaceAmber: '#FFF8E8', surfaceRose: '#FFF1F0',
-  divider: '#E9EEF4', focus: 'rgba(8, 126, 250, 0.24)',
-  overlay: 'rgba(11, 23, 42, 0.58)',
+  // Canonical Caribbean palette
+  cobalt: '#3D5AFE',
+  cobaltDark: '#3048D8',
+  coral: '#FF7058',
+  coralDark: '#E65C45',
+  mint: '#BCEBD8',
+  ivory: '#F7F5F0',
+  ink: '#171B2D',
+  white: '#FFFFFF',
+  muted: '#72778A',
+  border: '#E8E5DE',
+  surface: '#FFFFFF',
+  surfaceRaised: '#FFFFFF',
+  surfaceMuted: '#F1EFE9',
+  surfaceBlue: '#E9EDFF',
+  surfaceCoral: '#FFF0EC',
+  surfaceMint: '#E7F7F0',
+  surfaceSuccess: '#E8F7EE',
+  surfaceWarning: '#FFF4DB',
+  surfaceDanger: '#FEECEB',
+  danger: '#C43F35',
+  success: '#247A5A',
+  warning: '#A85A25',
+  slate: '#3D4358',
+  darkCanvas: '#111525',
+  darkSurface: '#22283D',
+  darkSurfaceSelected: '#303B68',
+  darkInk: '#F7F5F0',
+  darkMuted: '#B7BDCE',
+
+  // Compatibility aliases: keep existing screens on the canonical palette
+  navy: '#171B2D',
+  navyDeep: '#111525',
+  blue: '#3D5AFE',
+  blueDark: '#3048D8',
+  teal: '#FF7058',
+  tealDark: '#E65C45',
+  gold: '#FF7058',
+  goldLight: '#FFF4DB',
+  canvas: '#F7F5F0',
+  input: '#F1EFE9',
+  hint: '#72778A',
+  surfaceTeal: '#E8F7EE',
+  surfaceViolet: '#E9EDFF',
+  surfaceAmber: '#FFF4DB',
+  surfaceRose: '#FEECEB',
+  divider: '#E8E5DE',
+  focus: 'rgba(61, 90, 254, 0.24)',
+  overlay: 'rgba(23, 27, 45, 0.58)',
+  overlaySubtle: 'rgba(255, 255, 255, 0.09)',
 } as const;
 
 export const RoleThemes = {
-  client: { accent: KlippColors.blue, accentStrong: KlippColors.blueDark, accentSoft: KlippColors.surfaceBlue, canvas: KlippColors.canvas, ink: KlippColors.navy, label: 'CLIENTE' },
-  pro: { accent: KlippColors.teal, accentStrong: KlippColors.tealDark, accentSoft: KlippColors.surfaceTeal, canvas: '#F4FAF9', ink: '#123C39', label: 'KLIPP PRO' },
-  admin: { accent: '#7051C8', accentStrong: '#593DAA', accentSoft: KlippColors.surfaceViolet, canvas: '#F7F6FB', ink: '#27213F', label: 'ADMINISTRACIÓN' },
+  // The page template is shared. Only the semantic role accent changes.
+  client: {
+    accent: KlippColors.cobalt,
+    accentStrong: KlippColors.cobaltDark,
+    accentSoft: KlippColors.surfaceBlue,
+    canvas: KlippColors.ivory,
+    ink: KlippColors.ink,
+    label: 'CLIENTE',
+  },
+  pro: {
+    accent: KlippColors.coral,
+    accentStrong: KlippColors.coralDark,
+    accentSoft: KlippColors.surfaceCoral,
+    canvas: KlippColors.ivory,
+    ink: KlippColors.ink,
+    label: 'KLIPP PRO',
+  },
+  admin: {
+    accent: KlippColors.cobalt,
+    accentStrong: KlippColors.cobaltDark,
+    accentSoft: KlippColors.surfaceBlue,
+    canvas: KlippColors.ivory,
+    ink: KlippColors.ink,
+    label: 'ADMINISTRACIÓN',
+  },
 } as const;
 
 export type KlippRole = keyof typeof RoleThemes;
@@ -30,40 +94,41 @@ export const KlippSpacing = {
 } as const;
 
 export const KlippTypography = {
-  display: { fontSize: 34, lineHeight: 40, fontWeight: '900' as const, letterSpacing: -1.05 },
-  headline: { fontSize: 28, lineHeight: 34, fontWeight: '800' as const, letterSpacing: -0.75 },
-  titleLarge: { fontSize: 21, lineHeight: 27, fontWeight: '800' as const, letterSpacing: -0.35 },
-  title: { fontSize: 17, lineHeight: 23, fontWeight: '800' as const },
-  body: { fontSize: 14, lineHeight: 21, fontWeight: '400' as const },
-  bodySmall: { fontSize: 12, lineHeight: 18, fontWeight: '400' as const },
-  label: { fontSize: 12, lineHeight: 16, fontWeight: '700' as const },
-  caption: { fontSize: 10, lineHeight: 14, fontWeight: '700' as const, letterSpacing: 0.3 },
+  display: { fontSize: 36, lineHeight: 42, fontWeight: '800' as const, letterSpacing: -0.8 },
+  headline: { fontSize: 30, lineHeight: 36, fontWeight: '800' as const, letterSpacing: -0.7 },
+  titleLarge: { fontSize: 22, lineHeight: 29, fontWeight: '800' as const, letterSpacing: -0.45 },
+  title: { fontSize: 19, lineHeight: 25, fontWeight: '800' as const },
+  body: { fontSize: 15, lineHeight: 22, fontWeight: '400' as const },
+  bodySmall: { fontSize: 13, lineHeight: 19, fontWeight: '400' as const },
+  label: { fontSize: 13, lineHeight: 18, fontWeight: '700' as const },
+  caption: { fontSize: 11, lineHeight: 15, fontWeight: '700' as const, letterSpacing: 0.2 },
 } as const;
 
 export const KlippShape = {
-  card: 22, cardLarge: 28, panel: 20, control: 15, input: 14, chip: 999, sheetTop: 28, dialog: 24,
+  small: 8, medium: 12, card: 22, cardLarge: 28, panel: 20,
+  control: 16, input: 16, chip: 999, sheetTop: 28, dialog: 24,
 } as const;
 
 export const KlippElevation = {
-  card: { shadowOpacity: 0.045, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
-  raised: { shadowOpacity: 0.08, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 4 },
-  floating: { shadowOpacity: 0.14, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 7 },
+  card: { shadowColor: '#171B2D', shadowOpacity: 0.035, shadowRadius: 20, shadowOffset: { width: 0, height: 7 }, elevation: 2 },
+  raised: { shadowColor: '#171B2D', shadowOpacity: 0.08, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 4 },
+  floating: { shadowColor: '#171B2D', shadowOpacity: 0.10, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 5 },
 } as const;
 
 export const KlippMotion = {
-  fast: 120, standard: 200, screen: 260, slow: 340, pressScale: 0.985,
-  screenOffset: 10, sheetDuration: 280, reduceMotionDuration: 0,
+  fast: 140, standard: 220, screen: 280, slow: 360,
+  pressScale: 0.985, screenOffset: 12, sheetDuration: 280, reduceMotionDuration: 0,
+} as const;
+
+export const KlippState = {
+  pressedOpacity: 0.88, hoveredOpacity: 0.94, disabledOpacity: 0.48,
+  selectedBorderWidth: 1.5, focusRingWidth: 3,
 } as const;
 
 export const KlippLayout = {
   pageGutter: 24, pageGutterCompact: 16, contentMaxWidth: 1120, contentNarrowWidth: 760,
   radiusCard: KlippShape.card, radiusCardLarge: KlippShape.cardLarge,
   radiusControl: KlippShape.control, radiusPill: KlippShape.chip,
-  controlHeight: 52, sectionGap: 28, cardGap: 16,
-  radiusInput: KlippShape.input, minTouchTarget: 48,
-} as const;
-
-export const KlippState = {
-  pressedOpacity: 0.88, hoveredOpacity: 0.94, disabledOpacity: 0.48,
-  selectedBorderWidth: 1.5, focusRingWidth: 3,
+  controlHeight: 54, sectionGap: 28, cardGap: 16,
+  radiusInput: KlippShape.input, minTouchTarget: 48, minTapTarget: 48,
 } as const;

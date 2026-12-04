@@ -5,7 +5,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 
 import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
-import { KlippColors } from '@/lib/brand';
+import { KlippColors, RoleThemes } from '@/lib/brand';
 import { EmptyState, KlippBottomSheet, KlippConfirmDialog, KlippSwitchRow, KlippTextField, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatBusinessDate, formatDop } from '@/lib/format';
@@ -459,7 +459,7 @@ export function ProAgendaScreen() {
           description={isOnline ? 'Klipp puede enviarte solicitudes mientras tu ubicación esté activa. Si dejas vencer una solicitud, pasarás automáticamente a OFFLINE.' : 'Conéctate cuando quieras recibir solicitudes inmediatas. Tus reservas programadas no cambian.'}
           value={isOnline}
           disabled={presenceBusy}
-          accentColor={KlippColors.tealDark}
+          accentColor={RoleThemes.pro.accentStrong}
           onValueChange={() => void togglePresence()}
         />
       </SurfaceCard>
@@ -486,16 +486,16 @@ export function ProAgendaScreen() {
             {booking.status === 'en_route' && <Text style={styles.locationNotice}>Compartiendo ubicación en vivo con el cliente.</Text>}
             {booking.status === 'en_route' && (
               <>
-                <PrimaryButton title={chatBookingId === booking.id ? 'Cerrar chat con cliente' : 'Mensaje del cliente'} variant="secondary" accentColor={KlippColors.tealDark} onPress={() => void toggleChat(booking.id)} />
+                <PrimaryButton title={chatBookingId === booking.id ? 'Cerrar chat con cliente' : 'Mensaje del cliente'} variant="secondary" accentColor={RoleThemes.pro.accentStrong} onPress={() => void toggleChat(booking.id)} />
 
               </>
             )}
             {booking.status !== 'en_route' && chatAvailableStatuses.includes(booking.status) && (
-              <PrimaryButton title={chatBookingId === booking.id ? 'Cerrar chat con cliente' : 'Mensaje del cliente'} variant="secondary" accentColor={KlippColors.tealDark} onPress={() => void toggleChat(booking.id)} />
+              <PrimaryButton title={chatBookingId === booking.id ? 'Cerrar chat con cliente' : 'Mensaje del cliente'} variant="secondary" accentColor={RoleThemes.pro.accentStrong} onPress={() => void toggleChat(booking.id)} />
             )}
             {booking.status === 'awaiting_payment' && <Text style={styles.paymentNotice}>Pendiente de pago del cliente. No te desplaces ni inicies el servicio hasta que Klipp confirme la reserva.</Text>}
             <Text style={styles.payout}>{booking.status === 'awaiting_payment' ? 'Pago estimado al profesional:' : 'Pago al profesional:'} {formatDop(booking.pro_payout_dop)}</Text>
-            {step && <PrimaryButton title={busyId === booking.id ? 'Actualizando…' : step.label} loading={busyId === booking.id} disabled={busyId === booking.id || reassignmentLockedIds.includes(booking.id)} accentColor={KlippColors.tealDark} onPress={() => void advance(booking)} />}
+            {step && <PrimaryButton title={busyId === booking.id ? 'Actualizando…' : step.label} loading={busyId === booking.id} disabled={busyId === booking.id || reassignmentLockedIds.includes(booking.id)} accentColor={RoleThemes.pro.accentStrong} onPress={() => void advance(booking)} />}
           </SurfaceCard>
         );
       })}
@@ -532,7 +532,7 @@ export function ProAgendaScreen() {
                   borderRadius: 16,
                   borderBottomRightRadius: message.sender_id === session?.user.id ? 5 : 16,
                   borderBottomLeftRadius: message.sender_id === session?.user.id ? 16 : 5,
-                  backgroundColor: message.sender_id === session?.user.id ? KlippColors.surfaceTeal : KlippColors.surfaceMuted,
+                  backgroundColor: message.sender_id === session?.user.id ? RoleThemes.pro.accentSoft : KlippColors.surfaceMuted,
                 }}>
                 <Text style={{ color: KlippColors.navy, fontSize: 13, lineHeight: 19 }}>{message.body}</Text>
                 <Text style={{ color: KlippColors.muted, fontSize: 10, marginTop: 4 }}>
@@ -569,23 +569,23 @@ export function ProAgendaScreen() {
 
 const styles = StyleSheet.create({
   page: { width: '100%', maxWidth: 1080, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 48, gap: 20, backgroundColor: KlippColors.canvas, flexGrow: 1 },
-  modalBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 22, backgroundColor: 'rgba(15, 23, 42, 0.55)' },
+  modalBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 22, backgroundColor: KlippColors.overlay },
   equipmentModal: { width: '100%', maxWidth: 440, padding: 22, borderRadius: 22, backgroundColor: KlippColors.white, gap: 14 },
   modalTitle: { color: KlippColors.navy, fontSize: 20, fontWeight: '800' },
   modalMessage: { color: KlippColors.slate, fontSize: 15, lineHeight: 23 },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 },
   modalSecondary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 15, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 10 },
   modalSecondaryText: { color: KlippColors.navy, fontSize: 14, fontWeight: '700' },
-  modalPrimary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 10, backgroundColor: KlippColors.teal },
+  modalPrimary: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 10, backgroundColor: RoleThemes.pro.accent },
   modalPrimaryText: { color: KlippColors.white, fontSize: 14, fontWeight: '800' },
   presenceCard: { marginHorizontal: 16, padding: 16, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 20, backgroundColor: KlippColors.white, gap: 14 },
   presenceCopy: { gap: 7 },
   presenceStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   presenceDot: { width: 11, height: 11, borderRadius: 6 },
-  presenceDotOnline: { backgroundColor: KlippColors.tealDark },
+  presenceDotOnline: { backgroundColor: KlippColors.success },
   presenceDotOffline: { backgroundColor: KlippColors.danger },
   presenceTitle: { color: KlippColors.navy, fontSize: 16, fontWeight: '900' },
-  presenceButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: KlippColors.teal },
+  presenceButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: RoleThemes.pro.accent },
   presenceButtonOnline: { backgroundColor: KlippColors.slate },
   presenceButtonText: { color: KlippColors.white, fontSize: 14, fontWeight: '800' },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: KlippColors.canvas },
@@ -595,10 +595,10 @@ const styles = StyleSheet.create({
   empty: { marginTop: 20, padding: 18, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 8, backgroundColor: KlippColors.white, gap: 7 },
   cardTitle: { color: KlippColors.navy, fontSize: 17, fontWeight: '700' },
   body: { color: KlippColors.muted, fontSize: 14, lineHeight: 21 },
-  payout: { color: KlippColors.tealDark, fontSize: 15, fontWeight: '800', marginTop: 3 },
+  payout: { color: RoleThemes.pro.accentStrong, fontSize: 15, fontWeight: '800', marginTop: 3 },
   reassignmentNotice: { color: KlippColors.warning, backgroundColor: KlippColors.surfaceAmber, borderRadius: 8, padding: 10, fontSize: 12, lineHeight: 18, fontWeight: '700' },
   paymentNotice: { color: KlippColors.warning, backgroundColor: KlippColors.goldLight, borderRadius: 10, padding: 10, fontSize: 13, lineHeight: 19, fontWeight: '600' },
-  locationNotice: { color: KlippColors.tealDark, fontSize: 13, fontWeight: '700' },
+  locationNotice: { color: KlippColors.success, fontSize: 13, fontWeight: '700' },
   chatButton: { minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: KlippColors.navy },
   chatButtonText: { color: KlippColors.white, fontSize: 13, fontWeight: '700' },
   chatPanel: { padding: 12, borderRadius: 16, backgroundColor: KlippColors.surfaceMuted, gap: 8 },
@@ -606,7 +606,7 @@ const styles = StyleSheet.create({
   chatMessageOwn: { alignSelf: 'flex-end', backgroundColor: KlippColors.surfaceBlue },
   chatMessageText: { color: KlippColors.slate, fontSize: 13, lineHeight: 18 },
   messageInput: { minHeight: 42, paddingHorizontal: 11, borderWidth: 1, borderColor: KlippColors.border, borderRadius: 10, backgroundColor: KlippColors.white, color: KlippColors.navy, fontSize: 13 },
-  button: { minHeight: 50, marginTop: 7, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: KlippColors.teal },
+  button: { minHeight: 50, marginTop: 7, alignItems: 'center', justifyContent: 'center', borderRadius: 16, backgroundColor: RoleThemes.pro.accent },
   buttonText: { color: KlippColors.white, fontWeight: '700', fontSize: 14 },
   disabled: { opacity: 0.5 },
   error: { color: KlippColors.danger, fontSize: 14, lineHeight: 20 },

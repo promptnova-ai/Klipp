@@ -9,6 +9,7 @@ import { useAuth } from '@/components/auth-provider';
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { LocationPicker } from '@/components/location-picker';
 import { KlippColors } from '@/lib/brand';
+import { serviceArt } from '@/lib/service-art';
 import { KlippAccordion, KlippChip, KlippChoiceCard, KlippTextField, MotionPressable, PrimaryButton, SurfaceCard } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 import { formatDop } from '@/lib/format';
@@ -729,7 +730,29 @@ export function NewBookingScreen() {
       {services.length === 0 && <Text style={styles.empty}>No hay servicios disponibles ahora mismo.</Text>}
 
       <Section title="1. Servicio">
-        {services.map((service) => <Choice key={service.id} selected={selectedServiceId === service.id} label={service.name} onPress={() => { resetAppointmentSelection(); setSelectedServiceId(service.id); setSelectedTierId(null); setSelectedOfferId(null); }} />)}
+        <View style={styles.serviceChoiceGrid}>
+          {services.map((service) => {
+            const selected = selectedServiceId === service.id;
+            return (
+              <MotionPressable
+                key={service.id}
+                accessibilityRole="radio"
+                accessibilityLabel={service.name}
+                accessibilityState={{ selected }}
+                onPress={() => { resetAppointmentSelection(); setSelectedServiceId(service.id); setSelectedTierId(null); setSelectedOfferId(null); }}
+                style={[styles.serviceChoice, selected && styles.serviceChoiceSelected]}>
+                <Image cachePolicy="memory-disk" source={serviceArt(service.code)} contentFit="cover" transition={240} style={styles.serviceChoiceArt} />
+                <View style={styles.serviceChoiceCopy}>
+                  <Text style={styles.serviceChoiceTitle}>{service.name}</Text>
+                  <Text style={styles.serviceChoiceHint}>Ver modalidades y profesionales</Text>
+                </View>
+                <View style={[styles.serviceChoiceIndicator, selected && styles.serviceChoiceIndicatorSelected]}>
+                  {selected ? <SymbolView name={{ ios: 'checkmark', android: 'check', web: 'check' }} tintColor={KlippColors.white} size={14} /> : null}
+                </View>
+              </MotionPressable>
+            );
+          })}
+        </View>
       </Section>
       {selectedServiceId !== null && (
         <Section title="Equipamiento del servicio">
@@ -974,9 +997,19 @@ function ModeOption({ label, selected, onPress }: { label: string; selected: boo
 }
 
 const styles = StyleSheet.create({
+  serviceChoiceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  serviceChoice: { width: '100%', minHeight: 92, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 18, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white },
+  serviceChoiceSelected: { borderColor: KlippColors.cobalt, backgroundColor: KlippColors.surfaceBlue },
+  serviceChoiceArt: { width: 72, height: 72, borderRadius: 13, backgroundColor: KlippColors.surfaceMuted },
+  serviceChoiceCopy: { flex: 1, minWidth: 0, gap: 4 },
+  serviceChoiceTitle: { color: KlippColors.ink, fontSize: 14, fontWeight: '900' },
+  serviceChoiceHint: { color: KlippColors.muted, fontSize: 11, lineHeight: 16 },
+  serviceChoiceIndicator: { width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: KlippColors.border, alignItems: 'center', justifyContent: 'center' },
+  serviceChoiceIndicatorSelected: { backgroundColor: KlippColors.cobalt, borderColor: KlippColors.cobalt },
+
   equipmentNotice: { color: KlippColors.slate, fontSize: 13, lineHeight: 19, padding: 12, borderRadius: 10, backgroundColor: KlippColors.surfaceBlue, borderWidth: 1, borderColor: KlippColors.border },
   equipmentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 3 },
-  equipmentBullet: { color: KlippColors.tealDark, fontSize: 14, fontWeight: '800' },
+  equipmentBullet: { color: KlippColors.success, fontSize: 14, fontWeight: '800' },
   equipmentCopy: { flex: 1, gap: 2 },
   equipmentName: { color: KlippColors.navy, fontSize: 12, fontWeight: '700' },
   equipmentDetails: { color: KlippColors.muted, fontSize: 11, lineHeight: 16 },
@@ -1006,7 +1039,7 @@ const styles = StyleSheet.create({
   dateMonth: { color: KlippColors.muted, fontSize: 10, textTransform: 'capitalize' },
   dateTextSelected: { color: KlippColors.white },
   slotHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 3 },
-  slotCount: { color: KlippColors.tealDark, fontSize: 12, fontWeight: '700' },
+  slotCount: { color: KlippColors.success, fontSize: 12, fontWeight: '700' },
   slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   slotOption: { width: '31%', minHeight: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: KlippColors.border, borderRadius: 12, backgroundColor: KlippColors.white },
   slotOptionSelected: { borderColor: KlippColors.blue, backgroundColor: KlippColors.surfaceBlue },
@@ -1063,7 +1096,7 @@ const styles = StyleSheet.create({
   summaryCard: { marginHorizontal: 20, padding: 17, borderRadius: 20, borderWidth: 1, borderColor: KlippColors.border, backgroundColor: KlippColors.white, gap: 13, shadowColor: KlippColors.navy, shadowOpacity: 0.04, shadowOffset: { width: 0, height: 8 }, shadowRadius: 16, elevation: 3 },
   summaryHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   summaryTitle: { color: KlippColors.navy, fontSize: 16, fontWeight: '700', marginTop: 4 },
-  summaryIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: KlippColors.surfaceTeal },
+  summaryIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: KlippColors.surfaceSuccess },
   summaryRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   summaryLabel: { color: KlippColors.muted, fontSize: 12 },
   summaryValue: { flex: 1, color: KlippColors.slate, fontSize: 12, fontWeight: '600', textAlign: 'right' },
@@ -1076,7 +1109,7 @@ const styles = StyleSheet.create({
   buttonPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   horizontalMargin: { marginHorizontal: 20 },
   error: { color: KlippColors.danger, fontSize: 14, lineHeight: 20 },
-  successBanner: { padding: 16, marginHorizontal: 20, borderRadius: 16, backgroundColor: KlippColors.surfaceTeal, gap: 7 },
+  successBanner: { padding: 16, marginHorizontal: 20, borderRadius: 16, backgroundColor: KlippColors.surfaceSuccess, gap: 7 },
   successTitle: { color: KlippColors.success, fontSize: 14, lineHeight: 20, fontWeight: '700' },
   successLink: { color: KlippColors.blueDark, fontSize: 14, fontWeight: '700' },
 });

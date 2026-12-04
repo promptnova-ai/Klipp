@@ -14,6 +14,7 @@ on:
       - security/008-profile-permissions
       - ui/door-hub-inspired-klipp
       - feat/rootnative-full-app-ui-20261203
+      - feat/klipp-booking-chat-lifecycle-20261203
     paths:
       - "app/**"
       - "supabase/functions/**"
