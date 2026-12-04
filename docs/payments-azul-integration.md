@@ -12,22 +12,23 @@ AZUL exige afiliación, credenciales de pruebas, pruebas de certificación y cre
 
 ## Flujo previsto
 
-1. El profesional acepta y la reserva queda en `awaiting_payment`.
-2. El cliente pulsa «Pagar» desde su reserva.
-3. Una Edge Function autenticada verifica que el usuario es el cliente propietario, que la reserva sigue en `awaiting_payment`, que tiene profesional asignado y que no existe ya un pago activo.
-4. El backend crea un intento de pago con importe obtenido exclusivamente de `bookings.price_dop`; nunca acepta importe, comisión o destinatario del cliente.
-5. El backend genera el formulario POST de AZUL y su `AuthHash` HMAC-SHA512 usando `AuthKey` guardada como secreto. El navegador envía el formulario a la página de pago AZUL.
-6. AZUL devuelve al cliente a las URLs de aprobado, declinado o cancelado. La página de retorno no cambia por sí sola el estado de la reserva.
-7. Una Edge Function verifica el `AuthHash` de respuesta, el número de orden, el importe exacto, la moneda y el código de respuesta. Debe bloquear repetición de callbacks y resultados incompatibles.
-8. Sólo después de verificar una respuesta aprobada se registra el pago como `held` y se cambia la reserva a `scheduled` dentro de una operación atómica. Se crea o actualiza el payout del profesional con el importe calculado por el backend.
-9. Si se declina, se registra `failed`; la reserva no se confirma. Si se cancela, se mantiene pendiente para que el cliente pueda reintentar mientras la reserva siga siendo válida.
-10. Las conciliaciones y reembolsos deben ejecutarse desde backend y dejar trazabilidad.
+1. El cliente crea una reserva mediante `create_prepaid_service_booking_at_location`. La reserva queda en `payment_pending`; todavía no se envía a ningún profesional.
+2. El cliente inicia el pago desde Mis reservas. Una Edge Function autenticada verifica la sesión, la propiedad de la reserva, su ventana de pago y la configuración AZUL.
+3. El backend crea el intento con importe tomado exclusivamente de `bookings.price_dop`, un número de orden único y una sesión de checkout de un solo uso. Nunca acepta importe, comisión o destinatario del cliente.
+4. El backend genera el formulario POST de AZUL y su `AuthHash` HMAC-SHA512. El navegador envía el formulario a la página alojada por AZUL; Klipp no captura datos de tarjeta.
+5. AZUL devuelve al cliente a las URLs registradas de aprobado, declinado o cancelado. Una cancelación sin firma no cambia el estado financiero.
+6. La Edge Function de retorno verifica el `AuthHash`, el número de orden, el importe y el código `IsoCode`. Los callbacks repetidos o incompatibles no pueden duplicar ni alterar un pago ya confirmado.
+7. Solo una aprobación firmada y con importe exacto registra el pago como `held` y cambia la reserva a `requested`. Después se crean las solicitudes a profesionales; la reserva pasa a `scheduled` cuando un profesional acepta.
+8. En asignación automática, Klipp vuelve a ofrecer la solicitud a profesionales compatibles durante un máximo de 10 minutos. Si nadie acepta, la reserva expira y el pago queda marcado para devolución/conciliación.
+9. Si AZUL declina, el intento queda `failed`; si se cancela, permanece pendiente hasta que el cliente reintente o venza la ventana de pago.
+10. Las devoluciones AZUL se concilian con referencia del proveedor y quedan registradas en auditoría. No se marcará un reembolso como completado hasta confirmarlo en AZUL.
 
 ## Reglas financieras
 
 - Moneda: DOP, confirmando con AZUL el valor exacto que exige su campo `CurrencyCode`.
 - Comisión Klipp: 7 %, calculada en la reserva por backend.
-- Importe de cobro: el precio total aceptado por el cliente, sin confiar en datos del dispositivo.
+- En asignación automática se selecciona una combinación real de tarifa y duración de un profesional disponible; el despacho solo ofrece la solicitud a profesionales con esa misma tarifa y duración.
+- Importe de cobro: el precio bloqueado en la reserva por backend, nunca un importe enviado por el dispositivo.
 - El importe de ITBIS debe definirse con asesoría fiscal y la configuración de AZUL; no asumir automáticamente que es cero.
 - No almacenar datos de tarjeta ni incluirlos en logs.
 - La aprobación del navegador no equivale a una señal fiable hasta validar la firma HMAC y todos los campos de la transacción.
@@ -86,4 +87,4 @@ No habilitar el botón de pago ni confirmar reservas hasta:
 
 ## Estado actual
 
-La aplicación muestra el estado de pago asociado a la reserva. El código de backend AZUL está preparado en la rama de reparación y tiene pruebas unitarias de formato, cálculo de ITBIS y AuthHash; todavía no se ha desplegado, no se han configurado secretos y no se ha simulado un cobro real. La homologación y activación quedan pendientes de los datos del comercio y de la certificación de AZUL.
+La aplicación crea reservas en estado `payment_pending`, permite iniciar el checkout AZUL desde Mis reservas y muestra el resultado validado del proveedor. El backend de AZUL y el flujo de retorno están preparados en la rama de reparación; el entorno QA incluye reintentos de despacho y expiración con devolución requerida si ningún profesional acepta. Las Edge Functions AZUL todavía no se han desplegado, no se han configurado secretos y no se ha simulado un cobro real. La homologación y activación quedan pendientes de los datos del comercio y de la certificación de AZUL.
