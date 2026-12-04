@@ -1,7 +1,7 @@
 /**
  * Klipp Caribbean Utility design system.
- * RootNative-inspired semantic categories and interaction patterns are implemented
- * with the Expo / React Native stack already used by the app.
+ * RootNative UI supplies the animated component system and motion primitives;
+ * Klipp's Caribbean Utility tokens provide the visual identity and role accents.
  * Role accents follow the approved Caribbean Utility reference:
  * cobalt for Client/Admin and coral for Klipp PRO.
  */

@@ -15,6 +15,7 @@ on:
       - ui/door-hub-inspired-klipp
       - feat/rootnative-full-app-ui-20261203
       - feat/klipp-booking-chat-lifecycle-20261203
+      - feat/klipp-caribbean-rootnative-ui-20261203
     paths:
       - "app/**"
       - "supabase/functions/**"
@@ -97,6 +98,9 @@ jobs:
 
       - name: Lint full-app authentication and shared controls
         run: npx eslint src/components/auth-screen.tsx src/components/ui-primitives.tsx
+      - name: Lint RootNative theme, role layouts and tab navigation
+        run: npx eslint src/components/rootnative-tab-bar.tsx src/lib/rootnative-theme.ts 'src/app/(client)/_layout.tsx' 'src/app/(pro)/_layout.tsx' 'src/app/(auth)/complete-profile.tsx'
+
       - name: Lint the localized web root document
         run: npx eslint src/app/+html.tsx
 

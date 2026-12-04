@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { useRouter } from 'expo-router';
 import {
   KeyboardAvoidingView,
@@ -14,31 +15,50 @@ import { useAuth } from '@/components/auth-provider';
 import { KlippMark } from '@/components/klipp-mark';
 import { KlippTextField, PrimaryButton } from '@/components/ui-primitives';
 import { KlippColors } from '@/lib/brand';
+import type { Profile } from '@/lib/types';
 import { supabase } from '../../../lib/supabase';
 
 export default function CompleteProfileScreen() {
   const router = useRouter();
   const { session, profile, loading, refreshProfile } = useAuth();
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loading && !session) router.replace('/(auth)/login');
   }, [loading, router, session]);
 
-  useEffect(() => {
-    const metadata = session?.user.user_metadata ?? {};
-    const metadataName =
-      typeof metadata.full_name === 'string'
-        ? metadata.full_name
-        : typeof metadata.name === 'string'
-          ? metadata.name
-          : '';
-    setFullName(profile?.full_name?.trim() || metadataName);
-    setPhone(profile?.phone ?? '');
-  }, [profile?.full_name, profile?.phone, session?.user.id]);
+  if (loading || !session) {
+    return <View style={styles.loading}><KlippMark size={48} /></View>;
+  }
+
+  return (
+    <CompleteProfileForm
+      key={`${session.user.id}:${profile?.full_name ?? ''}:${profile?.phone ?? ''}`}
+      session={session}
+      profile={profile}
+      refreshProfile={refreshProfile}
+    />
+  );
+}
+
+type CompleteProfileFormProps = {
+  session: Session;
+  profile: Profile | null;
+  refreshProfile: () => Promise<void>;
+};
+
+function CompleteProfileForm({ session, profile, refreshProfile }: CompleteProfileFormProps) {
+  const router = useRouter();
+  const metadata = session.user.user_metadata ?? {};
+  const metadataName =
+    typeof metadata.full_name === 'string'
+      ? metadata.full_name
+      : typeof metadata.name === 'string'
+        ? metadata.name
+        : '';
+  const [fullName, setFullName] = useState(() => profile?.full_name?.trim() || metadataName);
+  const [phone, setPhone] = useState(() => profile?.phone ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit() {
     setError(null);
@@ -82,10 +102,6 @@ export default function CompleteProfileScreen() {
     } finally {
       setBusy(false);
     }
-  }
-
-  if (loading || !session) {
-    return <View style={styles.loading}><KlippMark size={48} /></View>;
   }
 
   return (
