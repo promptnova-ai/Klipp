@@ -40,10 +40,15 @@ export function AdminFinancePanel({ canReconcile = false }: { canReconcile?: boo
   const loadPayments = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const { data, error: loadError } = await supabase.rpc('admin_list_stripe_refundable_payments', { p_limit: 150 });
-    if (loadError) setError(loadError.message);
-    else setPayments((data ?? []) as RefundablePayment[]);
-    setLoading(false);
+    try {
+      const { data, error: loadError } = await supabase.rpc('admin_list_stripe_refundable_payments', { p_limit: 150 });
+      if (loadError) throw loadError;
+      setPayments((data ?? []) as RefundablePayment[]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos consultar los pagos.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { void loadPayments(); }, [loadPayments]);
@@ -56,10 +61,11 @@ export function AdminFinancePanel({ canReconcile = false }: { canReconcile?: boo
   }, [payments, search]);
 
   const submitRefund = (payment: RefundablePayment) => {
-    const parsed = Number((amounts[payment.payment_id] ?? String(payment.remaining_minor / 100)).replace(',', '.'));
-    const amountMinor = Math.round(parsed * 100);
+    const rawAmount = (amounts[payment.payment_id] ?? String(payment.remaining_minor / 100)).trim().replace(',', '.');
+    const parts = rawAmount.match(/^(\\d+)(?:\\.(\\d{1,2}))?$/);
+    const amountMinor = parts ? Number(parts[1]) * 100 + Number((parts[2] ?? '').padEnd(2, '0')) : 0;
     const reason = (reasons[payment.payment_id] ?? '').trim();
-    if (!Number.isFinite(parsed) || !Number.isSafeInteger(amountMinor) || amountMinor <= 0 || amountMinor > payment.remaining_minor) {
+    if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0 || amountMinor > payment.remaining_minor) {
       setError('El importe debe ser mayor que cero y no superar el saldo reembolsable.');
       return;
     }
