@@ -419,3 +419,6 @@ enabled = true
 # Scheduled notification dispatcher validates its own cron secret header.
 [functions.dispatch-notifications]
 verify_jwt = false
+
+[functions.stripe-webhook]
+verify_jwt = false

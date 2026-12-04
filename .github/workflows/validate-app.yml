@@ -82,3 +82,4 @@ jobs:
 
       - name: Type-check booking route ETA
         run: deno check supabase/functions/booking-route-eta/index.ts
+\n      - name: Type-check support-chat\n        run: deno check supabase/functions/support-chat/index.ts\n      - name: Type-check support-refund\n        run: deno check supabase/functions/support-refund/index.ts\n      - name: Type-check support-admin-draft\n        run: deno check supabase/functions/support-admin-draft/index.ts\n      - name: Type-check stripe-create-payment-intent\n        run: deno check supabase/functions/stripe-create-payment-intent/index.ts\n      - name: Type-check stripe-create-checkout-session\n        run: deno check supabase/functions/stripe-create-checkout-session/index.ts\n      - name: Type-check stripe-webhook\n        run: deno check supabase/functions/stripe-webhook/index.ts
