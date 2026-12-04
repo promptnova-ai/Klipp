@@ -34,21 +34,21 @@ export default function ClientLayout() {
           name="addresses"
           options={{
             title: 'Direcciones',
-            tabBarIcon: ({ color, size }) => <SymbolView name={{ ios: 'mappin.and.ellipse', android: 'location-on', web: 'place' }} tintColor={color} size={size} />,
+            tabBarIcon: ({ color, size }) => <SymbolView name={{ ios: 'mappin.and.ellipse', android: 'location_on', web: 'place' }} tintColor={color} size={size} />,
           }}
         />
         <Tabs.Screen
           name="bookings"
           options={{
             title: 'Reservas',
-            tabBarIcon: ({ color, size }) => <SymbolView name={{ ios: 'calendar', android: 'calendar-month', web: 'calendar_month' }} tintColor={color} size={size} />,
+            tabBarIcon: ({ color, size }) => <SymbolView name={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} tintColor={color} size={size} />,
           }}
         />
         <Tabs.Screen
           name="notifications"
           options={{
             title: 'Avisos',
-            tabBarIcon: ({ color, size }) => <NotificationTabIcon color={color} size={size} />,
+            tabBarIcon: ({ color, size }) => <NotificationTabIcon color={String(color)} size={size} />,
           }}
         />
         <Tabs.Screen name="new-booking" options={{ href: null, tabBarButton: () => null }} />

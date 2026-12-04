@@ -1,4 +1,6 @@
+import { isValidElement } from 'react';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { useNavigation } from 'expo-router';
 import { NavigationBar } from '@rootnative/components/navigation-bar';
 import { SymbolView } from 'expo-symbols';
 
@@ -12,10 +14,10 @@ type RootNativeTabBarProps = BottomTabBarProps & {
 export function KlippRootTabBar({
   state,
   descriptors,
-  navigation,
   accentColor,
   accentSoftColor,
 }: RootNativeTabBarProps) {
+  const navigation = useNavigation<any>();
   // Hidden flow screens remain routable but do not occupy a navigation slot.
   const routes = state.routes.filter((route) => {
     const options = descriptors[route.key].options;
@@ -29,14 +31,16 @@ export function KlippRootTabBar({
       : options.title ?? route.name;
     const icon = options.tabBarIcon;
 
+    const restingIcon = icon?.({ focused: false, color: KlippColors.muted, size: 23 });
+    const activeIcon = icon?.({ focused: true, color: accentColor, size: 23 });
     return {
       value: route.key,
       label,
-      icon: icon
-        ? icon({ focused: false, color: KlippColors.muted, size: 23 })
+      icon: isValidElement(restingIcon)
+        ? restingIcon
         : <SymbolView name={{ ios: 'circle', android: 'circle', web: 'circle' }} size={22} tintColor={KlippColors.muted} />,
-      selectedIcon: icon
-        ? icon({ focused: true, color: accentColor, size: 23 })
+      selectedIcon: isValidElement(activeIcon)
+        ? activeIcon
         : <SymbolView name={{ ios: 'circle.fill', android: 'circle', web: 'circle' }} size={22} tintColor={accentColor} />,
     };
   });

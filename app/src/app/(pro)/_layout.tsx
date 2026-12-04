@@ -34,21 +34,21 @@ export default function ProLayout() {
           name="agenda"
           options={{
             title: 'Agenda',
-            tabBarIcon: ({ color, size }) => <SymbolView name={{ ios: 'calendar', android: 'calendar-month', web: 'calendar_month' }} tintColor={color} size={size} />,
+            tabBarIcon: ({ color, size }) => <SymbolView name={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }} tintColor={color} size={size} />,
           }}
         />
         <Tabs.Screen
           name="notifications"
           options={{
             title: 'Avisos',
-            tabBarIcon: ({ color, size }) => <NotificationTabIcon color={color} size={size} />,
+            tabBarIcon: ({ color, size }) => <NotificationTabIcon color={String(color)} size={size} />,
           }}
         />
         <Tabs.Screen
           name="profile"
           options={{
             title: 'Perfil',
-            tabBarIcon: ({ color, size }) => <SymbolView name={{ ios: 'person.crop.circle', android: 'account-circle', web: 'account_circle' }} tintColor={color} size={size} />,
+            tabBarIcon: ({ color, size }) => <SymbolView name={{ ios: 'person.crop.circle', android: 'account_circle', web: 'account_circle' }} tintColor={color} size={size} />,
           }}
         />
       </Tabs>
