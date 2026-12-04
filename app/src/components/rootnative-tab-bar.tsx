@@ -74,7 +74,6 @@ export function KlippRootTabBar({
       onValueChange={handleValueChange}
       labelVisibility="always"
       insetBottom
-      insetSides={false}
       containerColor={KlippColors.white}
       contentColor={KlippColors.muted}
       selectedContentColor={accentColor}

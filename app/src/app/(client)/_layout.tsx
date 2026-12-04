@@ -48,7 +48,7 @@ export default function ClientLayout() {
           name="notifications"
           options={{
             title: 'Avisos',
-            tabBarIcon: ({ color, size }) => <NotificationTabIcon color={String(color)} size={size} />,
+            tabBarIcon: ({ color, size }) => <NotificationTabIcon color={String(color)} />,
           }}
         />
         <Tabs.Screen name="new-booking" options={{ href: null, tabBarButton: () => null }} />
