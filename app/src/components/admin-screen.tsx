@@ -67,8 +67,6 @@ const permissionLabels: Record<string, string> = {
   'settings.operational': 'Consultar ajustes operativos',
   'staff.manage': 'Gestionar empleados',
   'audit.read': 'Consultar actividad',
-  'finance.read': 'Consultar pagos y devoluciones',
-  'finance.reconcile': 'Tramitar devoluciones y conciliar pagos',
 };
 
 const templateHighlights: Record<string, string> = {
