@@ -9,7 +9,7 @@ import type { Profile, UserRole } from '@/lib/types';
 import { updateActiveProTrackingBookings } from '@/lib/pro-location-task';
 import { unregisterPushDeviceAsync } from '@/lib/push-notifications';
 
-WebBrowser.maybeCompleteAuthSession();
+if (Platform.OS === 'web') WebBrowser.maybeCompleteAuthSession();
 
 const authCodeExchanges = new Map<string, Promise<void>>();
 
