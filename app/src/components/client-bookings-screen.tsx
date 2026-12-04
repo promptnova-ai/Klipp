@@ -21,7 +21,7 @@ type ClientBooking = Booking & {
 type LocationPoint = { latitude: number; longitude: number };
 type QueueInfo = { previous_stops: number; previous_service_in_progress: boolean; departure_window: string };
 type BookingMessage = { id: number; booking_id: string; sender_id: string; body: string; created_at: string };
-type PaymentSummary = { id: string; booking_id: string; provider: string; amount_dop: number; status: 'pending' | 'held' | 'released' | 'refunded' | 'failed'; created_at: string; held_at: string | null; released_at: string | null; refund_required_at: string | null; reconciliation_required_at: string | null; response_message: string | null; checkout_session_consumed_at: string | null };
+type PaymentSummary = { id: string; booking_id: string; provider: string; amount_dop: number; status: 'pending' | 'held' | 'released' | 'voided' | 'refunded' | 'failed'; created_at: string; held_at: string | null; released_at: string | null; captured_at: string | null; void_required_at: string | null; voided_at: string | null; azul_order_id: string | null; refund_required_at: string | null; reconciliation_required_at: string | null; response_message: string | null; checkout_session_consumed_at: string | null };
 
 const statusLabels: Record<BookingStatus, string> = {
   requested: 'Solicitud enviada',
@@ -86,7 +86,7 @@ export function ClientBookingsScreen() {
       const [reviewResult, proResult, paymentResult] = await Promise.all([
         supabase.from('reviews').select('id, booking_id, client_id, pro_id, rating, comment, created_at').in('booking_id', bookingIds),
         supabase.rpc('get_client_booking_pro_cards', { p_booking_ids: bookingIds }),
-        supabase.from('payments').select('id, booking_id, provider, amount_dop, status, created_at, held_at, released_at, refund_required_at, reconciliation_required_at, response_message, checkout_session_consumed_at').in('booking_id', bookingIds).order('created_at', { ascending: false }),
+        supabase.from('payments').select('id, booking_id, provider, amount_dop, status, created_at, held_at, released_at, captured_at, void_required_at, voided_at, azul_order_id, refund_required_at, reconciliation_required_at, response_message, checkout_session_consumed_at').in('booking_id', bookingIds).order('created_at', { ascending: false }),
       ]);
       if (reviewResult.error || proResult.error || paymentResult.error) setError(reviewResult.error?.message ?? proResult.error?.message ?? paymentResult.error?.message ?? 'No pudimos cargar los detalles.');
       if (!reviewResult.error) setReviews(Object.fromEntries(((reviewResult.data ?? []) as Review[]).map((review) => [review.booking_id, review])));
@@ -270,7 +270,7 @@ export function ClientBookingsScreen() {
       const redirectUrl = Linking.createURL('payments/azul-return');
       const result = await WebBrowser.openAuthSessionAsync(data.checkoutUrl, redirectUrl);
       if (result.type === 'cancel' || result.type === 'dismiss') {
-        setNotice('No completaste el pago. Puedes retomarlo desde esta reserva.');
+        setNotice('No completaste el pago. No repitas el intento; esperamos la confirmación de AZUL y, si no llega, se abrirá una conciliación.');
       } else {
         setNotice('Hemos recibido la respuesta de AZUL. Actualizando el estado de tu reserva.');
       }
@@ -289,6 +289,18 @@ export function ClientBookingsScreen() {
     setBusyId(bookingId);
     setError(null);
     try {
+      const payment = payments[bookingId];
+      if (payment?.provider === 'azul' && payment.status === 'held') {
+        const { data: captureData, error: captureError } = await supabase.functions.invoke('azul-process-transaction', {
+          body: { action: 'post', paymentId: payment.id },
+        });
+        if (captureError) throw captureError;
+        if (captureData?.success !== true || captureData?.status !== 'paid') {
+          throw new Error('AZUL no ha confirmado la captura. La reserva sigue sin confirmarse y el pago puede requerir conciliación.');
+        }
+      } else if (payment?.provider === 'azul' && payment.status !== 'released') {
+        throw new Error('El pago AZUL no está en un estado válido para confirmar el servicio. Contacta con soporte.');
+      }
       const { error: rpcError } = await supabase.rpc('advance_booking', { p_booking_id: bookingId, p_new_status: 'confirmed' });
       if (rpcError) setError(rpcError.message);
       else {
@@ -468,27 +480,41 @@ export function ClientBookingsScreen() {
               <Text style={styles.priceLabel}>Total</Text>
               <Text style={styles.price}>{formatDop(booking.price_dop)}</Text>
             </View>
-            {(booking.status === 'payment_pending' || booking.status === 'awaiting_payment' || Boolean(payments[booking.id]?.refund_required_at || payments[booking.id]?.reconciliation_required_at)) && (() => {
+            {(booking.status === 'payment_pending' || booking.status === 'awaiting_payment' || Boolean(payments[booking.id]?.refund_required_at || payments[booking.id]?.reconciliation_required_at || payments[booking.id]?.void_required_at)) && (() => {
               const payment = payments[booking.id];
               const legacyAwaitingPayment = booking.status === 'awaiting_payment';
-              const paymentNeedsReview = Boolean(payment?.refund_required_at || payment?.reconciliation_required_at);
-              const paymentConfirmed = (payment?.status === 'held' || payment?.status === 'released') && !paymentNeedsReview;
-              const paymentTitle = paymentNeedsReview
-                ? 'Pago en revisión'
-                : paymentConfirmed
-                  ? 'Pago recibido'
-                  : payment?.status === 'failed'
-                    ? 'Pago no completado'
-                    : 'Pago pendiente';
+              const paymentNeedsReview = Boolean(payment?.refund_required_at || payment?.reconciliation_required_at || payment?.void_required_at);
+              const paymentConfirmed = payment?.status === 'released' && !paymentNeedsReview;
+              const paymentTitle = payment?.void_required_at
+                ? 'Anulación en curso'
+                : payment?.refund_required_at
+                  ? 'Devolución pendiente'
+                  : payment?.reconciliation_required_at
+                    ? 'Pago en revisión'
+                    : paymentConfirmed
+                      ? 'Pago capturado'
+                      : payment?.status === 'held'
+                        ? 'Importe autorizado'
+                        : payment?.status === 'failed'
+                          ? 'Pago no completado'
+                          : 'Pago pendiente';
               const paymentMessage = legacyAwaitingPayment
                 ? 'Esta reserva pertenece al flujo anterior de pagos. No realices transferencias ni pagos fuera de Klipp; contacta con soporte para regularizarla.'
-                : paymentNeedsReview
-                  ? 'Estamos conciliando el resultado con AZUL o gestionando una devolución. No vuelvas a pagar; el equipo de Klipp revisará la operación.'
-                  : paymentConfirmed
-                    ? 'AZUL ha confirmado el pago. Klipp está preparando el envío de tu solicitud al profesional.'
-                    : payment?.status === 'failed'
-                      ? 'El pago no fue aprobado. Puedes volver a intentarlo de forma segura desde aquí.'
-                      : 'Completa el pago seguro con AZUL. La solicitud solo se enviará a profesionales cuando el proveedor confirme el pago.';
+                : payment?.void_required_at
+                  ? 'Estamos anulando la autorización en AZUL. No vuelvas a pagar; te avisaremos cuando el proveedor confirme la operación.'
+                  : payment?.refund_required_at
+                    ? 'La operación requiere una devolución. No vuelvas a pagar; el equipo financiero está conciliando el cargo con AZUL.'
+                    : payment?.reconciliation_required_at
+                      ? 'Estamos conciliando el resultado con AZUL. No vuelvas a pagar; el equipo de Klipp revisará la operación.'
+                      : paymentConfirmed
+                        ? 'AZUL ha capturado el pago después de que confirmaras el servicio.'
+                        : payment?.status === 'held'
+                          ? 'AZUL ha autorizado temporalmente el importe, pero todavía no lo ha cobrado. La solicitud se enviará a profesionales.'
+                          : payment?.status === 'pending' && payment.checkout_session_consumed_at
+                            ? 'El checkout ya se abrió. Si cerraste o cancelaste la página de AZUL, no repitas el pago: esperamos la confirmación del proveedor y, si no llega, se abrirá una conciliación.'
+                            : payment?.status === 'failed'
+                              ? 'El pago no fue aprobado. Puedes volver a intentarlo de forma segura desde aquí.'
+                              : 'Completa el pago seguro con AZUL. La solicitud solo se enviará a profesionales cuando el proveedor confirme la autorización.';
               return (
                 <View style={styles.payment}>
                   <Text style={styles.paymentTitle}>{paymentTitle}</Text>
@@ -502,6 +528,47 @@ export function ClientBookingsScreen() {
                     />
                   )}
                   <Text style={styles.body}>{payment?.response_message || 'Klipp no recibe ni almacena los datos de tu tarjeta.'}</Text>
+                </View>
+              );
+            })()}
+            {payments[booking.id] && booking.status !== 'payment_pending' && booking.status !== 'awaiting_payment' && (() => {
+              const payment = payments[booking.id];
+              const title = payment.void_required_at
+                ? 'Anulación AZUL pendiente'
+                : payment.refund_required_at
+                  ? 'Devolución pendiente'
+                  : payment.reconciliation_required_at
+                    ? 'Pago en revisión'
+                    : payment.status === 'held'
+                      ? 'Importe autorizado · aún no cobrado'
+                      : payment.status === 'released'
+                        ? 'Pago capturado'
+                        : payment.status === 'voided'
+                          ? 'Autorización anulada'
+                          : payment.status === 'refunded'
+                            ? 'Reembolso confirmado'
+                            : payment.status === 'failed'
+                              ? 'Pago no completado'
+                              : 'Pago pendiente';
+              const message = payment.void_required_at
+                ? 'AZUL está procesando la anulación de la autorización.'
+                : payment.refund_required_at
+                  ? 'El equipo financiero está gestionando la devolución.'
+                  : payment.reconciliation_required_at
+                    ? 'El equipo de Klipp está conciliando la operación con AZUL.'
+                    : payment.status === 'held'
+                      ? 'El banco puede mostrar una retención temporal. El cargo definitivo solo se realizará cuando confirmes que el servicio se ha completado.'
+                      : payment.status === 'released'
+                        ? 'El cargo ha sido confirmado por AZUL.'
+                        : payment.status === 'voided'
+                          ? 'La autorización se ha anulado; no se realizará el cargo.'
+                          : payment.status === 'refunded'
+                            ? 'AZUL ha confirmado la devolución.'
+                            : payment.response_message || 'Estado del pago actualizado.';
+              return (
+                <View style={styles.payment}>
+                  <Text style={styles.paymentTitle}>{title}</Text>
+                  <Text style={styles.body}>{message}</Text>
                 </View>
               );
             })()}
