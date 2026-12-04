@@ -201,7 +201,12 @@ RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $
+DECLARE
+  v_request_actor uuid;
+  v_payment_id uuid;
+  v_amount_minor bigint;
+  v_currency text;
 BEGIN
   UPDATE public.stripe_refund_requests
   SET status = 'failed',
@@ -209,15 +214,17 @@ BEGIN
       updated_at = now()
   WHERE id = p_refund_request_id AND status IN ('processing', 'submitted')
   RETURNING requested_by, payment_id, amount_minor, currency
-  INTO STRICT v_request_actor, v_payment_id, v_amount_minor, v_currency;
+  INTO v_request_actor, v_payment_id, v_amount_minor, v_currency;
 
-  INSERT INTO public.admin_audit_log(actor_id, action, target_id, details)
-  VALUES (
-    v_request_actor, 'finance.stripe_refund_failed', v_payment_id,
-    jsonb_build_object('refund_request_id', p_refund_request_id, 'amount_minor', v_amount_minor, 'currency', v_currency, 'failure', left(COALESCE(p_failure_message, 'Stripe refund request failed'), 500))
-  );
+  IF FOUND THEN
+    INSERT INTO public.admin_audit_log(actor_id, action, target_id, details)
+    VALUES (
+      v_request_actor, 'finance.stripe_refund_failed', v_payment_id,
+      jsonb_build_object('refund_request_id', p_refund_request_id, 'amount_minor', v_amount_minor, 'currency', v_currency, 'failure', left(COALESCE(p_failure_message, 'Stripe refund request failed'), 500))
+    );
+  END IF;
 END;
-$$;
+$;
 
 CREATE OR REPLACE FUNCTION public.stripe_apply_refund_event(
   p_event_id text,
