@@ -1,25 +1,21 @@
-/**
- * Klipp semantic design tokens following RootNative's theme categories:
- * colour, typography, spacing, shape, elevation, motion and state.
- * Klipp's Caribbean brand and role accents remain the source of truth.
- */
+/** Klipp Caribbean Energy — dark premium semantic design tokens. */
 export const KlippColors = {
-  navy: '#10213B', navyDeep: '#0B172A', slate: '#334155',
-  blue: '#087EFA', blueDark: '#0668D5', teal: '#00C9B7', tealDark: '#00796B',
-  coral: '#FF6B57', gold: '#D49700', goldLight: '#FFF5D9',
-  canvas: '#F6F8FB', white: '#FFFFFF', muted: '#64748B', border: '#E7ECF2',
-  input: '#F5F7FA', hint: '#8793A5', danger: '#B42318', success: '#16845B',
-  warning: '#A86B00', ink: '#10213B', surface: '#FFFFFF', surfaceRaised: '#FFFFFF',
-  surfaceMuted: '#F7F9FC', surfaceBlue: '#EAF4FF', surfaceTeal: '#E7FAF7',
-  surfaceViolet: '#F1EDFA', surfaceAmber: '#FFF8E8', surfaceRose: '#FFF1F0',
-  divider: '#E9EEF4', focus: 'rgba(8, 126, 250, 0.24)',
-  overlay: 'rgba(11, 23, 42, 0.58)',
+  navy: '#F4F4F5', navyDeep: '#0A0A0B', slate: '#D4D4D8',
+  blue: '#EAB308', blueDark: '#CA8A04', teal: '#D6B76A', tealDark: '#CA8A04',
+  coral: '#FF806E', gold: '#EAB308', goldLight: '#2A2110',
+  canvas: '#0A0A0B', white: '#F4F4F5', muted: '#A1A1AA', border: '#27272A',
+  input: '#18181B', hint: '#71717A', danger: '#F87171', success: '#34D399',
+  warning: '#FBBF24', ink: '#F4F4F5', surface: '#18181B', surfaceRaised: '#202024',
+  surfaceMuted: '#111113', surfaceBlue: '#2A2110', surfaceTeal: '#25200F',
+  surfaceViolet: '#252015', surfaceAmber: '#2A2110', surfaceRose: '#2B1515',
+  divider: '#27272A', focus: 'rgba(234, 179, 8, 0.28)',
+  overlay: 'rgba(0, 0, 0, 0.72)',
 } as const;
 
 export const RoleThemes = {
-  client: { accent: KlippColors.blue, accentStrong: KlippColors.blueDark, accentSoft: KlippColors.surfaceBlue, canvas: KlippColors.canvas, ink: KlippColors.navy, label: 'CLIENTE' },
-  pro: { accent: KlippColors.teal, accentStrong: KlippColors.tealDark, accentSoft: KlippColors.surfaceTeal, canvas: '#F4FAF9', ink: '#123C39', label: 'KLIPP PRO' },
-  admin: { accent: '#7051C8', accentStrong: '#593DAA', accentSoft: KlippColors.surfaceViolet, canvas: '#F7F6FB', ink: '#27213F', label: 'ADMINISTRACIÓN' },
+  client: { accent: '#EAB308', accentStrong: '#CA8A04', accentSoft: '#2A2110', canvas: '#0A0A0B', ink: '#F4F4F5', label: 'CLIENTE' },
+  pro: { accent: '#D6B76A', accentStrong: '#CA8A04', accentSoft: '#25200F', canvas: '#0A0A0B', ink: '#F4F4F5', label: 'KLIPP PRO' },
+  admin: { accent: '#EAB308', accentStrong: '#CA8A04', accentSoft: '#2A2110', canvas: '#0A0A0B', ink: '#F4F4F5', label: 'ADMINISTRACIÓN' },
 } as const;
 
 export type KlippRole = keyof typeof RoleThemes;
@@ -45,9 +41,9 @@ export const KlippShape = {
 } as const;
 
 export const KlippElevation = {
-  card: { shadowOpacity: 0.045, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
-  raised: { shadowOpacity: 0.08, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 4 },
-  floating: { shadowOpacity: 0.14, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 7 },
+  card: { shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  raised: { shadowOpacity: 0.24, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 5 },
+  floating: { shadowOpacity: 0.32, shadowRadius: 28, shadowOffset: { width: 0, height: 12 }, elevation: 8 },
 } as const;
 
 export const KlippMotion = {
