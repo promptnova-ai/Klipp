@@ -281,7 +281,12 @@ BEGIN
       updated_at = now()
   WHERE id = v_request.id;
 
-  IF p_status IN ('succeeded', 'failed', 'canceled') THEN
+  IF p_status IN ('succeeded', 'failed', 'canceled')
+     AND v_request.status IS DISTINCT FROM CASE
+       WHEN p_status = 'succeeded' THEN 'succeeded'
+       WHEN p_status IN ('failed', 'canceled') THEN p_status
+       ELSE 'submitted'
+     END THEN
     INSERT INTO public.admin_audit_log(actor_id, action, target_id, details)
     VALUES (
       v_request.requested_by,
