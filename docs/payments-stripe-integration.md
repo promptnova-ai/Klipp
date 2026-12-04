@@ -10,7 +10,7 @@ Esta primera fase implementa Stripe Checkout para cobrar al cliente y registrar 
 
 La documentación de Stripe indica que Connect cross-border payouts self-serve está limitado a plataformas y cuentas conectadas en US, UK, EEA, Canadá y Suiza. No permite asumir que una cuenta conectada domiciliada en República Dominicana pueda recibir transferencias cross-border por Connect.
 
-Global Payouts sí lista a República Dominicana como destino de pagos en DOP, pero España figura como país de plataforma en private preview (solicitud de acceso). Por tanto, antes de activar liquidaciones hay que obtener confirmación de Stripe y acceso habilitado para la entidad española de Klipp. Hasta entonces los payouts permanecen como pasivo interno pendiente, sin transferencias automáticas.
+Global Payouts sí lista a República Dominicana como destino de pagos en DOP, pero España figura como país de plataforma en private preview (solicitud de acceso). Además, Stripe indica que Global Payouts requiere Treasury y que es una solución para negocios que ya cuentan con las licencias necesarias para mover dinero. Por tanto, antes de activar liquidaciones hay que obtener confirmación de Stripe, acceso habilitado para la entidad española de Klipp y validación legal del modelo de pagos. Hasta entonces los payouts permanecen como pasivo interno pendiente, sin transferencias automáticas.
 
 Fuentes oficiales:
 - https://docs.stripe.com/connect/connect-cross-border-payouts
