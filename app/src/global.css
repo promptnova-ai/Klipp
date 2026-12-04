@@ -14,12 +14,6 @@
   --klipp-ink: #171B2D;
   --klipp-white: #FFFFFF;
 
-  /* Compatibility aliases for existing web styles */
-  --klipp-blue: var(--klipp-cobalt);
-  --klipp-blue-strong: var(--klipp-cobalt-strong);
-  --klipp-teal: var(--klipp-coral);
-  --klipp-navy: var(--klipp-ink);
-
   --app-background: var(--klipp-ivory);
   --app-surface: var(--klipp-white);
   --app-surface-muted: #F1EFE9;
