@@ -3,22 +3,23 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   --font-rounded: Inter, ui-sans-serif, system-ui, sans-serif;
   --font-serif: Georgia, "Times New Roman", serif;
-  --klipp-blue: #087EFA;
-  --klipp-blue-strong: #0668D5;
-  --klipp-teal: #00C9B7;
-  --klipp-coral: #FF6B57;
-  --klipp-navy: #10213B;
-  --app-background: #F6F8FB;
-  --app-surface: #FFFFFF;
-  --app-surface-muted: #F7F9FC;
-  --app-input: #F5F7FA;
-  --app-hint: #8793A5;
-  --app-border: #E7ECF2;
-  --app-muted: #64748B;
-  --app-danger: #B42318;
+  --klipp-blue: #EAB308;
+  --klipp-blue-strong: #CA8A04;
+  --klipp-teal: #D6B76A;
+  --klipp-coral: #FF806E;
+  --klipp-navy: #F4F4F5;
+  --app-background: #0A0A0B;
+  --app-surface: #18181B;
+  --app-surface-muted: #111113;
+  --app-input: #18181B;
+  --app-hint: #71717A;
+  --app-border: #27272A;
+  --app-muted: #A1A1AA;
+  --app-danger: #F87171;
   --app-radius-control: 15px;
   --app-radius-card: 22px;
-  --app-focus: rgba(8, 126, 250, 0.24);
+  --app-focus: rgba(234, 179, 8, 0.28);
+  color-scheme: dark;
 }
 html, body {
   min-height: 100%;
@@ -53,7 +54,7 @@ button:focus-visible, a:focus-visible, [role="button"]:focus-visible, [role="tab
   outline: 3px solid var(--app-focus);
   outline-offset: 3px;
 }
-::selection { color: #FFFFFF; background: var(--klipp-blue-strong); }
+::selection { color: #0A0A0B; background: var(--klipp-blue-strong); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
