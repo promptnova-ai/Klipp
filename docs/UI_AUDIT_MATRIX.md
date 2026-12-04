@@ -87,3 +87,13 @@ The preview HTML initially exposed an English root document for a Spanish Domini
 - The PRO swipe-to-accept and press-and-hold-to-reject controls remain custom because their gesture semantics are core product behavior; they are not generic legacy buttons.
 - Native map SDK marker/status colours retain semantic warning/danger states where appropriate. Map canvas, active-route accents and overlays use Klipp tokens.
 - This audit is source-level. The CI run and browser/device screenshot review remain required before declaring the transformation complete.
+
+
+## Final source sweep — 2026-12-04
+
+- Replaced the remaining raw support/admin text inputs and the web location coordinate controls with the RootNative-backed KlippTextField/KlippSearchField/PrimaryButton primitives. The shared accordion disclosure now uses MotionPressable feedback.
+- Removed unused Expo starter images (Expo logo/badges/glow and starter tab icons), the reset-project script/command, and the orphaned pre-Expo professional dashboard.
+- Audited the active route screen components: no direct raw TextInput controls remain in the main route screens. The only raw gesture surfaces retained are the PRO slide-to-accept and hold-to-reject controls, plus the foundational Pressable implementation inside MotionPressable.
+- Audited remaining literal colours: map surfaces and active route accents use Klipp semantic tokens; amber/red remain only for warning/danger states; Google sign-in retains Google's provider-owned blue and border styling.
+- CI run 47334599170 completed successfully for lint, TypeScript, iOS export, Android export and web export on commit `bf6948c`. Subsequent changes were cleanup-only removals of confirmed-unused starter assets/scripts and obsolete CSS aliases; a fresh run for the very latest branch head has not yet been returned.
+- Vercel has not generated a deployment for the latest branch head. The Vercel deployment API returned a daily free-tier quota limit (more than 100 deployments; retry after 24 hours), so no current preview can be visually verified from that deployment. The existing READY preview is older and must not be used as evidence of the final result.
