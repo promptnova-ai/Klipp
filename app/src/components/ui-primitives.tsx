@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { SymbolView } from 'expo-symbols';
+import { Button as RootNativeButton, Card as RootNativeCard } from '@rootnative/components';
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, Easing, Modal, Platform,
+  AccessibilityInfo, Animated, Easing, Modal, Platform,
   Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
@@ -119,16 +120,21 @@ type SurfaceCardProps = {
 };
 
 export function SurfaceCard({ children, style, variant = 'default' }: SurfaceCardProps) {
+  const rootVariant = variant === 'outlined' ? 'outlined' : variant === 'muted' ? 'filled' : 'elevated';
+  const surfaceColor = variant === 'muted' ? KlippColors.surfaceMuted : KlippColors.surface;
   return (
-    <View style={[
-      styles.surface,
-      variant === 'outlined' && styles.surfaceOutlined,
-      variant === 'muted' && styles.surfaceMuted,
-      variant === 'raised' && styles.surfaceRaised,
-      style,
-    ]}>
+    <RootNativeCard
+      variant={rootVariant}
+      containerColor={surfaceColor}
+      style={[
+        styles.surface,
+        variant === 'outlined' && styles.surfaceOutlined,
+        variant === 'muted' && styles.surfaceMuted,
+        variant === 'raised' && styles.surfaceRaised,
+        style,
+      ]}>
       {children}
-    </View>
+    </RootNativeCard>
   );
 }
 
@@ -174,30 +180,23 @@ export function PrimaryButton({
 }: PrimaryButtonProps) {
   const isPrimary = variant === 'primary';
   const isDanger = variant === 'danger';
+  const rootVariant = variant === 'secondary' ? 'outlined' : variant === 'quiet' ? 'text' : 'filled';
+  const containerColor = isDanger ? KlippColors.danger : (isPrimary ? accentColor : undefined);
+  const contentColor = isDanger ? '#FFFFFF' : (isPrimary ? '#0A0A0B' : accentColor);
   return (
-    <MotionPressable
+    <RootNativeButton
       accessibilityLabel={title}
-      accessibilityState={{ busy: loading }}
+      variant={rootVariant}
+      size="medium"
+      shape="square"
       onPress={onPress}
-      disabled={disabled || loading}
-      style={[
-        styles.button, isPrimary && styles.buttonPrimary,
-        variant === 'secondary' && styles.buttonSecondary,
-        variant === 'quiet' && styles.buttonQuiet,
-        accentColor && variant === 'secondary' ? { borderColor: accentColor } : null,
-        isDanger && styles.buttonDanger,
-        accentColor && isPrimary && { backgroundColor: accentColor, shadowColor: accentColor },
-        (disabled || loading) && styles.buttonDisabled, style,
-      ]}>
-      {loading
-        ? <ActivityIndicator color={isPrimary || isDanger ? KlippColors.white : KlippColors.navy} />
-        : <Text style={[
-            styles.buttonText,
-            (isPrimary || isDanger) && styles.buttonTextOnColor,
-            variant === 'quiet' && styles.buttonTextQuiet,
-            accentColor && (variant === 'secondary' || variant === 'quiet') ? { color: accentColor } : null,
-          ]}>{title}</Text>}
-    </MotionPressable>
+      disabled={disabled}
+      loading={loading}
+      containerColor={containerColor}
+      contentColor={contentColor}
+      style={[styles.button, style]}>
+      {title}
+    </RootNativeButton>
   );
 }
 
@@ -569,7 +568,7 @@ export function SkeletonBlock({ width = '100%', height = 16, radius = KlippShape
 
 const styles = StyleSheet.create({
   surface: { padding: KlippSpacing[5], borderWidth: 1, borderColor: KlippColors.border, borderRadius: KlippShape.card, backgroundColor: KlippColors.surface, shadowColor: KlippColors.navy, ...KlippElevation.card },
-  surfaceOutlined: { backgroundColor: KlippColors.white, shadowOpacity: 0 },
+  surfaceOutlined: { backgroundColor: 'transparent', shadowOpacity: 0 },
   surfaceMuted: { backgroundColor: KlippColors.surfaceMuted, shadowOpacity: 0, borderColor: 'transparent' },
   surfaceRaised: { ...KlippElevation.raised },
   sectionHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 14 },
