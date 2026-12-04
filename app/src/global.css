@@ -8,7 +8,7 @@
   --klipp-cobalt: #3D5AFE;
   --klipp-cobalt-strong: #3048D8;
   --klipp-coral: #FF7058;
-  --klipp-coral-strong: #E65C45;
+  --klipp-coral-strong: #C13A27;
   --klipp-mint: #BCEBD8;
   --klipp-ivory: #F7F5F0;
   --klipp-ink: #171B2D;
@@ -24,10 +24,10 @@
   --app-surface: var(--klipp-white);
   --app-surface-muted: #F1EFE9;
   --app-input: #F1EFE9;
-  --app-hint: #72778A;
+  --app-hint: #666B7C;
   --app-border: #E8E5DE;
-  --app-muted: #72778A;
-  --app-danger: #C43F35;
+  --app-muted: #666B7C;
+  --app-danger: #B93624;
   --app-radius-control: 16px;
   --app-radius-card: 22px;
   --app-focus: rgba(61, 90, 254, 0.24);
