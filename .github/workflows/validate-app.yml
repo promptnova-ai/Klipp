@@ -141,7 +141,7 @@ jobs:
       - name: Test shared Edge Function utilities
         run: deno test supabase/functions/_shared/auth_test.ts
       - name: Test app geo parsing and localization utilities
-        run: deno test app/src/lib/geo_test.ts app/src/lib/format_test.ts
+        run: deno test app/src/lib/geo_test.ts app/src/lib/format_test.ts app/src/lib/brand_test.ts
 
       - name: Type-check notification dispatcher
         run: deno check supabase/functions/dispatch-notifications/index.ts
