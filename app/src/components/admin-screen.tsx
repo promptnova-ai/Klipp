@@ -3,13 +3,14 @@ import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, Text, View }
 
 import { BrandScreenHeader } from '@/components/brand-screen-header';
 import { AdminOperationsPanel } from '@/components/admin-operations-panel';
+import { AdminFinancePanel } from '@/components/admin-finance-panel';
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors, RoleThemes } from '@/lib/brand';
 import { KlippChoiceCard, KlippChip, KlippConfirmDialog, KlippSegmentedControl, KlippTextField, PrimaryButton, StatusPill, SurfaceCard } from '@/components/ui-primitives';
 import type { VerificationStatus } from '@/lib/types';
 import { supabase } from '../../lib/supabase';
 
-type AdminSection = 'operations' | 'verification' | 'accounts' | 'issues' | 'configuration' | 'staff';
+type AdminSection = 'operations' | 'verification' | 'accounts' | 'issues' | 'finance' | 'configuration' | 'staff';
 type StaffPermission = { code: string; description: string; sensitive: boolean; allowed: boolean; overridden: boolean };
 type StaffRow = { user_id: string; email: string | null; full_name: string | null; template_key: string; is_owner: boolean; permissions: StaffPermission[] };
 type StaffTemplate = { template_key: string; name: string; description: string; permissions: string[] };
@@ -47,6 +48,7 @@ const sections: { key: AdminSection; title: string }[] = [
   { key: 'verification', title: 'Verificaciones' },
   { key: 'accounts', title: 'Cuentas y roles' },
   { key: 'issues', title: 'Incidencias' },
+  { key: 'finance', title: 'Pagos y devoluciones' },
   { key: 'configuration', title: 'Configuración' },
   { key: 'staff', title: 'Equipo y permisos' },
 ];
@@ -118,7 +120,7 @@ export function AdminScreen() {
 
       const permissionCodes = [
         'accounts.read', 'accounts.manage_clients', 'verification.review',
-        'catalog.manage', 'bookings.read', 'bookings.manage', 'support.manage',
+        'catalog.manage', 'bookings.read', 'bookings.manage', 'support.manage', 'finance.read', 'finance.reconcile',
       ];
       const permissionResults = owner
         ? permissionCodes.map(() => ({ data: true, error: null }))
@@ -207,6 +209,7 @@ export function AdminScreen() {
     if (item.key === 'verification') return isSuperAdmin || permissions.includes('verification.review');
     if (item.key === 'accounts') return isSuperAdmin || permissions.includes('accounts.read');
     if (item.key === 'issues') return isSuperAdmin || permissions.includes('support.manage');
+    if (item.key === 'finance') return isSuperAdmin || permissions.includes('finance.read') || permissions.includes('finance.reconcile');
     if (item.key === 'configuration') return isSuperAdmin || permissions.includes('catalog.manage');
     return false;
   });
@@ -528,6 +531,12 @@ export function AdminScreen() {
               <Text style={styles.permissionCode}>{new Date(entry.created_at).toLocaleString()}</Text>
             </View>
           ))}
+        </View>
+      )}
+
+      {activeSection === 'finance' && (
+        <View style={styles.section}>
+          <AdminFinancePanel canReconcile={isSuperAdmin || permissions.includes('finance.reconcile')} />
         </View>
       )}
 
