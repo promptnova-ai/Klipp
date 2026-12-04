@@ -17,7 +17,7 @@ type RootTabOptions = {
 };
 
 type RootTabEmitter = {
-  emit: (event: { type: 'tabPress'; target: string }) => { defaultPrevented: boolean };
+  emit: (event: { type: 'tabPress'; target: string; canPreventDefault: true }) => { defaultPrevented: boolean };
 };
 
 type RootNativeTabBarProps = {
@@ -76,7 +76,7 @@ export function RootNativeTabBar({
       onValueChange={(key) => {
         const route = routes.find((candidate) => candidate.key === key);
         if (!route) return;
-        const event = emitter.emit({ type: 'tabPress', target: route.key });
+        const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
         if (state.routes[state.index]?.key !== route.key && !event.defaultPrevented) {
           navigateToTab(route.key);
         }
