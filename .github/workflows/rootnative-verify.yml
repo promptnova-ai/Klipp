@@ -12,6 +12,7 @@ on:
     branches:
       - main
       - ui/door-hub-inspired-klipp
+      - feat/klipp-visual-only-rootnative
     paths:
       - "app/**"
       - ".github/workflows/**"
