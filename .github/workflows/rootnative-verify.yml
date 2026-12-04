@@ -1,6 +1,7 @@
 name: RootNative install and validate
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feat/klipp-visual-only-rootnative
