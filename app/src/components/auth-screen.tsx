@@ -112,13 +112,15 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   const { width } = useWindowDimensions();
   const wide = width >= 1024;
   const router = useRouter();
-  const { session, signIn, signUp, authError } = useAuth();
+  const { session, signIn, signInWithGoogle, signUp, authError } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<ExtractRole>('client');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [showEmailForm, setShowEmailForm] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -126,6 +128,19 @@ export function AuthScreen({ mode }: AuthScreenProps) {
   useEffect(() => {
     if (session) router.replace('/');
   }, [router, session]);
+
+  async function handleGoogleSignIn() {
+    setError(null);
+    setNotice(null);
+    setGoogleBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No pudimos conectar con Google. Inténtalo de nuevo.');
+    } finally {
+      setGoogleBusy(false);
+    }
+  }
 
   async function handlePasswordReset() {
     setError(null);
@@ -207,107 +222,148 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                     : 'Entra en tu cuenta y continúa donde lo dejaste.'}
                 </Text>
 
-                {isRegister && (
-                  <>
+                <MotionPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Continuar con Google"
+                  accessibilityState={{ busy: googleBusy }}
+                  disabled={googleBusy || busy || resetBusy}
+                  onPress={() => void handleGoogleSignIn()}
+                  style={styles.googleButton}>
+                  <View style={styles.googleLogo}>
+                    <Text style={styles.googleLogoText}>G</Text>
+                  </View>
+                  <Text style={styles.googleButtonText}>
+                    {googleBusy ? 'Conectando con Google…' : 'Continuar con Google'}
+                  </Text>
+                </MotionPressable>
+
+                <View style={styles.authDivider}>
+                  <View style={styles.authDividerLine} />
+                  <Text style={styles.authDividerText}>O CONTINÚA CON</Text>
+                  <View style={styles.authDividerLine} />
+                </View>
+
+                <MotionPressable
+                  accessibilityRole="button"
+                  accessibilityLabel={showEmailForm ? 'Ocultar acceso con correo' : 'Continuar con correo'}
+                  accessibilityState={{ expanded: showEmailForm }}
+                  onPress={() => setShowEmailForm((current) => !current)}
+                  style={styles.emailToggle}>
+                  <Text style={styles.emailToggleText}>
+                    {showEmailForm ? 'Ocultar acceso con correo' : 'Continuar con correo'}
+                  </Text>
+                  <SymbolView
+                    name={{ ios: showEmailForm ? 'chevron.up' : 'chevron.down', android: showEmailForm ? 'expand_less' : 'expand_more', web: showEmailForm ? 'expand_less' : 'expand_more' }}
+                    tintColor={KlippColors.cobaltDark}
+                    size={16}
+                  />
+                </MotionPressable>
+
+                {showEmailForm && (
+                  <View style={styles.emailForm}>
+                    {isRegister && (
+                      <>
+                        <KlippTextField
+                          label="Nombre completo"
+                          autoComplete="name"
+                          autoCapitalize="words"
+                          onChangeText={setFullName}
+                          placeholder="Tu nombre y apellido"
+                          value={fullName}
+                        />
+                        <View style={styles.field}>
+                          <Text style={styles.label}>¿Cómo usarás Klipp?</Text>
+                          <View style={styles.roleOptions}>
+                            <MotionPressable
+                              accessibilityRole="radio"
+                              accessibilityState={{ selected: role === 'client' }}
+                              onPress={() => setRole('client')}
+                              style={[styles.roleOption, role === 'client' && styles.roleOptionSelected]}>
+                              <View style={[styles.roleIcon, role === 'client' && styles.roleIconSelected]}>
+                                <SymbolView name={{ ios: 'house.fill', android: 'home', web: 'home' }} tintColor={role === 'client' ? KlippColors.blue : KlippColors.muted} size={19} />
+                              </View>
+                              <View style={styles.roleCopy}>
+                                <Text style={[styles.roleTitle, role === 'client' && styles.roleTitleSelected]}>Quiero contratar</Text>
+                                <Text style={styles.roleDescription}>Buscar y reservar servicios</Text>
+                              </View>
+                              <View style={[styles.radio, role === 'client' && styles.radioSelected]}>
+                                {role === 'client' && <View style={styles.radioDot} />}
+                              </View>
+                            </MotionPressable>
+                            <MotionPressable
+                              accessibilityRole="button"
+                              onPress={() => router.push('/(auth)/pro-register')}
+                              style={styles.roleOption}>
+                              <View style={styles.roleIcon}>
+                                <SymbolView name={{ ios: 'briefcase.fill', android: 'work', web: 'work' }} tintColor={KlippColors.teal} size={19} />
+                              </View>
+                              <View style={styles.roleCopy}>
+                                <Text style={styles.roleTitle}>Soy profesional</Text>
+                                <Text style={styles.roleDescription}>Ofrecer mis servicios</Text>
+                              </View>
+                              <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor={KlippColors.muted} size={16} />
+                            </MotionPressable>
+                          </View>
+                        </View>
+                      </>
+                    )}
+
                     <KlippTextField
-                      label="Nombre completo"
-                      autoComplete="name"
-                      autoCapitalize="words"
-                      onChangeText={setFullName}
-                      placeholder="Tu nombre y apellido"
-                      value={fullName}
+                      label="Correo electrónico"
+                      autoCapitalize="none"
+                      autoComplete="email"
+                      autoCorrect={false}
+                      keyboardType="email-address"
+                      onChangeText={setEmail}
+                      placeholder="nombre@correo.com"
+                      value={email}
                     />
-                    <View style={styles.field}>
-                      <Text style={styles.label}>¿Cómo usarás Klipp?</Text>
-                      <View style={styles.roleOptions}>
-                        <MotionPressable
-                          accessibilityRole="radio"
-                          accessibilityState={{ selected: role === 'client' }}
-                          onPress={() => setRole('client')}
-                          style={[styles.roleOption, role === 'client' && styles.roleOptionSelected]}>
-                          <View style={[styles.roleIcon, role === 'client' && styles.roleIconSelected]}>
-                            <SymbolView name={{ ios: 'house.fill', android: 'home', web: 'home' }} tintColor={role === 'client' ? KlippColors.blue : KlippColors.muted} size={19} />
-                          </View>
-                          <View style={styles.roleCopy}>
-                            <Text style={[styles.roleTitle, role === 'client' && styles.roleTitleSelected]}>Quiero contratar</Text>
-                            <Text style={styles.roleDescription}>Buscar y reservar servicios</Text>
-                          </View>
-                          <View style={[styles.radio, role === 'client' && styles.radioSelected]}>
-                            {role === 'client' && <View style={styles.radioDot} />}
-                          </View>
-                        </MotionPressable>
+                    <KlippTextField
+                      label="Contraseña"
+                      autoComplete={isRegister ? 'new-password' : 'current-password'}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      spellCheck={false}
+                      onChangeText={setPassword}
+                      placeholder={isRegister ? 'Al menos 8 caracteres' : 'Tu contraseña'}
+                      secureTextEntry={!showPassword}
+                      value={password}
+                      trailing={(
                         <MotionPressable
                           accessibilityRole="button"
-                          onPress={() => router.push('/(auth)/pro-register')}
-                          style={styles.roleOption}>
-                          <View style={styles.roleIcon}>
-                            <SymbolView name={{ ios: 'briefcase.fill', android: 'work', web: 'work' }} tintColor={KlippColors.teal} size={19} />
-                          </View>
-                          <View style={styles.roleCopy}>
-                            <Text style={styles.roleTitle}>Soy profesional</Text>
-                            <Text style={styles.roleDescription}>Ofrecer mis servicios</Text>
-                          </View>
-                          <SymbolView name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }} tintColor={KlippColors.muted} size={16} />
+                          accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                          onPress={() => setShowPassword((current) => !current)}
+                          style={{ padding: 8 }}>
+                          <SymbolView
+                            name={{ ios: showPassword ? 'eye.slash' : 'eye', android: showPassword ? 'visibility_off' : 'visibility', web: showPassword ? 'visibility_off' : 'visibility' }}
+                            tintColor={KlippColors.muted}
+                            size={18}
+                          />
+                        </MotionPressable>
+                      )}
+                    />
+
+                    {!isRegister && (
+                      <View style={styles.forgotRow}>
+                        <MotionPressable accessibilityRole="button" disabled={resetBusy || busy} onPress={() => void handlePasswordReset()}>
+                          <Text style={styles.forgotText}>{resetBusy ? 'Enviando enlace…' : '¿Olvidaste tu contraseña?'}</Text>
                         </MotionPressable>
                       </View>
-                    </View>
-                  </>
-                )}
+                    )}
 
-                <KlippTextField
-                  label="Correo electrónico"
-                  autoCapitalize="none"
-                  autoComplete="email"
-                  autoCorrect={false}
-                  keyboardType="email-address"
-                  onChangeText={setEmail}
-                  placeholder="nombre@correo.com"
-                  value={email}
-                />
-                <KlippTextField
-                  label="Contraseña"
-                  autoComplete={isRegister ? 'new-password' : 'current-password'}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  spellCheck={false}
-                  onChangeText={setPassword}
-                  placeholder={isRegister ? 'Al menos 8 caracteres' : 'Tu contraseña'}
-                  secureTextEntry={!showPassword}
-                  value={password}
-                  trailing={(
-                    <MotionPressable
-                      accessibilityRole="button"
-                      accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                      onPress={() => setShowPassword((current) => !current)}
-                      style={{ padding: 8 }}>
-                      <SymbolView
-                        name={{ ios: showPassword ? 'eye.slash' : 'eye', android: showPassword ? 'visibility_off' : 'visibility', web: showPassword ? 'visibility_off' : 'visibility' }}
-                        tintColor={KlippColors.muted}
-                        size={18}
-                      />
-                    </MotionPressable>
-                  )}
-                />
-
-                {!isRegister && (
-                  <View style={styles.forgotRow}>
-                    <MotionPressable accessibilityRole="button" disabled={resetBusy || busy} onPress={() => void handlePasswordReset()}>
-                      <Text style={styles.forgotText}>{resetBusy ? 'Enviando enlace…' : '¿Olvidaste tu contraseña?'}</Text>
-                    </MotionPressable>
+                    <PrimaryButton
+                      title={isRegister ? 'Crear cuenta' : 'Entrar'}
+                      loading={busy}
+                      disabled={busy || resetBusy || !email.trim() || !password || (isRegister && !fullName.trim())}
+                      onPress={() => void handleSubmit()}
+                      style={{ width: '100%', marginTop: 5 }}
+                    />
                   </View>
                 )}
 
                 {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
                 {authError && <Text accessibilityRole="alert" style={styles.error}>{authError}</Text>}
                 {notice && <Text accessibilityRole="status" style={styles.notice}>{notice}</Text>}
-
-                <PrimaryButton
-                  title={isRegister ? 'Crear cuenta' : 'Entrar'}
-                  loading={busy}
-                  disabled={busy || resetBusy || !email.trim() || !password || (isRegister && !fullName.trim())}
-                  onPress={() => void handleSubmit()}
-                  style={{ width: '100%', marginTop: 5 }}
-                />
 
                 <View style={styles.switchRow}>
                   <Text style={styles.switchText}>{isRegister ? '¿Ya tienes cuenta?' : '¿Aún no tienes cuenta?'}</Text>
@@ -378,6 +434,16 @@ const styles = StyleSheet.create({
   eyebrow: { color: KlippColors.blueDark, fontSize: 10, fontWeight: '900', letterSpacing: 1.2 },
   title: { color: KlippColors.navy, fontSize: 30, lineHeight: 36, fontWeight: '900', letterSpacing: -0.6 },
   subtitle: { color: KlippColors.muted, fontSize: 14, lineHeight: 21, marginBottom: 5 },
+  googleButton: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: '#DADCE0', borderRadius: 13, backgroundColor: KlippColors.white },
+  googleLogo: { width: 25, height: 25, alignItems: 'center', justifyContent: 'center', borderRadius: 99, backgroundColor: KlippColors.white },
+  googleLogoText: { color: '#4285F4', fontSize: 23, lineHeight: 26, fontWeight: '900' },
+  googleButtonText: { color: KlippColors.navy, fontSize: 14, fontWeight: '800' },
+  authDivider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 1 },
+  authDividerLine: { flex: 1, height: 1, backgroundColor: KlippColors.border },
+  authDividerText: { color: KlippColors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 0.9 },
+  emailToggle: { minHeight: 45, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 12, backgroundColor: KlippColors.surfaceBlue },
+  emailToggleText: { color: KlippColors.cobaltDark, fontSize: 12, fontWeight: '800' },
+  emailForm: { gap: 13 },
   field: { gap: 7 },
   forgotRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: -4 },
   forgotText: { color: KlippColors.cobaltDark, fontSize: 12, fontWeight: '800' },
