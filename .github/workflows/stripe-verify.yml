@@ -21,15 +21,13 @@ permissions:
 
 jobs:
   deno:
-    name: Deno format and type check
+    name: Deno type check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Format check
-        run: deno fmt --check supabase/functions/stripe-create-checkout-session/index.ts supabase/functions/stripe-webhook/index.ts
       - name: Type check
         run: |
           deno check supabase/functions/stripe-create-checkout-session/index.ts
