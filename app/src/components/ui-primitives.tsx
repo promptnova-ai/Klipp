@@ -197,7 +197,7 @@ export function PrimaryButton({
       loading={loading}
       disabled={disabled || loading}
       containerColor={containerColor}
-      contentColor={colored ? KlippColors.white : accentColor}
+      contentColor={variant === 'danger' ? KlippColors.white : colored ? (accentColor ? (accentColor === RoleThemes.pro.accent ? RoleThemes.pro.onAccent : KlippColors.white) : undefined) : accentColor}
       style={[{ minWidth: 112 }, style]}
       onPress={onPress}>
       {title}
