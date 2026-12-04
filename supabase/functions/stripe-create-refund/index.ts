@@ -87,11 +87,17 @@ Deno.serve(async (req) => {
   });
   const stripePayload = await stripeResponse.json().catch(() => ({}));
   if (!stripeResponse.ok || !stripePayload.id) {
+    const stripeMessage = stripePayload?.error?.message ?? "Stripe could not confirm the refund request";
+    // A 5xx or rate limit can be ambiguous: keep the request reserved so a retry
+    // reuses the same Stripe idempotency key instead of creating a second refund.
+    if (stripeResponse.status >= 500 || stripeResponse.status === 429) {
+      return json({ error: stripeMessage, retryable: true, refundRequestId: request.refund_request_id }, 502);
+    }
     await admin.rpc("stripe_fail_refund", {
       p_refund_request_id: request.refund_request_id,
-      p_failure_message: stripePayload?.error?.message ?? "Stripe rejected the refund",
+      p_failure_message: stripeMessage,
     });
-    return json({ error: stripePayload?.error?.message ?? "Stripe could not create the refund" }, 502);
+    return json({ error: stripeMessage }, 502);
   }
 
   const { error: attachError } = await admin.rpc("stripe_attach_refund", {
