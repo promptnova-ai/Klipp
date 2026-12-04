@@ -286,6 +286,15 @@ export function NewBookingScreen() {
       });
       return () => { active = false; };
     }
+    const quoteScheduledStart = getScheduledStart();
+    if (!quoteScheduledStart) {
+      void Promise.resolve().then(() => {
+        if (!active) return;
+        setAutoPriceRange(null);
+        setAutoPriceLoading(false);
+      });
+      return () => { active = false; };
+    }
     void Promise.resolve().then(() => {
       if (active) setAutoPriceLoading(true);
     });
@@ -294,7 +303,7 @@ export function NewBookingScreen() {
       p_pricing_tier_id: selectedTier?.id ?? null,
       p_lat: coordinate.latitude,
       p_lng: coordinate.longitude,
-      p_scheduled_start: getScheduledStart(),
+      p_scheduled_start: quoteScheduledStart,
     })).then(({ data, error: estimateError }) => {
       if (!active) return;
       if (estimateError) {
@@ -305,7 +314,8 @@ export function NewBookingScreen() {
         setAutoPriceRange(row && Number(row.professional_count) > 0 ? {
           min_price_dop: Number(row.min_price_dop),
           max_price_dop: Number(row.max_price_dop),
-          recommended_price_dop: Number(row.recommended_price_dop),\n          recommended_est_minutes: Number(row.recommended_est_minutes),
+          recommended_price_dop: Number(row.recommended_price_dop),
+          recommended_est_minutes: Number(row.recommended_est_minutes),
           professional_count: Number(row.professional_count),
         } : null);
       }
