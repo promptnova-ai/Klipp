@@ -45,10 +45,35 @@ Guardar exclusivamente en Supabase Edge Function Secrets:
 - `AZUL_ITBIS_POLICY` / configuración fiscal aprobada
 
 Además:
-- URLs autorizadas para aprobado, declinado y cancelado.
+- URLs HTTPS autorizadas para aprobado, declinado y cancelado. Deben compartir el dominio registrado por AZUL para el comercio; si se usa Supabase Edge Functions, será necesario un dominio personalizado o un proxy en el dominio aprobado.
+- `AZUL_ITBIS_RATE_BPS`: tasa en puntos básicos aprobada por el área fiscal. Si el comercio está exento, configurar 0 solo con confirmación contable.
+- `AZUL_PRICE_INCLUDES_ITBIS=true`: el precio de la reserva debe incluir ITBIS; el campo ITBIS se calcula como parte del total.
+- `KLIPP_PAYMENT_RETURN_URL`: ruta web HTTPS o deep link `klipp://` para volver a la aplicación tras la respuesta.
 - Credenciales de pruebas y documentación vigente entregada al comercio.
 - Confirmación de si el producto contratado permite venta inmediata o preautorización HOLD/POST y cuáles son sus plazos y condiciones.
 - Confirmación de liquidación, comisiones, devoluciones, contracargos y calendario de abono.
+
+## Código de integración preparado
+
+Se han añadido estas Edge Functions, todavía sin desplegar ni activar:
+
+- `azul-create-checkout`: exige sesión del cliente, comprueba que la reserva le pertenece y crea el intento con el importe leído del backend.
+- `azul-checkout`: consume un token de un solo uso y genera el formulario POST de AZUL. No requiere JWT porque el token aleatorio se valida contra su hash almacenado.
+- `azul-return`: verifica el AuthHash HMAC-SHA512 antes de llamar a `finalize_azul_payment_attempt`. Una cancelación sin firma solo vuelve a la app; nunca marca el pago como aprobado ni declinado.
+
+La firma se calcula con HMAC-SHA512 y el mensaje Unicode UTF-16LE, según el manual de AZUL. No se almacenan PAN, CVV ni fecha de expiración. El checkout se bloquea si faltan secretos, URLs aprobadas, moneda o política fiscal.
+
+Secretos requeridos en cada proyecto Supabase:
+
+- `AZUL_ENV` (`test` o `production`)
+- `AZUL_MERCHANT_ID`, `AZUL_MERCHANT_NAME`, `AZUL_MERCHANT_TYPE`
+- `AZUL_CURRENCY_CODE` (valor exacto entregado por AZUL; no se asume que sea `DOP`)
+- `AZUL_AUTH_KEY`
+- `AZUL_ITBIS_RATE_BPS` y `AZUL_PRICE_INCLUDES_ITBIS=true`
+- `AZUL_APPROVED_URL`, `AZUL_DECLINED_URL`, `AZUL_CANCEL_URL`
+- `KLIPP_PAYMENT_RETURN_URL` (opcional; si falta, se ofrece el deep link `klipp://`)
+
+La integración sigue deshabilitada hasta que AZUL facilite afiliación, moneda exacta, claves de prueba, tasa/política fiscal y autorice los dominios de retorno.
 
 ## Condiciones para activar pagos
 
@@ -61,4 +86,4 @@ No habilitar el botón de pago ni confirmar reservas hasta:
 
 ## Estado actual
 
-La aplicación ya muestra el estado de pago asociado a la reserva y deja claro cuando el pago no está disponible. No se ha simulado un cobro ni se ha conectado una cuenta de comercio. La integración de AZUL queda preparada a nivel de especificación, pendiente de credenciales y homologación.
+La aplicación muestra el estado de pago asociado a la reserva. El código de backend AZUL está preparado en la rama de reparación y tiene pruebas unitarias de formato, cálculo de ITBIS y AuthHash; todavía no se ha desplegado, no se han configurado secretos y no se ha simulado un cobro real. La homologación y activación quedan pendientes de los datos del comercio y de la certificación de AZUL.

@@ -422,3 +422,12 @@ verify_jwt = false
 
 [functions.stripe-webhook]
 verify_jwt = false
+
+[functions.azul-create-checkout]
+verify_jwt = true
+
+[functions.azul-checkout]
+verify_jwt = false
+
+[functions.azul-return]
+verify_jwt = false

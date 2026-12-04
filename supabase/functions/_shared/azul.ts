@@ -165,3 +165,74 @@ export function getAzulPaymentPageUrl(environment: string): string {
 export function cleanProviderText(value: string, maxLength = 500): string {
   return value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLength);
 }
+
+export type AzulConfig = {
+  environment: 'test' | 'production';
+  merchantId: string;
+  merchantName: string;
+  merchantType: string;
+  currencyCode: string;
+  authKey: string;
+  itbisRateBps: number;
+  paymentPageUrl: string;
+  approvedUrl: string;
+  declinedUrl: string;
+  cancelUrl: string;
+};
+
+export function loadAzulConfig(readEnv: (name: string) => string | undefined): AzulConfig {
+  const required = (name: string): string => {
+    const value = readEnv(name)?.trim();
+    if (!value) throw new Error('Missing required AZUL configuration: ' + name);
+    return value;
+  };
+
+  const environment = required('AZUL_ENV');
+  if (environment !== 'test' && environment !== 'production') {
+    throw new Error('AZUL_ENV must be test or production');
+  }
+
+  const merchantId = required('AZUL_MERCHANT_ID');
+  if (!/^[A-Za-z0-9]{4,32}$/.test(merchantId)) {
+    throw new Error('AZUL_MERCHANT_ID has an invalid format');
+  }
+
+  const merchantName = cleanProviderText(required('AZUL_MERCHANT_NAME'), 80);
+  const merchantType = cleanProviderText(required('AZUL_MERCHANT_TYPE'), 40);
+  const currencyCode = required('AZUL_CURRENCY_CODE');
+  const authKey = required('AZUL_AUTH_KEY');
+  const rateText = required('AZUL_ITBIS_RATE_BPS');
+  const itbisRateBps = Number(rateText);
+
+  if (!merchantName || !merchantType || currencyCode.length > 12) {
+    throw new Error('AZUL merchant name, type or currency code is invalid');
+  }
+  if (!Number.isInteger(itbisRateBps) || itbisRateBps < 0 || itbisRateBps > 10000) {
+    throw new Error('AZUL_ITBIS_RATE_BPS must be an integer between 0 and 10000');
+  }
+  if (required('AZUL_PRICE_INCLUDES_ITBIS') !== 'true') {
+    throw new Error('AZUL_PRICE_INCLUDES_ITBIS must be true; booking totals are tax-inclusive');
+  }
+
+  const approvedUrl = requireHttpsUrl(required('AZUL_APPROVED_URL'), 'AZUL_APPROVED_URL');
+  const declinedUrl = requireHttpsUrl(required('AZUL_DECLINED_URL'), 'AZUL_DECLINED_URL');
+  const cancelUrl = requireHttpsUrl(required('AZUL_CANCEL_URL'), 'AZUL_CANCEL_URL');
+  const callbackOrigin = new URL(approvedUrl).origin;
+  if (new URL(declinedUrl).origin !== callbackOrigin || new URL(cancelUrl).origin !== callbackOrigin) {
+    throw new Error('AZUL approved, declined and cancel URLs must use the same registered HTTPS origin');
+  }
+
+  return {
+    environment,
+    merchantId,
+    merchantName,
+    merchantType,
+    currencyCode,
+    authKey,
+    itbisRateBps,
+    paymentPageUrl: getAzulPaymentPageUrl(environment),
+    approvedUrl,
+    declinedUrl,
+    cancelUrl,
+  };
+}

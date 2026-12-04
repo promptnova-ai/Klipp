@@ -120,3 +120,14 @@ jobs:
         run: deno check supabase/functions/stripe-create-checkout-session/index.ts
       - name: Type-check stripe-webhook
         run: deno check supabase/functions/stripe-webhook/index.ts
+      - name: Test AZUL payment helpers
+        run: deno test supabase/functions/_shared/azul_test.ts
+
+      - name: Type-check azul-create-checkout
+        run: deno check supabase/functions/azul-create-checkout/index.ts
+
+      - name: Type-check azul-checkout
+        run: deno check supabase/functions/azul-checkout/index.ts
+
+      - name: Type-check azul-return
+        run: deno check supabase/functions/azul-return/index.ts
