@@ -35,6 +35,14 @@ type ServiceOffer = {
 };
 type BookingDateOption = { key: string; weekday: string; day: string; month: string };
 
+function createBookingIdempotencyKey() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
+    const random = Math.floor(Math.random() * 16);
+    const value = character === 'x' ? random : (random & 0x3) | 0x8;
+    return value.toString(16);
+  });
+}
+
 function isAmbiguousBookingRpcError(error: { code?: string; status?: number }) {
   if (typeof error.status === 'number') return error.status >= 500;
   return !error.code || !/^[0-9A-Z]{5}$/.test(error.code);
@@ -81,6 +89,7 @@ export function NewBookingScreen() {
   const { serviceId: serviceIdParam, tierId: tierIdParam, offerId: offerIdParam } = useLocalSearchParams<{ serviceId?: string; tierId?: string; offerId?: string }>();
   const { session } = useAuth();
   const bookingSubmissionLock = useRef(false);
+  const bookingIdempotencyKey = useRef<string | null>(null);
   const proDetailRequestId = useRef(0);
   const [services, setServices] = useState<ServiceType[]>([]);
   const [equipmentByService, setEquipmentByService] = useState<Record<number, EquipmentRequirement[]>>({});
@@ -90,7 +99,7 @@ export function NewBookingScreen() {
   const [selectedServiceId, setSelectedServiceId] = useState<number | null>(null);
   const [selectedTierId, setSelectedTierId] = useState<number | null>(null);
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
-  const [autoPriceRange, setAutoPriceRange] = useState<{ min_price_dop: number; max_price_dop: number; professional_count: number } | null>(null);
+  const [autoPriceRange, setAutoPriceRange] = useState<{ min_price_dop: number; max_price_dop: number; max_est_minutes: number; professional_count: number } | null>(null);
   const [autoPriceLoading, setAutoPriceLoading] = useState(false);
   const [manualProPrice, setManualProPrice] = useState<number | null>(null);
   const [manualProDuration, setManualProDuration] = useState<number | null>(null);
@@ -262,10 +271,10 @@ export function NewBookingScreen() {
   const selectedTierIdForQuery = selectedTier?.id ?? null;
   const selectedDuration = mode === 'manual'
     ? manualProDuration ?? selectedOffer?.est_minutes ?? selectedTier?.est_minutes
-    : selectedOffer?.est_minutes ?? selectedTier?.est_minutes;
+    : selectedOffer?.est_minutes ?? autoPriceRange?.max_est_minutes ?? selectedTier?.est_minutes;
   const selectedPrice = mode === 'manual'
     ? manualProPrice ?? selectedOffer?.base_price_dop ?? undefined
-    : selectedOffer?.base_price_dop ?? selectedTier?.price_dop;
+    : selectedOffer?.base_price_dop ?? autoPriceRange?.min_price_dop ?? selectedTier?.price_dop;
 
   useEffect(() => {
     let active = true;
@@ -280,7 +289,7 @@ export function NewBookingScreen() {
     void Promise.resolve().then(() => {
       if (active) setAutoPriceLoading(true);
     });
-    void Promise.resolve(supabase.rpc('get_auto_service_price_estimate', {
+    void Promise.resolve(supabase.rpc('get_auto_service_price_estimate_v2', {
       p_service_type_id: selectedServiceId,
       p_pricing_tier_id: selectedTier?.id ?? null,
       p_lat: coordinate.latitude,
@@ -291,10 +300,11 @@ export function NewBookingScreen() {
         setAutoPriceRange(null);
         setError(estimateError.message);
       } else {
-        const row = (data?.[0] ?? null) as { min_price_dop: number; max_price_dop: number; professional_count: number } | null;
+        const row = (data?.[0] ?? null) as { min_price_dop: number; max_price_dop: number; max_est_minutes: number; professional_count: number } | null;
         setAutoPriceRange(row && Number(row.professional_count) > 0 ? {
           min_price_dop: Number(row.min_price_dop),
           max_price_dop: Number(row.max_price_dop),
+          max_est_minutes: Number(row.max_est_minutes),
           professional_count: Number(row.professional_count),
         } : null);
       }
@@ -310,7 +320,8 @@ export function NewBookingScreen() {
 
   useEffect(() => {
     let active = true;
-    if (mode !== 'manual' || !selectedProId || !selectedServiceId || selectedOffer) {
+    const targetProId = selectedOffer?.pro_id ?? selectedProId;
+    if (mode !== 'manual' || !targetProId || !selectedServiceId) {
       void Promise.resolve().then(() => {
         if (!active) return;
         setManualProPrice(null);
@@ -324,7 +335,7 @@ export function NewBookingScreen() {
     });
     void Promise.resolve(supabase.from('pro_services')
       .select('id, base_price_dop, est_minutes')
-      .eq('pro_id', selectedProId)
+      .eq('pro_id', targetProId)
       .eq('service_type_id', selectedServiceId)
       .eq('active', true)
       .maybeSingle())
@@ -369,7 +380,7 @@ export function NewBookingScreen() {
         setError(cause instanceof Error ? cause.message : 'No pudimos consultar la tarifa del profesional.');
       });
     return () => { active = false; };
-  }, [mode, selectedProId, selectedServiceId, selectedTierIdForQuery, selectedOffer]);
+  }, [mode, selectedProId, selectedServiceId, selectedTierIdForQuery, selectedOffer?.pro_id]);
 
   useEffect(() => {
     let active = true;
@@ -612,76 +623,46 @@ export function NewBookingScreen() {
     let bookingCreationAttempted = false;
 
     try {
-      let bookingId: unknown = null;
-      let rpcError: { message: string; code?: string; status?: number } | null = null;
+      const serviceTypeId = selectedOffer?.service_type_id ?? selectedTier?.service_type_id ?? selectedServiceId;
+      const proId = mode === 'manual' ? selectedOffer?.pro_id ?? selectedProId : null;
+      const expectedPrice = mode === 'auto'
+        ? autoPriceRange?.min_price_dop
+        : manualProPrice ?? selectedOffer?.base_price_dop;
+      const expectedMinutes = mode === 'auto'
+        ? autoPriceRange?.max_est_minutes
+        : manualProDuration ?? selectedOffer?.est_minutes ?? selectedTier?.est_minutes;
 
-      if (selectedOffer) {
-        bookingCreationAttempted = true;
-        const result = await supabase.rpc('create_booking_at_location', {
-          p_pro_service_id: selectedOffer.id,
-          p_lat: coordinate.latitude,
-          p_lng: coordinate.longitude,
-          p_address_text: addressText,
-          p_landmark_notes: landmarkNotes,
-          p_scheduled_start: scheduledStart,
-        });
-        bookingId = result.data;
-        rpcError = result.error;
-      } else if (selectedTier) {
-        bookingCreationAttempted = true;
-        const result = await supabase.rpc('create_tier_booking_at_location', {
-          p_pricing_tier_id: selectedTier.id,
-          p_lat: coordinate.latitude,
-          p_lng: coordinate.longitude,
-          p_address_text: addressText,
-          p_landmark_notes: landmarkNotes,
-          p_scheduled_start: scheduledStart,
-          p_mode: mode,
-          p_pro_id: mode === 'manual' ? selectedProId : null,
-        });
-        bookingId = result.data;
-        rpcError = result.error;
-      } else if (mode === 'auto') {
-        bookingCreationAttempted = true;
-        const result = await supabase.rpc('create_auto_service_booking_at_location', {
-          p_service_type_id: selectedServiceId!,
-          p_lat: coordinate.latitude,
-          p_lng: coordinate.longitude,
-          p_address_text: addressText,
-          p_landmark_notes: landmarkNotes,
-          p_scheduled_start: scheduledStart,
-        });
-        bookingId = result.data;
-        rpcError = result.error;
-      } else {
-        const { data: proService, error: serviceLookupError } = await supabase.from('pro_services')
-          .select('id')
-          .eq('pro_id', selectedProId!)
-          .eq('service_type_id', selectedServiceId!)
-          .eq('active', true)
-          .maybeSingle();
-        if (serviceLookupError || !proService) {
-          setError(serviceLookupError?.message ?? 'El profesional no tiene publicado este servicio.');
-          return;
-        }
-        bookingCreationAttempted = true;
-        const result = await supabase.rpc('create_booking_at_location', {
-          p_pro_service_id: proService.id,
-          p_lat: coordinate.latitude,
-          p_lng: coordinate.longitude,
-          p_address_text: addressText,
-          p_landmark_notes: landmarkNotes,
-          p_scheduled_start: scheduledStart,
-        });
-        bookingId = result.data;
-        rpcError = result.error;
+      if (!serviceTypeId || !expectedPrice || !expectedMinutes) {
+        bookingIdempotencyKey.current = null;
+        setError('No pudimos validar el precio y la duración del servicio. Actualiza la selección e inténtalo de nuevo.');
+        return;
       }
+
+      const idempotencyKey = bookingIdempotencyKey.current ?? createBookingIdempotencyKey();
+      bookingIdempotencyKey.current = idempotencyKey;
+      bookingCreationAttempted = true;
+
+      const { data: bookingId, error: rpcError } = await supabase.rpc('create_prepaid_service_booking_at_location', {
+        p_service_type_id: serviceTypeId,
+        p_pricing_tier_id: selectedTier?.id ?? null,
+        p_pro_id: proId,
+        p_lat: coordinate.latitude,
+        p_lng: coordinate.longitude,
+        p_address_text: addressText,
+        p_landmark_notes: landmarkNotes,
+        p_scheduled_start: scheduledStart,
+        p_expected_price_dop: expectedPrice,
+        p_expected_est_minutes: expectedMinutes,
+        p_mode: mode,
+        p_idempotency_key: idempotencyKey,
+      });
 
       if (rpcError) {
         if (isAmbiguousBookingRpcError(rpcError)) {
           setSubmissionUncertain(true);
-          setError('No pudimos confirmar si la solicitud llegó a registrarse. Revisa Mis reservas antes de volver a intentarlo para evitar duplicarla.');
+          setError('No pudimos confirmar si la reserva llegó a registrarse. Revisa Mis reservas antes de volver a intentarlo para evitar duplicarla.');
         } else {
+          bookingIdempotencyKey.current = null;
           setError(rpcError.message);
         }
         return;
@@ -692,24 +673,12 @@ export function NewBookingScreen() {
         return;
       }
 
-      if (!selectedOffer && mode === 'auto' && timing === 'now') {
-        try {
-          const { error: assignmentError } = await supabase.functions.invoke('auto-assign-booking', { body: { bookingId } });
-          setSuccess(assignmentError
-            ? 'Solicitud creada. Klipp continuará buscando un profesional; consulta el estado en Mis reservas.'
-            : 'Buscando un profesional conectado y disponible ahora mismo. Sigue el estado en Mis reservas.');
-        } catch {
-          setSuccess('Solicitud creada. Klipp continuará buscando un profesional; consulta el estado en Mis reservas.');
-        }
-      } else if (!selectedOffer && mode === 'auto') {
-        setSuccess('Reserva creada. Quedará en espera y Klipp buscará un profesional disponible cuando se acerque la hora acordada. Puedes seguirla en Mis reservas.');
-      } else {
-        setSuccess('Solicitud enviada al profesional. Te avisaremos cuando responda.');
-      }
+      bookingIdempotencyKey.current = null;
+      setSuccess('Reserva creada. Completa el pago seguro para que Klipp envíe la solicitud al profesional. No compartimos los datos de tu tarjeta.');
     } catch (cause) {
       if (bookingCreationAttempted) {
         setSubmissionUncertain(true);
-        setError('No pudimos confirmar si la solicitud llegó a registrarse. Revisa Mis reservas antes de intentarlo otra vez para evitar duplicarla.');
+        setError('No pudimos confirmar si la reserva llegó a registrarse. Revisa Mis reservas antes de intentarlo otra vez para evitar duplicarla.');
       } else {
         setError(cause instanceof Error ? cause.message : 'No pudimos consultar la información necesaria para crear la reserva.');
       }
