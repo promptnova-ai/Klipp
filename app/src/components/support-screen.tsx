@@ -6,13 +6,12 @@ import {
   Platform,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/components/auth-provider';
 import { KlippColors, RoleThemes, type KlippRole } from '@/lib/brand';
-import { MotionPressable } from '@/components/ui-primitives';
+import { KlippTextField, MotionPressable } from '@/components/ui-primitives';
 import { supabase } from '../../lib/supabase';
 
 type Conversation = {
@@ -519,13 +518,13 @@ export function SupportScreen() {
       )}
 
       {!viewingHistory && <View style={styles.composer}>
-        <TextInput
-          accessibilityLabel="Escribe tu consulta"
-          style={styles.input}
+        <KlippTextField
+          label="Mensaje"
+          containerStyle={styles.messageField}
+          inputStyle={styles.input}
           value={draft}
           onChangeText={setDraft}
           placeholder="Escribe tu consulta…"
-          placeholderTextColor={KlippColors.muted}
           multiline
           maxLength={1800}
           editable={!sending && !loading}
@@ -621,6 +620,7 @@ const styles = StyleSheet.create({
   humanLink: { alignSelf: 'center', paddingVertical: 9, paddingHorizontal: 18 },
   humanLinkText: { fontSize: 11, fontWeight: '900' },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 9, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, borderTopWidth: 1, borderTopColor: KlippColors.border, backgroundColor: KlippColors.white },
+  messageField: { flex: 1, minWidth: 0 },
   input: { flex: 1, maxHeight: 110, minHeight: 44, paddingHorizontal: 14, paddingVertical: 11, borderRadius: 16, backgroundColor: KlippColors.canvas, color: KlippColors.navy, fontSize: 13, borderWidth: 1, borderColor: KlippColors.border },
   sendButton: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   sendDisabled: { opacity: 0.45 },
