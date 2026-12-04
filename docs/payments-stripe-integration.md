@@ -33,7 +33,7 @@ El estado interno `held` significa fondos cobrados y aún no liquidados al profe
 
 ## Edge Functions
 
-- `stripe-create-checkout-session`: requiere JWT de Supabase; recibe `bookingId`.
+- `stripe-create-checkout-session`: requiere JWT de Supabase; recibe `bookingId` y crea una sesión Checkout idempotente.\n- La pantalla «Mis reservas» muestra el botón «Pagar de forma segura» solo mientras la reserva está en `awaiting_payment`.
 - `stripe-webhook`: endpoint público de Stripe; valida `Stripe-Signature` y procesa los eventos admitidos.
 
 Eventos usados:
