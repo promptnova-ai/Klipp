@@ -237,6 +237,15 @@ export function AuthScreen({ mode }: AuthScreenProps) {
                   </Text>
                 </MotionPressable>
 
+                {isRegister && (
+                  <MotionPressable
+                    accessibilityRole="link"
+                    onPress={() => router.push('/(auth)/pro-register')}
+                    style={styles.proSignupLink}>
+                    <Text style={styles.proSignupText}>¿Quieres ofrecer servicios? Regístrate como profesional</Text>
+                  </MotionPressable>
+                )}
+
                 <View style={styles.authDivider}>
                   <View style={styles.authDividerLine} />
                   <Text style={styles.authDividerText}>O CONTINÚA CON</Text>
@@ -438,6 +447,8 @@ const styles = StyleSheet.create({
   googleLogo: { width: 25, height: 25, alignItems: 'center', justifyContent: 'center', borderRadius: 99, backgroundColor: KlippColors.white },
   googleLogoText: { color: '#4285F4', fontSize: 23, lineHeight: 26, fontWeight: '900' },
   googleButtonText: { color: KlippColors.navy, fontSize: 14, fontWeight: '800' },
+  proSignupLink: { alignSelf: 'center', paddingVertical: 2, paddingHorizontal: 8 },
+  proSignupText: { color: KlippColors.cobaltDark, fontSize: 11, fontWeight: '800', textAlign: 'center' },
   authDivider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 1 },
   authDividerLine: { flex: 1, height: 1, backgroundColor: KlippColors.border },
   authDividerText: { color: KlippColors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 0.9 },
