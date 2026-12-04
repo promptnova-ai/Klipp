@@ -5,6 +5,7 @@ import { Stack } from 'expo-router';
 import { AuthProvider } from '@/components/auth-provider';
 import { NotificationResponseHandler } from '@/components/notification-response-handler';
 import { configureNotificationChannelsAsync } from '@/lib/push-notifications';
+import { KlippDesignSystemProvider } from '@/components/klipp-design-system-provider';
 
 function NativeNotificationBootstrap() {
   useEffect(() => {
@@ -26,8 +27,9 @@ function NativeNotificationBootstrap() {
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <NativeNotificationBootstrap />
+    <KlippDesignSystemProvider>
+      <AuthProvider>
+        <NativeNotificationBootstrap />
       <NotificationResponseHandler />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
@@ -37,6 +39,7 @@ export default function RootLayout() {
         <Stack.Screen name="(client)" />
         <Stack.Screen name="(pro)" />
       </Stack>
-    </AuthProvider>
+      </AuthProvider>
+    </KlippDesignSystemProvider>
   );
 }
