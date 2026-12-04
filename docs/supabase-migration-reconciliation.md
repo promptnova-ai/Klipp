@@ -36,6 +36,16 @@ Their comments explicitly say they are not to be executed / are for review only.
 - The current `admin_set_user_role` definitions queried in both projects require super-admin authorization for granting or revoking administrator role. Do not replay the older numbered RBAC scripts to "fix" this.
 - QA's AZUL reconciliation admin RPCs currently have unnecessary EXECUTE grants for `anon`; a separate guarded migration has been added to this branch. It has not been applied to either hosted project.
 
+## Edge Function source drift
+
+A read-only inventory of hosted Edge Functions found:
+- Production: 3 active functions — `auto-assign-booking`, `dispatch-notifications`, and `booking-route-eta`.
+- QA: 9 active functions. In addition to the 3 shared functions, QA has `support-refund`, `support-admin-draft`, `support-chat`, `stripe-create-payment-intent`, `stripe-create-checkout-session`, and `stripe-webhook`.
+- The repository currently contains only the 3 shared function directories under `supabase/functions`. The 6 QA-only deployed functions have no corresponding source directories in this branch.
+- No AZUL checkout / callback Edge Function is currently deployed in either project or present in the repository. QA has AZUL-related database migrations and RPCs, but that is not a complete hosted checkout integration.
+
+Treat the QA-only functions as deployed artifacts, not reproducible source. Before further changes, export and review their full source, dependencies, environment-variable names, and deployment settings; then bring reviewed code under version control. Do not copy Stripe-specific functions into production while AZUL remains the documented initial provider.
+
 ## Required reconciliation procedure
 
 1. Freeze hosted migration writes from this branch.
