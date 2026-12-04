@@ -16,6 +16,7 @@ on:
       - feat/rootnative-full-app-ui-20261203
       - feat/klipp-booking-chat-lifecycle-20261203
       - feat/klipp-caribbean-rootnative-ui-20261203
+      - feat/klipp-rootnative-system-20261204
     paths:
       - "app/**"
       - "supabase/functions/**"
